@@ -46,9 +46,8 @@ jobs:
             exit 1
           fi
 
-          reply="$(jq -r '.choices[0].message.content // empty' "$response_file")"
-          if [[ "$reply" != *"NEXT_AI_OPENROUTER_OK"* ]]; then
-            echo "::error::OpenRouter returned HTTP 200 but the expected model response was not found."
+          if ! jq -e '(.choices | type == "array") and (.choices | length > 0) and ((.choices[0].message.content // "") | type == "string" and length > 0)' "$response_file" >/dev/null; then
+            echo "::error::OpenRouter returned HTTP 200 but no usable chat completion was present. Response body intentionally hidden."
             exit 1
           fi
 

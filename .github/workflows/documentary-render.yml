@@ -102,6 +102,7 @@ jobs:
           PIXABAY_CACHE_DIR: /tmp/next-ai-pixabay-cache
           OPENROUTER_BASE_URL: ${{ secrets.OPENROUTER_BASE_URL }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          STOCK_VISION_MODEL: ${{ vars.STOCK_VISION_MODEL }}
         run: python video/fetch_stock_footage.py
       - name: Save Pixabay API response cache
         if: ${{ inputs.auto_stock_footage && inputs.footage_url == '' && inputs.image_url == '' }}

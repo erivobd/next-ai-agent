@@ -8,7 +8,7 @@ class ModelRoute:
 CODING_TERMS = (
     "code", "coding", "program", "python", "javascript", "typescript", "kotlin",
     "java", "android", "react", "remotion", "ffmpeg", "bug", "debug", "error",
-    "fix", "refactor", "build", "compile", "api", "function", "class", "script",
+    "fix", "refactor", "build", "compile", "function", "class", "script",
     "কোড", "প্রোগ্রাম", "অ্যাপ", "অ্যান্ড্রয়েড", "এরর", "বাগ", "রিমোশন", "ভিডিও কোড",
 )
 FAST_TERMS = (

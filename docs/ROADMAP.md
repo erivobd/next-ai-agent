@@ -15,6 +15,7 @@
 - [x] Separate worker process with network disabled in Docker Compose
 - [x] Resource limits, non-root identity and dropped Linux capabilities
 - [x] Approved file creation/update and Python syntax validation
+- [x] Coding-model generation of reviewable file patches
 - [ ] Real unit/integration test execution in a hardened disposable sandbox
 - [ ] Per-user identity, quotas and authorization
 

@@ -1,0 +1,103 @@
+name: Next AI On-Demand Agent
+
+on:
+  workflow_dispatch:
+    inputs:
+      task:
+        description: "Describe the task for Next AI"
+        required: true
+        type: string
+      project_context:
+        description: "Optional repository/project context"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: next-ai-agent-request
+  cancel-in-progress: false
+
+jobs:
+  agent-request:
+    name: Process AI request
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Validate gateway configuration
+        env:
+          GATEWAY_URL: ${{ secrets.OPENROUTER_BASE_URL }}
+          GATEWAY_TOKEN: ${{ secrets.OPENROUTER_API_KEY }}
+        run: |
+          test -n "$GATEWAY_URL" || { echo "::error::Add OPENROUTER_BASE_URL as a repository secret."; exit 1; }
+          test -n "$GATEWAY_TOKEN" || { echo "::error::Add OPENROUTER_API_KEY as a repository secret (the Cloudflare NEXT_AI_API_TOKEN value)."; exit 1; }
+          case "$GATEWAY_URL" in
+            https://*) ;;
+            *) echo "::error::Gateway URL must use HTTPS."; exit 1 ;;
+          esac
+
+      - name: Ask Next AI Gateway
+        env:
+          GATEWAY_URL: ${{ secrets.OPENROUTER_BASE_URL }}
+          GATEWAY_TOKEN: ${{ secrets.OPENROUTER_API_KEY }}
+          TASK: ${{ inputs.task }}
+          PROJECT_CONTEXT: ${{ inputs.project_context }}
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import json, os
+          task = os.environ["TASK"].strip()
+          context = os.environ.get("PROJECT_CONTEXT", "").strip()
+          if not task:
+              raise SystemExit("Task cannot be empty.")
+          system = (
+              "You are Next AI, a careful software and creative-work agent. "
+              "Analyze the request and return a practical, ordered plan. "
+              "Do not claim to have changed files, run commands, or completed work. "
+              "Clearly identify assumptions, risks, required inputs, and verification steps. "
+              "Prefer small reversible steps. Return Markdown."
+          )
+          user = "Task:\\n" + task
+          if context:
+              user += "\\n\\nProject context:\\n" + context
+          payload = {
+              "model": "openrouter/free",
+              "messages": [
+                  {"role": "system", "content": system},
+                  {"role": "user", "content": user}
+              ],
+              "temperature": 0.2
+          }
+          with open("/tmp/next-ai-request.json", "w", encoding="utf-8") as f:
+              json.dump(payload, f, ensure_ascii=False)
+          PY
+          curl --fail-with-body --silent --show-error \
+            -X POST "${GATEWAY_URL%/}/chat/completions" \
+            -H "Authorization: Bearer $GATEWAY_TOKEN" \
+            -H "Content-Type: application/json" \
+            --data-binary @/tmp/next-ai-request.json \
+            -o /tmp/next-ai-response.json
+          python - <<'PY'
+          import json
+          with open("/tmp/next-ai-response.json", encoding="utf-8") as f:
+              data = json.load(f)
+          choices = data.get("choices") or []
+          if not choices:
+              raise SystemExit("Gateway returned no model response.")
+          answer = choices[0].get("message", {}).get("content", "")
+          if not isinstance(answer, str) or not answer.strip():
+              raise SystemExit("Gateway returned an empty model response.")
+          with open("NEXT_AI_RESULT.md", "w", encoding="utf-8") as f:
+              f.write("# Next AI result\\n\\n")
+              f.write(answer.strip() + "\\n")
+          print("Next AI response received and saved.")
+          PY
+
+      - name: Upload result
+        uses: actions/upload-artifact@v4
+        with:
+          name: next-ai-result-${{ github.run_number }}
+          path: NEXT_AI_RESULT.md
+          if-no-files-found: error
+          retention-days: 1

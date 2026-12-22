@@ -31,3 +31,13 @@ jobs:
         run: docker build --tag next-ai-agent:ci .
       - name: Build disposable sandbox image
         run: docker build --file Dockerfile.sandbox --tag next-ai-sandbox:ci .
+      - name: Set up Node.js for Remotion
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Install Remotion dependencies
+        working-directory: video
+        run: npm install --no-audit --no-fund
+      - name: Validate Remotion composition
+        working-directory: video
+        run: npx remotion compositions src/index.ts

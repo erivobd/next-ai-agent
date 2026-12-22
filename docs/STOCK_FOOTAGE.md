@@ -15,7 +15,7 @@ Open **Actions → Next AI Documentary Render → Run workflow** and leave **Aut
 
 Manual footage and image URLs take priority. When no manual media is supplied, the workflow downloads suitable Pexels MP4 clips and assigns them across the intro and narration scenes. Up to six clips are downloaded, each capped at 25 MB, with a total cap of 120 MB. If the Pexels key is missing, the API is unavailable, or no matching clips are found, the render continues with available AI images or the built-in background.
 
-A `sources.json` manifest records the Pexels page URL and search query for each clip. Review the source manifest and the footage suitability before publishing. Pexels provides free-to-use media under its license; check the current [Pexels license](https://www.pexels.com/license/) and any applicable restrictions before publication.
+A `sources.json` manifest records the Pexels page URL, search query and creator profile for each clip. The rendered scenes display a small “Footage via Pexels” creator credit, and the manifest is included with the render artifact. Review the source manifest and the footage suitability before publishing. Pexels provides free-to-use media under its license; check the current [Pexels license](https://www.pexels.com/license/) and applicable restrictions before publication. The workflow uses the current `/v1/videos/search` API endpoint.
 
 ## Privacy and cost
 

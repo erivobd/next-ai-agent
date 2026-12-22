@@ -169,9 +169,17 @@ def approve_job(task_id: str, expected_plan_hash: str) -> dict:
     return result
 
 
-def enqueue_execution(task_id: str, expected_plan_hash: str, changes: list[dict]) -> dict:
+def enqueue_execution(
+    task_id: str, expected_plan_hash: str, expected_changes_hash: str, changes: list[dict]
+) -> dict:
     if not changes or len(changes) > 20:
         raise JobStateError("Provide between 1 and 20 file changes.", 422)
+    canonical_changes = json.dumps(
+        {"changes": changes}, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+    )
+    actual_changes_hash = hashlib.sha256(canonical_changes.encode("utf-8")).hexdigest()
+    if not hmac.compare_digest(expected_changes_hash, actual_changes_hash):
+        raise JobStateError("File-change approval hash mismatch. Review the exact changes before confirming.", 409)
     with closing(_connect()) as connection:
         connection.execute("BEGIN IMMEDIATE")
         row = connection.execute(

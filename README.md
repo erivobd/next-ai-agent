@@ -18,16 +18,16 @@ Role-specific `REASONING_*`, `CODING_*`, `FAST_*`, and `FALLBACK_*` settings ove
 
 The API's provider client already supports an OpenAI-compatible base URL, so a Cloudflare Worker can proxy requests to OpenRouter without changing the agent's planning/code-generation logic.
 
-Configure the **API server's** environment as follows (replace the example hostname with the deployed Worker URL):
+Configure the **API server's** environment as follows. The repository example is prefilled with your deployed Worker URL; keep this URL unless you replace the Worker:
 
 ```dotenv
-OPENROUTER_BASE_URL=https://YOUR-WORKER.workers.dev/v1
+OPENROUTER_BASE_URL=https://royal-bread-467enext-ai-gateway.rdridoybd.workers.dev/v1
 OPENROUTER_API_KEY=<the value stored as the Worker's NEXT_AI_API_TOKEN secret>
 ```
 
 In the Cloudflare Worker, keep these two secrets:
 - `OPENROUTER_API_KEY`: the real OpenRouter key.
-- `NEXT_AI_API_TOKEN`: a separate long random gateway credential. The API server sends this value as the Bearer key to the Worker.
+- `NEXT_AI_API_TOKEN`: a separate long random gateway credential. The API server sends this value as the Bearer key to the Worker. In GitHub Actions, add repository secrets `OPENROUTER_BASE_URL` (the Worker `/v1` URL) and `OPENROUTER_API_KEY` (the Worker's `NEXT_AI_API_TOKEN` value) if you want the smoke-test workflow to check the gateway.
 
 Keep the Next AI API's own `NEXT_AI_API_TOKEN` separate from the Cloudflare gateway credential. Do not put either credential in an Android app, source code, a committed `.env` file, or public logs. If role-specific provider credentials/base URLs are set, they override the shared gateway settings; leave them blank to route all four roles through Cloudflare.
 
@@ -112,7 +112,7 @@ The local API-only command does not start the worker. To run the API and the sep
 ```bash
 export NEXT_AI_API_TOKEN="use-a-long-random-secret"
 # Direct mode: export OPENROUTER_API_KEY="your-openrouter-key"
-# Cloudflare mode: export OPENROUTER_BASE_URL="https://YOUR-WORKER.workers.dev/v1"
+# Cloudflare mode: export OPENROUTER_BASE_URL="https://royal-bread-467enext-ai-gateway.rdridoybd.workers.dev/v1"
 # and export OPENROUTER_API_KEY="the-Worker-NEXT_AI_API_TOKEN-secret"
 docker compose up --build -d
 docker compose logs -f api worker

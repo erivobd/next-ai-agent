@@ -7,6 +7,7 @@ services:
     environment:
       WORKSPACE_ROOT: /app/workspace
       NEXT_AI_API_TOKEN: ${NEXT_AI_API_TOKEN:?Set NEXT_AI_API_TOKEN in the host environment}
+      OPENROUTER_BASE_URL: ${OPENROUTER_BASE_URL:-https://royal-bread-467enext-ai-gateway.rdridoybd.workers.dev/v1}
       OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
     volumes:
       - nextai_workspace:/app/workspace

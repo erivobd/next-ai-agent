@@ -7,9 +7,18 @@ from app.agent import run_task
 from app.agent_core import create_agent_plan
 from app.config import settings
 from app.model_client import ModelConfigurationError, ModelProviderError
-from app.schemas import AgentPlanResponse, TaskRequest, TaskResponse
+from app.schemas import (
+    AgentPlanResponse,
+    TaskRequest,
+    TaskResponse,
+    WorkspaceReadRequest,
+    WorkspaceReadResponse,
+    WorkspaceWriteRequest,
+    WorkspaceWriteResponse,
+)
+from app.workspace import WorkspaceError, read_workspace_file, write_workspace_file
 
-app = FastAPI(title="Next AI Agent", version="0.4.0")
+app = FastAPI(title="Next AI Agent", version="0.5.0")
 
 
 def require_api_token(authorization: str | None) -> None:
@@ -26,7 +35,7 @@ def require_api_token(authorization: str | None) -> None:
 
 @app.get("/health")
 async def health():
-    return {"status": "ok", "service": "next-ai-agent", "version": "0.4.0"}
+    return {"status": "ok", "service": "next-ai-agent", "version": "0.5.0"}
 
 
 @app.get("/v1/models/routes")
@@ -43,8 +52,8 @@ async def model_routes():
     return {
         "roles": roles,
         "routing": "intent-based with one optional fallback attempt",
-        "execution": "planning-only; generated code is not executed",
-        "authentication": "Bearer token required for task requests",
+        "execution": "planning-and-confined-workspace-file-operations",
+        "authentication": "Bearer token required for task and workspace requests",
         "secrets_exposed": False,
     }
 
@@ -97,3 +106,33 @@ async def plan_agent_task(
             status_code=502,
             detail="The selected model provider failed or returned an invalid plan.",
         ) from exc
+
+
+@app.post("/v1/workspace/read", response_model=WorkspaceReadResponse)
+async def workspace_read(
+    request: WorkspaceReadRequest,
+    authorization: str | None = Header(default=None),
+):
+    require_api_token(authorization)
+    try:
+        return read_workspace_file(request.project_id, request.path)
+    except WorkspaceError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+
+
+@app.post("/v1/workspace/write", response_model=WorkspaceWriteResponse)
+async def workspace_write(
+    request: WorkspaceWriteRequest,
+    authorization: str | None = Header(default=None),
+):
+    require_api_token(authorization)
+    try:
+        return write_workspace_file(
+            project_id=request.project_id,
+            relative_path=request.path,
+            content=request.content,
+            mode=request.mode,
+            approved=request.approved,
+        )
+    except WorkspaceError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc

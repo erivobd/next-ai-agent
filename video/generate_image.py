@@ -2,6 +2,11 @@
 """Generate up to four documentary backgrounds with Cloudflare Workers AI."""
 import base64,json,os,uuid,urllib.error,urllib.request
 from pathlib import Path
+
+try:
+    from .visual_quality_gate import inspect_image
+except ImportError:
+    from visual_quality_gate import inspect_image
 ROOT=Path(__file__).resolve().parent
 PROPS=Path("/tmp/next-ai-video-props.json")
 MODEL="@cf/black-forest-labs/flux-2-klein-4b"
@@ -61,6 +66,9 @@ def main():
     if not account.isalnum(): raise SystemExit("CLOUDFLARE_ACCOUNT_ID has an invalid format.")
     if not PROPS.is_file(): raise SystemExit("Render props were not prepared.")
     props=json.loads(PROPS.read_text(encoding="utf-8"))
+    if props.get("footageFile") or props.get("imageFile"):
+        print("Accepted supplied media already exists; AI image generation skipped.")
+        return
     public=ROOT/"public"/"assets"; output=ROOT/"out"/"ai-images"
     public.mkdir(parents=True,exist_ok=True); output.mkdir(parents=True,exist_ok=True)
     paths=[]
@@ -69,8 +77,14 @@ def main():
         ext,binary=generate(prompt,account,token)
         name=f"ai_scene_{i:02d}{ext}"
         (public/name).write_bytes(binary); (output/name).write_bytes(binary)
+        scan=inspect_image(public/name, props.get("topic", ""), raw)
+        props.setdefault("mediaScans", []).append({"kind":"ai_image","file":f"assets/{name}","visual_scan":scan})
+        if not scan.get("accepted"):
+            (public/name).unlink(missing_ok=True); (output/name).unlink(missing_ok=True)
+            print(f"Rejected generated image {i}: {scan.get('reason', 'quality gate')}")
+            continue
         paths.append(f"assets/{name}")
-        print(f"Generated documentary image {i}/{len(prompts)}.")
+        print(f"Generated and visually verified documentary image {i}/{len(prompts)}.")
     props["imageFiles"]=paths
     PROPS.write_text(json.dumps(props,ensure_ascii=False),encoding="utf-8")
 

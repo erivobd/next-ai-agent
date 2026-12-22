@@ -38,15 +38,17 @@ The Worker health endpoint (`GET /health`) confirms that the Worker is deployed,
 
 ## Remotion + FFmpeg documentary renderer (MVP)
 
-The repository includes a separate on-demand workflow at **Actions → Next AI Documentary Render → Run workflow**. Enter a title, narration script (up to 12,000 characters) and optional channel name. Optional direct HTTPS media links can also be supplied:
+The repository includes an on-demand workflow at **Actions → Next AI Documentary Render → Run workflow**. Enter a title, narration script (up to 12,000 characters), channel name and optional direct HTTPS media links:
 - **Voice-over:** MP3, WAV, M4A, AAC, OGG or WebM (max 150 MB).
-- **Footage:** MP4, WebM or MOV (max 500 MB); it loops behind the text cards.
-- **Image:** JPG, PNG or WebP (max 25 MB); used as the background when footage is not supplied.
-- **Music:** MP3, WAV, M4A, AAC, OGG or WebM (max 100 MB); mixed at a low background level.
+- **Footage:** MP4, WebM or MOV (max 500 MB); loops behind the text cards.
+- **Image:** JPG, PNG or WebP (max 25 MB); used when footage is not supplied.
+- **Music:** MP3, WAV, M4A, AAC, OGG or WebM (max 100 MB).
 
-Media URLs must be direct, publicly accessible HTTPS file links. The workflow rejects private/local hosts, redirects to private/local hosts, unsupported formats and oversized downloads. The voice-over duration sets the output duration when provided; otherwise the renderer uses its script-card timing. FFmpeg probes the voice-over duration. The workflow renders a 1920×1080, 30 FPS H.264 MP4 and uploads it as a GitHub Actions artifact retained for one day.
+When a voice-over is supplied, the workflow uses Faster-Whisper's multilingual `base` model on the GitHub runner to create timestamped subtitles. The default language is Bengali (`bn`); change the workflow input to `en` for English or `auto` for automatic language detection. Captions are overlaid on the video and the matching SRT file is included in the one-day render artifact. Without a voice-over, subtitle generation is skipped.
 
-This remains an early renderer, not a full documentary editor. It does not yet generate images itself, search for stock footage, create word-level subtitles from speech, or synchronize each sentence to exact spoken timestamps. Media must be supplied as direct HTTPS links. Rendering is manually triggered and is not yet connected to the FastAPI Agent job queue.
+Media URLs must be direct, publicly accessible HTTPS file links. The workflow rejects private/local hosts, redirects to private/local hosts, unsupported formats and oversized downloads. The renderer outputs a 1920×1080, 30 FPS H.264 MP4.
+
+This is still an early renderer. AI image generation, automatic stock-footage discovery and FastAPI Agent job-queue rendering are not integrated yet. Subtitle accuracy depends on the voice recording and speech-recognition model; review the SRT before publishing.
 
 ## Agent Core v0.9
 

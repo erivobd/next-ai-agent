@@ -46,22 +46,25 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install --yes --no-install-recommends ffmpeg fonts-noto-core
-      - name: Validate media preparation without optional assets
+      - name: Validate media preparation and subtitle helpers
         env:
           TOPIC: "CI media pipeline test"
           SCRIPT: "বাংলা ভিডিও রেন্ডার পরীক্ষার নমুনা।"
           CHANNEL_NAME: "Next AI CI"
         run: |
-          python -m py_compile video/download_assets.py
+          python -m py_compile video/download_assets.py video/transcribe.py
           python video/download_assets.py
+          python video/transcribe.py
           python - <<'PY'
           import json
+          from pathlib import Path
           with open("/tmp/next-ai-video-props.json", encoding="utf-8") as f:
               props = json.load(f)
           assert props["topic"] == "CI media pipeline test"
           assert props["script"] == "বাংলা ভিডিও রেন্ডার পরীক্ষার নমুনা।"
           assert "voiceoverFile" not in props
-          print("Media preparation validation passed.")
+          assert Path("video/out/documentary.srt").is_file()
+          print("Media preparation and subtitle no-audio validation passed.")
           PY
       - name: Ensure Remotion browser
         working-directory: video
@@ -74,7 +77,7 @@ jobs:
           test -s out/smoke-test.mp4
           ffprobe -v error -select_streams v:0 -show_entries stream=codec_name,width,height,r_frame_rate -of default=noprint_wrappers=1 out/smoke-test.mp4
 
-      - name: Render media-layer smoke test
+      - name: Render media and subtitle-layer smoke test
         working-directory: video
         run: |
           mkdir -p public/assets out
@@ -91,6 +94,10 @@ jobs:
               "musicFile": "assets/test-music.wav",
               "footageFile": "assets/test-footage.mp4",
               "audioDurationSeconds": 8,
+              "subtitles": [
+                  {"start": 0.0, "end": 3.0, "text": "বাংলা সাবটাইটেল পরীক্ষার নমুনা।"},
+                  {"start": 3.0, "end": 6.0, "text": "টাইমিং ঠিকমতো কাজ করছে।"}
+              ]
           }
           with open("media-test-props.json", "w", encoding="utf-8") as f:
               json.dump(props, f, ensure_ascii=False)

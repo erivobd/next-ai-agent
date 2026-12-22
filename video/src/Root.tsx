@@ -2,6 +2,12 @@ import React from "react";
 import { Composition } from "remotion";
 import { Documentary, getSceneCount } from "./Documentary";
 
+export type SubtitleCue = {
+  start: number;
+  end: number;
+  text: string;
+};
+
 export type DocumentaryProps = {
   topic: string;
   script: string;
@@ -11,6 +17,8 @@ export type DocumentaryProps = {
   footageFile?: string;
   imageFile?: string;
   audioDurationSeconds?: number;
+  subtitles?: SubtitleCue[];
+  subtitleLanguage?: string;
 };
 
 const defaultProps: DocumentaryProps = {

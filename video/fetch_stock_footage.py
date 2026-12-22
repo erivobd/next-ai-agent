@@ -125,6 +125,16 @@ def choose_videos(data):
     return candidates
 
 
+def choose_video(data):
+    """Backward-compatible best-candidate helper used by the unit tests."""
+    candidates = choose_videos(data)
+    if not candidates:
+        return None
+    item = candidates[0]
+    return (item["width"] * item["height"], item["size"], item["url"],
+            item["source"], item["creator"], item["creator_url"])
+
+
 def download_clip(url, target):
     if not safe_pixabay_url(url):
         raise ValueError("Pixabay returned an untrusted video URL.")
@@ -166,7 +176,7 @@ def main():
     queries = make_queries(topic, props.get("script", ""))
     files = list(props.get("videoFiles", []))
     credits = list(props.get("videoCredits", []))
-    total = sum(p.stat().st_size for p in (ROOT / "public" / f).resolve().parent.glob(Path(f).name)) if False else 0
+    total = 0
     seen = {item.get("source") for item in sources}
     for query in queries:
         if len(files) >= MAX_CLIPS:

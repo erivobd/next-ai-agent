@@ -53,6 +53,6 @@ jobs:
         working-directory: video
         run: |
           mkdir -p out
-          npx remotion render src/index.ts Documentary out/smoke-test.mp4 --props=video/test-props.json --codec=h264 --crf=28 --pixel-format=yuv420p
+          npx remotion render src/index.ts Documentary out/smoke-test.mp4 --props=test-props.json --codec=h264 --crf=28 --pixel-format=yuv420p
           test -s out/smoke-test.mp4
           ffprobe -v error -select_streams v:0 -show_entries stream=codec_name,width,height,r_frame_rate -of default=noprint_wrappers=1 out/smoke-test.mp4

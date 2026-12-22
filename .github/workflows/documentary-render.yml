@@ -67,24 +67,24 @@ jobs:
         run: python -m pip install --upgrade "faster-whisper>=1.0,<2"
       - name: Prepare script and optional media
         env:
-          TOPIC: \${{ inputs.topic }}
-          SCRIPT: \${{ inputs.script }}
-          CHANNEL_NAME: \${{ inputs.channel_name }}
-          VOICEOVER_URL: \${{ inputs.voiceover_url }}
-          FOOTAGE_URL: \${{ inputs.footage_url }}
-          IMAGE_URL: \${{ inputs.image_url }}
-          MUSIC_URL: \${{ inputs.music_url }}
+          TOPIC: ${{ inputs.topic }}
+          SCRIPT: ${{ inputs.script }}
+          CHANNEL_NAME: ${{ inputs.channel_name }}
+          VOICEOVER_URL: ${{ inputs.voiceover_url }}
+          FOOTAGE_URL: ${{ inputs.footage_url }}
+          IMAGE_URL: ${{ inputs.image_url }}
+          MUSIC_URL: ${{ inputs.music_url }}
         run: python video/download_assets.py
       - name: Generate optional AI scene images
-        if: \${{ inputs.ai_image_prompts != '' && inputs.image_url == '' && inputs.footage_url == '' }}
+        if: ${{ inputs.ai_image_prompts != '' && inputs.image_url == '' && inputs.footage_url == '' }}
         env:
-          AI_IMAGE_PROMPTS: \${{ inputs.ai_image_prompts }}
-          CLOUDFLARE_ACCOUNT_ID: \${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          CLOUDFLARE_API_TOKEN: \${{ secrets.CLOUDFLARE_API_TOKEN }}
+          AI_IMAGE_PROMPTS: ${{ inputs.ai_image_prompts }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: python video/generate_image.py
       - name: Generate timed subtitles from voice-over
         env:
-          SUBTITLE_LANGUAGE: \${{ inputs.subtitle_language }}
+          SUBTITLE_LANGUAGE: ${{ inputs.subtitle_language }}
           WHISPER_MODEL: base
         run: python video/transcribe.py
       - name: Install renderer dependencies
@@ -106,7 +106,7 @@ jobs:
       - name: Upload rendered video, subtitles and generated images
         uses: actions/upload-artifact@v4
         with:
-          name: next-ai-documentary-\${{ github.run_number }}
+          name: next-ai-documentary-${{ github.run_number }}
           path: |
             video/out/documentary.mp4
             video/out/documentary.srt

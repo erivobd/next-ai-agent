@@ -3,11 +3,12 @@ import secrets
 from fastapi import FastAPI, Header, HTTPException
 from httpx import HTTPError
 from app.config import settings
-from app.schemas import TaskRequest, TaskResponse
+from app.schemas import TaskRequest, TaskResponse, AgentPlanResponse
 from app.agent import run_task
+from app.agent_core import create_agent_plan
 from app.model_client import ModelConfigurationError, ModelProviderError
 
-app = FastAPI(title="Next AI Agent", version="0.3.0")
+app = FastAPI(title="Next AI Agent", version="0.4.0")
 
 
 def require_api_token(authorization: str | None) -> None:
@@ -24,7 +25,7 @@ def require_api_token(authorization: str | None) -> None:
 
 @app.get("/health")
 async def health():
-    return {"status": "ok", "service": "next-ai-agent", "version": "0.3.0"}
+    return {"status": "ok", "service": "next-ai-agent", "version": "0.4.0"}
 
 
 @app.get("/v1/models/routes")
@@ -65,8 +66,33 @@ async def create_task(
     except ModelConfigurationError as exc:
         raise HTTPException(status_code=503, detail=str(exc))
     except (ModelProviderError, HTTPError) as exc:
-        # Do not return provider response bodies or credentials to API clients.
         raise HTTPException(
             status_code=502,
             detail="The selected model provider failed. Check server logs and provider status.",
+        ) from exc
+
+
+@app.post("/v1/agent/plan", response_model=AgentPlanResponse)
+async def plan_agent_task(
+    request: TaskRequest,
+    authorization: str | None = Header(default=None),
+):
+    """Create a validated structured plan. This endpoint never executes tools."""
+    require_api_token(authorization)
+    try:
+        task_id, plan, model_role, used_fallback = await create_agent_plan(request.instruction)
+        return AgentPlanResponse(
+            task_id=task_id,
+            status="awaiting_approval",
+            execution_started=False,
+            model_role=model_role,
+            used_fallback=used_fallback,
+            plan=plan,
+        )
+    except ModelConfigurationError as exc:
+        raise HTTPException(status_code=503, detail=str(exc))
+    except (ModelProviderError, HTTPError) as exc:
+        raise HTTPException(
+            status_code=502,
+            detail="The selected model provider failed or returned an invalid plan.",
         ) from exc

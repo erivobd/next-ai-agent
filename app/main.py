@@ -69,7 +69,8 @@ async def model_routes():
         "executor_enabled": True,
         "executor_capabilities": ["model_generated_file_changes", "approved_text_file_changes", "python_syntax_validation", "optional_disposable_python_tests"],
         "shell_execution": False,
-        "test_execution": settings.sandbox_enabled,\n        "test_execution_runtime": "runsc-required" if settings.sandbox_enabled else "disabled",
+        "test_execution": settings.sandbox_enabled,
+        "test_execution_runtime": "runsc-required" if settings.sandbox_enabled else "disabled",
         "authentication": "Bearer token required for task, job and workspace requests",
         "secrets_exposed": False,
     }

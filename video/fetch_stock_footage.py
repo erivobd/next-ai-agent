@@ -18,7 +18,7 @@ OUT_DIR = ROOT / "public" / "assets" / "stock"
 MAX_CLIPS = 6
 MAX_CLIP_BYTES = 25 * 1024 * 1024
 MAX_TOTAL_BYTES = 120 * 1024 * 1024
-PEXELS_API = "https://api.pexels.com/videos/search"
+PEXELS_API = "https://api.pexels.com/v1/videos/search"
 
 
 def safe_pexels_url(url):
@@ -100,7 +100,8 @@ def search_pexels(query, api_key):
                 continue
             width, height = item.get("width", 0), item.get("height", 0)
             if width >= 1280 and height >= 720:
-                candidates.append((width * height, duration, link, video.get("url", "")))
+                user = video.get("user", {})
+                candidates.append((width * height, duration, link, video.get("url", ""), user.get("name", ""), user.get("url", "")))
     candidates.sort(key=lambda x: (x[0], -abs((x[1] or 12) - 15)), reverse=True)
     return candidates[0] if candidates else None
 
@@ -141,7 +142,7 @@ def main():
         print("Manual footage/image takes priority; automatic stock footage skipped.")
         return
     queries = make_queries(props.get("topic", ""), props.get("script", ""))
-    files, sources, total = [], [], 0
+    files, sources, credits, total = [], [], [], 0
     seen = set()
     for query in queries:
         if len(files) >= MAX_CLIPS or total >= MAX_TOTAL_BYTES:
@@ -158,12 +159,14 @@ def main():
                 break
             total += size
             files.append("assets/stock/" + target.name)
-            sources.append({"query": query, "source": result[3]})
+            sources.append({"query": query, "source": result[3], "photographer": result[4], "photographer_url": result[5]})
+            credits.append(result[4] or "Pexels contributor")
             print("Downloaded stock clip for query: " + query)
         except (OSError, ValueError, KeyError, TypeError) as exc:
             print("Skipping stock query %r: %s" % (query, exc))
     if files:
         props["videoFiles"] = files
+        props["videoCredits"] = credits
         PROPS_PATH.write_text(json.dumps(props, ensure_ascii=False), encoding="utf-8")
         manifest.write_text(json.dumps(sources, ensure_ascii=False, indent=2), encoding="utf-8")
         print("Prepared %d stock clips (%d MB)." % (len(files), total // (1024 * 1024)))

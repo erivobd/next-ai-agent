@@ -58,9 +58,9 @@ jobs:
               "Clearly identify assumptions, risks, required inputs, and verification steps. "
               "Prefer small reversible steps. Return Markdown."
           )
-          user = "Task:\\n" + task
+          user = "Task:\n" + task
           if context:
-              user += "\\n\\nProject context:\\n" + context
+              user += "\n\nProject context:\n" + context
           payload = {
               "model": "openrouter/free",
               "messages": [
@@ -89,8 +89,8 @@ jobs:
           if not isinstance(answer, str) or not answer.strip():
               raise SystemExit("Gateway returned an empty model response.")
           with open("NEXT_AI_RESULT.md", "w", encoding="utf-8") as f:
-              f.write("# Next AI result\\n\\n")
-              f.write(answer.strip() + "\\n")
+              f.write("# Next AI result\n\n")
+              f.write(answer.strip() + "\n")
           print("Next AI response received and saved.")
           PY
 

@@ -59,7 +59,7 @@ async def create_task(
         return TaskResponse(
             task_id=task_id,
             status="planned",
-            plan=plan,
+            plan=plan.model_dump(),
             model_role=model_role,
             used_fallback=used_fallback,
         )

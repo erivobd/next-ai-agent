@@ -129,6 +129,9 @@ def download_clip(url, target):
 
 
 def main():
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    manifest = OUT_DIR / "sources.json"
+    manifest.write_text("[]", encoding="utf-8")
     api_key = os.environ.get("PEXELS_API_KEY", "").strip()
     if not api_key:
         print("PEXELS_API_KEY is not configured; automatic stock footage skipped.")
@@ -138,7 +141,6 @@ def main():
         print("Manual footage/image takes priority; automatic stock footage skipped.")
         return
     queries = make_queries(props.get("topic", ""), props.get("script", ""))
-    OUT_DIR.mkdir(parents=True, exist_ok=True)
     files, sources, total = [], [], 0
     seen = set()
     for query in queries:
@@ -163,7 +165,6 @@ def main():
     if files:
         props["videoFiles"] = files
         PROPS_PATH.write_text(json.dumps(props, ensure_ascii=False), encoding="utf-8")
-        manifest = OUT_DIR / "sources.json"
         manifest.write_text(json.dumps(sources, ensure_ascii=False, indent=2), encoding="utf-8")
         print("Prepared %d stock clips (%d MB)." % (len(files), total // (1024 * 1024)))
     else:

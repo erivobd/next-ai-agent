@@ -4,7 +4,7 @@ import { Documentary, getSceneCount } from "./Documentary";
 export type SubtitleCue = { start:number; end:number; text:string };
 export type DocumentaryProps = {
   topic:string; script:string; channelName?:string; voiceoverFile?:string;
-  musicFile?:string; footageFile?:string; imageFile?:string; imageFiles?:string[];
+  musicFile?:string; footageFile?:string; imageFile?:string; imageFiles?:string[]; videoFiles?:string[];
   audioDurationSeconds?:number; subtitles?:SubtitleCue[]; subtitleLanguage?:string;
 };
 const defaultProps:DocumentaryProps={topic:"The hidden world beneath the ocean",script:"A vast world remains hidden beneath the ocean. Scientists continue to explore its mysteries.",channelName:"Next AI Documentary"};

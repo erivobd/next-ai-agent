@@ -1,21 +1,32 @@
 from fastapi import FastAPI, HTTPException
 from httpx import HTTPError
+from app.config import settings
 from app.schemas import TaskRequest, TaskResponse
 from app.agent import run_task
 from app.model_client import ModelConfigurationError, ModelProviderError
 
-app = FastAPI(title="Next AI Agent", version="0.2.0")
+app = FastAPI(title="Next AI Agent", version="0.2.1")
 
 @app.get("/health")
 async def health():
-    return {"status": "ok", "service": "next-ai-agent", "version": "0.2.0"}
+    return {"status": "ok", "service": "next-ai-agent", "version": "0.2.1"}
 
 @app.get("/v1/models/routes")
 async def model_routes():
+    roles = {}
+    for role in ("reasoning", "coding", "fast", "fallback"):
+        roles[role] = {
+            "configured": bool(
+                getattr(settings, f"{role}_base_url")
+                and getattr(settings, f"{role}_api_key")
+                and getattr(settings, f"{role}_model")
+            )
+        }
     return {
-        "roles": ["reasoning", "coding", "fast", "fallback"],
+        "roles": roles,
         "routing": "intent-based with one optional fallback attempt",
         "execution": "planning-only; generated code is not executed",
+        "secrets_exposed": False,
     }
 
 @app.post("/v1/tasks", response_model=TaskResponse)

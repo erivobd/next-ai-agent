@@ -16,6 +16,7 @@ ALLOWED_TOOLS = {
     "render_video",
     "analyze_media",
 }
+APPROVAL_REQUIRED_TOOLS = {"create_file", "update_file", "run_tests", "render_video"}
 
 PLANNER_SYSTEM_PROMPT = """You are Next AI Agent, an autonomous software and creative-work planner.
 Convert the user's request into a safe, actionable plan. Return ONLY valid JSON matching:
@@ -59,6 +60,8 @@ def _parse_plan(raw: str) -> AgentPlan:
     for step in plan.steps:
         if step.tool is not None and step.tool not in ALLOWED_TOOLS:
             raise ValueError("Planner selected a tool outside the allowlist.")
+        if step.tool in APPROVAL_REQUIRED_TOOLS:
+            step.requires_approval = True
     return plan
 
 

@@ -2,50 +2,44 @@
 
 **Next AI** is a general-purpose autonomous coding agent, with documentary video production as its first specialist workflow.
 
-## MVP 0.1
-- FastAPI service with health and task-planning endpoints.
-- Configurable OpenAI-compatible model endpoint (hosted provider or local inference server).
-- Clear separation between model reasoning and tools.
-- Safe-by-default foundation: no arbitrary shell, GitHub write access, or secret access in this first milestone.
+## Hybrid model gateway (v0.2)
+Next AI routes tasks across four independently configurable model roles:
+- **Reasoning** — planning and complex analysis.
+- **Coding** — code generation, debugging, Android, Remotion and FFmpeg work.
+- **Fast** — short explanations and lightweight tasks.
+- **Fallback** — optional backup if the selected model is missing or unavailable.
 
-## Architecture
-`Client -> API -> Agent Orchestrator -> Model -> approved tools -> isolated workspace`
+Each role uses an OpenAI-compatible Chat Completions endpoint. Providers are configured through server environment variables. No provider is assumed to be free or always available.
 
-Video specialist (planned): `script + voice -> scene plan -> Remotion project -> render + QA -> MP4`.
+See [Hybrid Architecture](docs/HYBRID_ARCHITECTURE.md).
 
 ## Run locally
-Requires Python 3.11+ and an OpenAI-compatible chat-completions endpoint.
+Requires Python 3.11+ and one or more compatible model endpoints.
 
 ```bash
 python -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 cp .env.example .env
-# Edit .env with your model endpoint, model name and key
+# Configure the role endpoint, key and model in .env
 uvicorn app.main:app --reload
 ```
 
-Health: `http://127.0.0.1:8000/health`
-
-Create a planning task:
-```bash
-curl -X POST http://127.0.0.1:8000/v1/tasks \
-  -H "Content-Type: application/json" \
-  -d '{"instruction":"Plan a small Python hello-world project","project_id":"demo"}'
-```
+- Health: `GET /health`
+- Routing description: `GET /v1/models/routes`
+- Plan a task: `POST /v1/tasks`
 
 ## Security
 - Never commit API keys, GitHub tokens, or credentials.
-- Keep provider credentials in environment secrets, never in the Android app.
-- All future file tools must be restricted to a per-user workspace.
-- Any code execution must run in an isolated sandbox with resource limits.
-- Destructive actions and GitHub pushes require explicit approval.
+- Keep provider credentials on the server, never in the Android client.
+- This milestone plans tasks only; it does not execute model-generated code.
+- Future execution requires isolated workspaces, strict command allowlists, resource limits, audit logs, and explicit approval for destructive actions.
 - Do not expose the API publicly until authentication, rate limits and per-user isolation exist.
 
 ## Roadmap
-1. Model adapter + structured response validation.
-2. Workspace file read/write tools and path traversal tests.
-3. Sandboxed command runner with a strict allowlist.
-4. GitHub branch/PR integration behind approval.
-5. Video-production skill using Remotion + FFmpeg.
-6. Android client and Cloudflare job coordination.
+1. [x] Provider-neutral hybrid model router and fallback.
+2. [ ] Capability-aware routing, budgets and provider health checks.
+3. [ ] Workspace file tools and isolated execution.
+4. [ ] GitHub branch/PR integration behind approval.
+5. [ ] Video-production skill using Remotion + FFmpeg.
+6. [ ] Android client and Cloudflare job coordination.

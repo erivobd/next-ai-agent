@@ -17,6 +17,7 @@ async def generate_plan(instruction: str) -> tuple[str, str, bool]:
     route = route_task(instruction)
     primary = get_provider(route.role)
     fallback = get_provider("fallback")
+    used_fallback = False
 
     if primary is None:
         if fallback is None:
@@ -24,6 +25,7 @@ async def generate_plan(instruction: str) -> tuple[str, str, bool]:
                 f"No model is configured for the '{route.role}' role and no fallback is configured."
             )
         primary = fallback
+        used_fallback = True
 
     messages = [
         {"role": "system", "content": SYSTEM_PROMPT},
@@ -31,7 +33,7 @@ async def generate_plan(instruction: str) -> tuple[str, str, bool]:
     ]
     try:
         result = await chat_completion(primary, messages)
-        return result, primary.role, False
+        return result, primary.role, used_fallback
     except Exception as primary_error:
         if fallback is None or primary.role == "fallback":
             raise ModelProviderError(

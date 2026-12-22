@@ -12,12 +12,12 @@ from app.config import settings
 
 def _db_path() -> Path:
     root = settings.workspace_root.resolve()
-    return root.parent / f".{root.name}.nextai-jobs.sqlite3"
+    root.mkdir(parents=True, exist_ok=True)
+    return root / ".nextai-jobs.sqlite3"
 
 
 def _connect() -> sqlite3.Connection:
     path = _db_path()
-    path.parent.mkdir(parents=True, exist_ok=True)
     connection = sqlite3.connect(path, timeout=10, isolation_level=None)
     connection.row_factory = sqlite3.Row
     connection.execute("PRAGMA journal_mode=WAL")
@@ -35,7 +35,10 @@ def _connect() -> sqlite3.Connection:
                 'succeeded', 'failed', 'cancelled'
             )),
             created_at TEXT NOT NULL,
-            approved_at TEXT
+            approved_at TEXT,
+            execution_payload_json TEXT,
+            result_json TEXT,
+            error TEXT
         );
         CREATE TABLE IF NOT EXISTS agent_job_events (
             event_id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -47,6 +50,17 @@ def _connect() -> sqlite3.Connection:
         );
         """
     )
+    # Upgrade databases created by v0.6 without discarding existing jobs.
+    columns = {
+        row["name"] for row in connection.execute("PRAGMA table_info(agent_jobs)")
+    }
+    for name, definition in (
+        ("execution_payload_json", "TEXT"),
+        ("result_json", "TEXT"),
+        ("error", "TEXT"),
+    ):
+        if name not in columns:
+            connection.execute(f"ALTER TABLE agent_jobs ADD COLUMN {name} {definition}")
     return connection
 
 
@@ -57,6 +71,14 @@ def _now() -> str:
 def _canonical_plan(plan: dict[str, Any]) -> tuple[str, str]:
     encoded = json.dumps(plan, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
     return encoded, hashlib.sha256(encoded.encode("utf-8")).hexdigest()
+
+
+def _event(connection: sqlite3.Connection, task_id: str, event: str, details: dict) -> None:
+    connection.execute(
+        """INSERT INTO agent_job_events (task_id, event, details_json, created_at)
+           VALUES (?, ?, ?, ?)""",
+        (task_id, event, json.dumps(details, ensure_ascii=False), _now()),
+    )
 
 
 def create_job(task_id: str, project_id: str, instruction: str, plan: dict[str, Any]) -> dict:
@@ -70,11 +92,7 @@ def create_job(task_id: str, project_id: str, instruction: str, plan: dict[str, 
                VALUES (?, ?, ?, ?, ?, 'awaiting_approval', ?)""",
             (task_id, project_id, instruction, plan_json, plan_hash, created_at),
         )
-        connection.execute(
-            """INSERT INTO agent_job_events (task_id, event, details_json, created_at)
-               VALUES (?, 'plan_created', '{}', ?)""",
-            (task_id, created_at),
-        )
+        _event(connection, task_id, "plan_created", {})
         connection.commit()
     result = get_job(task_id)
     assert result is not None
@@ -95,6 +113,12 @@ def get_job(task_id: str) -> dict | None:
         ).fetchall()
     result = dict(row)
     result["plan"] = json.loads(result.pop("plan_json"))
+    result["execution_payload"] = (
+        json.loads(result.pop("execution_payload_json"))
+        if result.get("execution_payload_json") else None
+    )
+    result.pop("execution_payload_json", None)
+    result["result"] = json.loads(result.pop("result_json")) if result.get("result_json") else None
     result["events"] = [
         {
             "event": event["event"],
@@ -138,12 +162,108 @@ def approve_job(task_id: str, expected_plan_hash: str) -> dict:
                 "UPDATE agent_jobs SET status = 'approved', approved_at = ? WHERE task_id = ?",
                 (approved_at, task_id),
             )
-            connection.execute(
-                """INSERT INTO agent_job_events (task_id, event, details_json, created_at)
-                   VALUES (?, 'approval_granted', ?, ?)""",
-                (task_id, json.dumps({"plan_hash": row["plan_hash"]}), approved_at),
-            )
+            _event(connection, task_id, "approval_granted", {"plan_hash": row["plan_hash"]})
             connection.commit()
     result = get_job(task_id)
     assert result is not None
     return result
+
+
+def enqueue_execution(task_id: str, expected_plan_hash: str, changes: list[dict]) -> dict:
+    if not changes or len(changes) > 20:
+        raise JobStateError("Provide between 1 and 20 file changes.", 422)
+    with closing(_connect()) as connection:
+        connection.execute("BEGIN IMMEDIATE")
+        row = connection.execute(
+            "SELECT status, plan_hash, plan_json FROM agent_jobs WHERE task_id = ?",
+            (task_id,),
+        ).fetchone()
+        if row is None:
+            connection.rollback()
+            raise JobStateError("Job not found.", 404)
+        if not hmac.compare_digest(expected_plan_hash, row["plan_hash"]):
+            connection.rollback()
+            raise JobStateError("Plan hash mismatch.", 409)
+        if row["status"] != "approved":
+            connection.rollback()
+            raise JobStateError("The plan must be approved before execution can be queued.", 409)
+        plan = json.loads(row["plan_json"])
+        tools = {step.get("tool") for step in plan.get("steps", [])}
+        if not tools.intersection({"create_file", "update_file"}):
+            connection.rollback()
+            raise JobStateError("The approved plan does not authorize file changes.", 403)
+        payload = json.dumps({"changes": changes}, ensure_ascii=False)
+        connection.execute(
+            """UPDATE agent_jobs
+               SET status = 'queued', execution_payload_json = ?, result_json = NULL, error = NULL
+               WHERE task_id = ?""",
+            (payload, task_id),
+        )
+        _event(connection, task_id, "execution_queued", {"file_count": len(changes)})
+        connection.commit()
+    result = get_job(task_id)
+    assert result is not None
+    return result
+
+
+def claim_next_job() -> dict | None:
+    with closing(_connect()) as connection:
+        connection.execute("BEGIN IMMEDIATE")
+        row = connection.execute(
+            """SELECT task_id, project_id, execution_payload_json
+               FROM agent_jobs WHERE status = 'queued'
+               ORDER BY created_at LIMIT 1"""
+        ).fetchone()
+        if row is None:
+            connection.commit()
+            return None
+        now = _now()
+        updated = connection.execute(
+            "UPDATE agent_jobs SET status = 'running' WHERE task_id = ? AND status = 'queued'",
+            (row["task_id"],),
+        ).rowcount
+        if updated != 1:
+            connection.rollback()
+            return None
+        _event(connection, row["task_id"], "worker_started", {})
+        connection.commit()
+    return {
+        "task_id": row["task_id"],
+        "project_id": row["project_id"],
+        "payload": json.loads(row["execution_payload_json"] or "{}"),
+    }
+
+
+def finish_job(task_id: str, result: dict) -> None:
+    with closing(_connect()) as connection:
+        connection.execute("BEGIN IMMEDIATE")
+        row = connection.execute(
+            "SELECT status FROM agent_jobs WHERE task_id = ?", (task_id,)
+        ).fetchone()
+        if row is None or row["status"] != "running":
+            connection.rollback()
+            raise JobStateError("Job is not in the running state.")
+        connection.execute(
+            "UPDATE agent_jobs SET status = 'succeeded', result_json = ?, error = NULL WHERE task_id = ?",
+            (json.dumps(result, ensure_ascii=False), task_id),
+        )
+        _event(connection, task_id, "execution_succeeded", result)
+        connection.commit()
+
+
+def fail_job(task_id: str, error: str) -> None:
+    safe_error = error[:1000]
+    with closing(_connect()) as connection:
+        connection.execute("BEGIN IMMEDIATE")
+        row = connection.execute(
+            "SELECT status FROM agent_jobs WHERE task_id = ?", (task_id,)
+        ).fetchone()
+        if row is None or row["status"] != "running":
+            connection.rollback()
+            raise JobStateError("Job is not in the running state.")
+        connection.execute(
+            "UPDATE agent_jobs SET status = 'failed', error = ? WHERE task_id = ?",
+            (safe_error, task_id),
+        )
+        _event(connection, task_id, "execution_failed", {"error": safe_error})
+        connection.commit()

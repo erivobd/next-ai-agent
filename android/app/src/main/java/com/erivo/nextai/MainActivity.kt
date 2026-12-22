@@ -230,12 +230,12 @@ class MainActivity : Activity() {
             connectTimeout = 30000
             readTimeout = 120000
             doInput = true
-            doOutput = true
+            doOutput = method != "GET"
             setRequestProperty("Authorization", "Bearer $accessToken")
             setRequestProperty("Content-Type", contentType)
         }
         try {
-            connection.outputStream.use { it.write(body) }
+            if (method != "GET") connection.outputStream.use { it.write(body) }
             val code = connection.responseCode
             val stream = if (code in 200..299) connection.inputStream else connection.errorStream
             val responseText = stream?.bufferedReader()?.use { it.readText() } ?: "{}"
@@ -271,8 +271,8 @@ class MainActivity : Activity() {
                 val runUrl = result.optString("progress_url", "")
                 runOnUiThread {
                     status.text = "Render Status: $state" +
-                        if (conclusion.isNotBlank() && conclusion != "null") "\nResult: $conclusion" else "" +
-                        if (runUrl.isNotBlank()) "\nGitHub: $runUrl" else ""
+                        (if (conclusion.isNotBlank() && conclusion != "null") "\nResult: $conclusion" else "") +
+                        (if (runUrl.isNotBlank()) "\nGitHub: $runUrl" else "")
                     statusButton.isEnabled = true
                     if (state == "queued" || state == "in_progress") {
                         handler.postDelayed({ checkStatus() }, 15000)

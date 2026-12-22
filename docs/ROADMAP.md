@@ -8,11 +8,14 @@
 
 ## Phase 1 — coding agent foundation
 - [x] Structured tool-planning protocol and allowlist
-- [x] Workspace text-file read/write tools
+- [x] Confined workspace text-file read/write
 - [x] Path traversal, symlink and file-size protections
-- [x] Persistent SQLite job records and status retrieval
-- [x] Plan-hash-bound approval endpoint and audit events
-- [ ] Isolated execution worker with command allowlists, network controls and resource limits
+- [x] Persistent SQLite job records and plan-hash approval
+- [x] Exact file-change payload hash approval
+- [x] Separate worker process with network disabled in Docker Compose
+- [x] Resource limits, non-root identity and dropped Linux capabilities
+- [x] Approved file creation/update and Python syntax validation
+- [ ] Real unit/integration test execution in a hardened disposable sandbox
 - [ ] Per-user identity, quotas and authorization
 
 ## Phase 2 — video agent
@@ -29,6 +32,6 @@
 - [ ] Android client and job coordination
 - [ ] Multi-user authentication and quotas
 
-## Current safety boundary
+## Current execution boundary
 
-The API can plan work, persist jobs, record approval, and read/write confined UTF-8 workspace files. Approval does not execute code. Do not enable arbitrary shell commands, generated-code execution, tests, or video rendering on the API process. Those capabilities must run in a separately isolated worker.
+The API can plan work, persist jobs, bind approval to both the plan and exact file-change payload, and queue jobs for a separate worker. The worker can create/update confined UTF-8 text files and validate Python syntax without executing code. Docker Compose disables worker networking and applies container resource/security settings. It does not run shell commands, generated programs, test suites, or video renders. Real code/test execution must wait for a hardened disposable sandbox.

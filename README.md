@@ -14,9 +14,9 @@ A single `OPENROUTER_API_KEY` can configure all four roles. The default endpoint
 
 Role-specific `REASONING_*`, `CODING_*`, `FAST_*`, and `FALLBACK_*` settings override the shared OpenRouter defaults. All credentials must remain in the server environment or hosting secret manager.
 
-## Agent Core v0.4
+## Agent Core v0.5
 
-The new authenticated endpoint `POST /v1/agent/plan` creates a structured plan with:
+The authenticated endpoint `POST /v1/agent/plan` creates a structured plan with:
 - task intent and summary;
 - ordered steps with proposed tool names;
 - risks, assumptions and verification tests;
@@ -25,6 +25,28 @@ The new authenticated endpoint `POST /v1/agent/plan` creates a structured plan w
 The planner validates its JSON output and rejects tools outside a fixed allowlist. **This endpoint is planning-only:** it does not read or write project files, run shell commands, execute generated code, or render videos. The response includes `execution_started: false` and `status: awaiting_approval`.
 
 Allowed tool identifiers currently recognized by the planner: `inspect_files`, `create_file`, `update_file`, `run_tests`, `render_video`, and `analyze_media`. These are planning labels, not active executors.
+
+## Confined project workspace v0.5
+
+Authenticated workspace endpoints now support UTF-8 text file operations inside a project-specific directory under `WORKSPACE_ROOT` (default `./workspace`):
+- `POST /v1/workspace/read` reads a file.
+- `POST /v1/workspace/write` creates or updates a file and requires `approved: true`.
+
+Each project ID is restricted to letters, numbers, underscores and hyphens. Absolute paths, traversal, symlinks, environment files, credential folders and private-key files are blocked. Files are limited to 1 MB. Writes use a temporary file and atomic replacement. These endpoints do not execute code.
+
+Example write request:
+
+```json
+{
+  "project_id": "demo",
+  "path": "src/main.py",
+  "content": "print('Hello from Next AI')",
+  "mode": "create",
+  "approved": true
+}
+```
+
+The workspace is a path-confined application-level boundary, not a hardened operating-system sandbox. Do not expose arbitrary code execution or test runners on a public host until a separate isolated worker/container with network and resource restrictions is implemented. The current API does not execute generated code or run project tests.
 
 ## Run locally
 

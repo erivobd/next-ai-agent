@@ -3,6 +3,7 @@ import {
   AbsoluteFill,
   Audio,
   Img,
+  Loop,
   OffthreadVideo,
   Sequence,
   interpolate,
@@ -38,15 +39,16 @@ export function getSceneCount(script: string): number {
   return splitScript(script).length;
 }
 
-const MediaBackground: React.FC<{ footageFile?: string; imageFile?: string }> = ({ footageFile, imageFile }) => (
+const MediaBackground: React.FC<{ footageFile?: string; imageFile?: string; durationInFrames: number }> = ({ footageFile, imageFile, durationInFrames }) => (
   <AbsoluteFill>
     {footageFile ? (
-      <OffthreadVideo
-        src={staticFile(footageFile)}
-        muted
-        loop
-        style={{ width: "100%", height: "100%", objectFit: "cover" }}
-      />
+      <Loop durationInFrames={durationInFrames}>
+        <OffthreadVideo
+          src={staticFile(footageFile)}
+          muted
+          style={{ width: "100%", height: "100%", objectFit: "cover" }}
+        />
+      </Loop>
     ) : imageFile ? (
       <Img
         src={staticFile(imageFile)}
@@ -59,15 +61,15 @@ const MediaBackground: React.FC<{ footageFile?: string; imageFile?: string }> = 
   </AbsoluteFill>
 );
 
-const Intro: React.FC<{ topic: string; channelName: string; footageFile?: string; imageFile?: string }> = ({
-  topic, channelName, footageFile, imageFile,
+const Intro: React.FC<{ topic: string; channelName: string; footageFile?: string; imageFile?: string; durationInFrames: number }> = ({
+  topic, channelName, footageFile, imageFile, durationInFrames,
 }) => {
   const frame = useCurrentFrame();
   const opacity = interpolate(frame, [0, 18, 125, 150], [0, 1, 1, 0], { extrapolateRight: "clamp" });
   const rise = interpolate(frame, [0, 30], [45, 0], { extrapolateRight: "clamp" });
   return (
     <AbsoluteFill style={{ color: "white", justifyContent: "center", alignItems: "center", padding: 120, fontFamily: "'Noto Sans Bengali', sans-serif", opacity }}>
-      <MediaBackground footageFile={footageFile} imageFile={imageFile} />
+      <MediaBackground footageFile={footageFile} imageFile={imageFile} durationInFrames={durationInFrames} />
       <div style={{ position: "relative", color: "#8bd5ff", fontSize: 34, letterSpacing: 5, marginBottom: 42 }}>{channelName}</div>
       <div style={{ position: "relative", fontSize: 78, lineHeight: 1.35, fontWeight: 800, textAlign: "center", transform: `translateY(${rise}px)`, maxWidth: 1550 }}>{topic}</div>
       <div style={{ position: "relative", width: 180, height: 6, background: "#52b9f5", marginTop: 55, borderRadius: 10 }} />
@@ -76,8 +78,8 @@ const Intro: React.FC<{ topic: string; channelName: string; footageFile?: string
 };
 
 const ScriptScene: React.FC<{
-  text: string; index: number; total: number; footageFile?: string; imageFile?: string;
-}> = ({ text, index, total, footageFile, imageFile }) => {
+  text: string; index: number; total: number; footageFile?: string; imageFile?: string; durationInFrames: number;
+}> = ({ text, index, total, footageFile, imageFile, durationInFrames }) => {
   const frame = useCurrentFrame();
   const opacity = interpolate(frame, [0, 15, 128, 150], [0, 1, 1, 0], { extrapolateRight: "clamp" });
   const y = interpolate(frame, [0, 22], [30, 0], { extrapolateRight: "clamp" });
@@ -109,11 +111,11 @@ export const Documentary: React.FC<DocumentaryProps> = (props) => {
         {musicFile ? <Audio src={staticFile(musicFile)} volume={0.12} loop durationInFrames={durationInFrames} /> : null}
       </Sequence>
       <Sequence from={0} durationInFrames={Math.min(150, durationInFrames)}>
-        <Intro topic={topic || "Untitled documentary"} channelName={channelName} footageFile={footageFile} imageFile={imageFile} />
+        <Intro topic={topic || "Untitled documentary"} channelName={channelName} footageFile={footageFile} imageFile={imageFile} durationInFrames={Math.min(150, durationInFrames)} />
       </Sequence>
       {scenes.map((text, index) => (
         <Sequence key={index} from={150 + index * sceneFrames} durationInFrames={sceneFrames}>
-          <ScriptScene text={text} index={index} total={scenes.length} footageFile={footageFile} imageFile={imageFile} />
+          <ScriptScene text={text} index={index} total={scenes.length} footageFile={footageFile} imageFile={imageFile} durationInFrames={sceneFrames} />
         </Sequence>
       ))}
     </AbsoluteFill>

@@ -1,3 +1,6 @@
+import hashlib
+import json
+
 import pytest
 
 from app.config import settings
@@ -9,6 +12,11 @@ from app.jobs import (
     get_job,
 )
 from app.worker import process_one
+
+
+def _changes_hash(changes):
+    canonical = json.dumps({"changes": changes}, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
 def _approved_job(monkeypatch, tmp_path, task_id="worker-task"):
@@ -73,9 +81,9 @@ def test_execution_requires_approval_and_matching_plan_hash(monkeypatch, tmp_pat
     }
     job = create_job("not-approved", "demo", "Write file", plan)
     with pytest.raises(Exception):
-        enqueue_execution("not-approved", job["plan_hash"], [{"path": "x.py", "content": "x=1", "mode": "create"}])
+        enqueue_execution("not-approved", job["plan_hash"], _changes_hash([{"path": "x.py", "content": "x=1", "mode": "create"}]), [{"path": "x.py", "content": "x=1", "mode": "create"}])
     with pytest.raises(Exception):
-        enqueue_execution("not-approved", "0" * 64, [{"path": "x.py", "content": "x=1", "mode": "create"}])
+        enqueue_execution("not-approved", "0" * 64, _changes_hash([{"path": "x.py", "content": "x=1", "mode": "create"}]), [{"path": "x.py", "content": "x=1", "mode": "create"}])
 
 
 def test_executor_blocks_traversal(monkeypatch, tmp_path):

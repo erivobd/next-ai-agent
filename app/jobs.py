@@ -1,6 +1,8 @@
 import hashlib
+import hmac
 import json
 import sqlite3
+from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -60,7 +62,7 @@ def _canonical_plan(plan: dict[str, Any]) -> tuple[str, str]:
 def create_job(task_id: str, project_id: str, instruction: str, plan: dict[str, Any]) -> dict:
     plan_json, plan_hash = _canonical_plan(plan)
     created_at = _now()
-    with _connect() as connection:
+    with closing(_connect()) as connection:
         connection.execute("BEGIN IMMEDIATE")
         connection.execute(
             """INSERT INTO agent_jobs
@@ -74,11 +76,13 @@ def create_job(task_id: str, project_id: str, instruction: str, plan: dict[str, 
             (task_id, created_at),
         )
         connection.commit()
-    return get_job(task_id)
+    result = get_job(task_id)
+    assert result is not None
+    return result
 
 
 def get_job(task_id: str) -> dict | None:
-    with _connect() as connection:
+    with closing(_connect()) as connection:
         row = connection.execute(
             "SELECT * FROM agent_jobs WHERE task_id = ?", (task_id,)
         ).fetchone()
@@ -112,7 +116,7 @@ class JobStateError(Exception):
 
 
 def approve_job(task_id: str, expected_plan_hash: str) -> dict:
-    with _connect() as connection:
+    with closing(_connect()) as connection:
         connection.execute("BEGIN IMMEDIATE")
         row = connection.execute(
             "SELECT status, plan_hash FROM agent_jobs WHERE task_id = ?", (task_id,)
@@ -120,26 +124,26 @@ def approve_job(task_id: str, expected_plan_hash: str) -> dict:
         if row is None:
             connection.rollback()
             raise JobStateError("Job not found.", 404)
-        if not hashlib.sha256(expected_plan_hash.encode("utf-8")).digest() == hashlib.sha256(
-            row["plan_hash"].encode("utf-8")
-        ).digest():
+        if not hmac.compare_digest(expected_plan_hash, row["plan_hash"]):
             connection.rollback()
             raise JobStateError("Plan hash mismatch. Review the latest plan before approving.", 409)
         if row["status"] == "approved":
             connection.commit()
-            return get_job(task_id)
-        if row["status"] != "awaiting_approval":
+        elif row["status"] != "awaiting_approval":
             connection.rollback()
             raise JobStateError(f"Job cannot be approved from status '{row['status']}'.")
-        approved_at = _now()
-        connection.execute(
-            "UPDATE agent_jobs SET status = 'approved', approved_at = ? WHERE task_id = ?",
-            (approved_at, task_id),
-        )
-        connection.execute(
-            """INSERT INTO agent_job_events (task_id, event, details_json, created_at)
-               VALUES (?, 'approval_granted', ?, ?)""",
-            (task_id, json.dumps({"plan_hash": row["plan_hash"]}), approved_at),
-        )
-        connection.commit()
-    return get_job(task_id)
+        else:
+            approved_at = _now()
+            connection.execute(
+                "UPDATE agent_jobs SET status = 'approved', approved_at = ? WHERE task_id = ?",
+                (approved_at, task_id),
+            )
+            connection.execute(
+                """INSERT INTO agent_job_events (task_id, event, details_json, created_at)
+                   VALUES (?, 'approval_granted', ?, ?)""",
+                (task_id, json.dumps({"plan_hash": row["plan_hash"]}), approved_at),
+            )
+            connection.commit()
+    result = get_job(task_id)
+    assert result is not None
+    return result

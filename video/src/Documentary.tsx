@@ -28,7 +28,7 @@ const Intro:React.FC<{topic:string;channelName:string;footageFile?:string;imageF
   <div style={{position:"relative",color:"#8bd5ff",fontSize:34,letterSpacing:5,marginBottom:42}}>{channelName}</div>
   <div style={{position:"relative",fontSize:78,lineHeight:1.35,fontWeight:800,textAlign:"center",transform:`translateY(${rise}px)`,maxWidth:1550}}>{topic}</div>
   <div style={{position:"relative",width:180,height:6,background:"#52b9f5",marginTop:55,borderRadius:10}}/>
-  {credit?<div style={{position:"absolute",bottom:24,left:40,color:"rgba(255,255,255,0.78)",fontSize:18}}>Footage via Pexels • {credit}</div>:null}
+  {credit?<div style={{position:"absolute",bottom:24,left:40,color:"rgba(255,255,255,0.78)",fontSize:18}}>Footage via Pixabay • {credit}</div>:null}
  </AbsoluteFill>;
 };
 const ScriptScene:React.FC<{text:string;index:number;total:number;footageFile?:string;imageFile?:string;credit?:string;durationInFrames:number}>=({text,index,total,footageFile,imageFile,credit,durationInFrames})=>{

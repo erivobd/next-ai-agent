@@ -34,6 +34,10 @@ def safe_pixabay_url(url):
 def fallback_queries(topic):
     """Create useful English search terms even when the title is Bengali."""
     text = (topic or "").lower()
+    # Preserve an existing English title/keyword when the topic is mixed-language.
+    words = re.findall(r"[A-Za-z][A-Za-z0-9'-]{2,}", topic or "")
+    if words:
+        return [" ".join(words[:6])]
     groups = [
         (("সমুদ্র", "মহাসাগর", "প্রশান্ত", "সাগর", "জল", "তিমি", "ডুবো"), [
             "ocean underwater", "deep sea marine life", "underwater ocean documentary",
@@ -57,9 +61,7 @@ def fallback_queries(topic):
     for keywords, queries in groups:
         if any(word in text for word in keywords):
             return queries[:MAX_CLIPS]
-    words = re.findall(r"[A-Za-z][A-Za-z0-9'-]{2,}", topic or "")
-    query = " ".join(words[:6]).strip()
-    return [query, "documentary nature landscape", "wildlife environment aerial"] if query else [
+    return [
         "documentary nature landscape", "ocean underwater", "tropical rainforest wildlife",
         "historic architecture aerial",
     ]
@@ -82,7 +84,9 @@ def parse_queries(text, topic):
                 return clean
     except (ValueError, TypeError):
         pass
-    return fallback_queries(topic)
+    # Keep the parser's established contract: invalid model output falls back
+    # to the literal topic. Bengali-aware expansion is handled by make_queries.
+    return [topic] if isinstance(topic, str) and topic.strip() else []
 
 
 def make_queries(topic, script):

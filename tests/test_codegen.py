@@ -36,7 +36,7 @@ async def test_codegen_returns_reviewable_changes_and_hash(monkeypatch, tmp_path
         return json.dumps({
             "changes": [{
                 "path": "src/hello.py",
-                "content": "def hello():\\n    return 'hi'\\n",
+                "content": "def hello():\n    return 'hi'\n",
                 "mode": "create",
             }]
         })
@@ -58,7 +58,7 @@ async def test_codegen_rejects_invalid_python_before_returning(monkeypatch, tmp_
         return json.dumps({
             "changes": [{
                 "path": "bad.py",
-                "content": "def broken(:\\n",
+                "content": "def broken(:\n",
                 "mode": "create",
             }]
         })

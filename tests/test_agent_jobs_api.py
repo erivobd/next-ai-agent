@@ -1,3 +1,6 @@
+import hashlib
+import json
+
 from fastapi.testclient import TestClient
 
 from app.agent_core import AgentPlan
@@ -5,7 +8,7 @@ from app.config import settings
 from app.main import app
 
 
-def test_plan_job_can_be_retrieved_and_approved(monkeypatch, tmp_path):
+def test_plan_job_can_be_retrieved_approved_and_queued(monkeypatch, tmp_path):
     monkeypatch.setattr(settings, "next_ai_api_token", "job-test-token")
     monkeypatch.setattr(settings, "workspace_root", tmp_path / "workspace")
 
@@ -14,13 +17,13 @@ def test_plan_job_can_be_retrieved_and_approved(monkeypatch, tmp_path):
             "summary": "Prepare a documentary project",
             "intent": "video_production",
             "steps": [{
-                "title": "Inspect inputs",
-                "description": "Review script and narration",
-                "tool": "inspect_files",
+                "title": "Create project file",
+                "description": "Write the first source file",
+                "tool": "create_file",
                 "requires_approval": True,
             }],
             "risks": ["Narration may be missing"],
-            "tests": ["Check render duration"],
+            "tests": ["Check Python syntax"],
         })
         return "job-api-1", plan, "reasoning", False
 
@@ -58,3 +61,36 @@ def test_plan_job_can_be_retrieved_and_approved(monkeypatch, tmp_path):
     assert approved.status_code == 200
     assert approved.json()["status"] == "approved"
     assert approved.json()["execution_started"] is False
+
+    changes = [{
+        "path": "src/hello.py",
+        "content": "def hello():\\n    return 'hi'\\n",
+        "mode": "create",
+    }]
+    canonical = json.dumps(
+        {"changes": changes}, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+    )
+    changes_hash = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+    queued = client.post(
+        "/v1/agent/jobs/job-api-1/execute",
+        headers=headers,
+        json={
+            "plan_hash": payload["plan_hash"],
+            "changes_hash": changes_hash,
+            "changes": changes,
+        },
+    )
+    assert queued.status_code == 200
+    assert queued.json()["status"] == "queued"
+
+    tampered = client.post(
+        "/v1/agent/jobs/job-api-1/execute",
+        headers=headers,
+        json={
+            "plan_hash": payload["plan_hash"],
+            "changes_hash": "0" * 64,
+            "changes": changes,
+        },
+    )
+    assert tampered.status_code == 409

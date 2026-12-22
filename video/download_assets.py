@@ -11,6 +11,11 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
+try:
+    from .visual_quality_gate import inspect_frames, inspect_image
+except ImportError:
+    from visual_quality_gate import inspect_frames, inspect_image
+
 ROOT = Path(__file__).resolve().parent
 ASSET_DIR = ROOT / "public" / "assets"
 MAX_BYTES = {"voiceover": 150 * 1024 * 1024, "music": 100 * 1024 * 1024,
@@ -92,9 +97,17 @@ def main():
     if len(channel) > 100:
         raise SystemExit("Channel name must be 100 characters or fewer.")
 
-    props = {"topic": topic, "script": narration, "channelName": channel}
+    props = {"topic": topic, "script": narration, "channelName": channel, "mediaScans": []}
     for kind in ("voiceover", "music", "footage", "image"):
         filename = download(kind, os.environ.get(kind.upper() + "_URL", "").strip())
+        if filename and kind in ("footage", "image"):
+            local_path = ASSET_DIR / Path(filename).name
+            scan = inspect_frames(local_path, topic, topic) if kind == "footage" else inspect_image(local_path, topic, topic)
+            props["mediaScans"].append({"kind": kind, "file": filename, "visual_scan": scan})
+            if not scan.get("accepted"):
+                local_path.unlink(missing_ok=True)
+                print(f"Rejected supplied {kind} after visual scan: {scan.get('reason', 'quality gate')}")
+                filename = None
         if filename:
             props[{"voiceover": "voiceoverFile", "music": "musicFile",
                    "footage": "footageFile", "image": "imageFile"}[kind]] = filename

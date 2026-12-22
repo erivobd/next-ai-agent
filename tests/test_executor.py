@@ -100,3 +100,12 @@ def test_executor_blocks_traversal(monkeypatch, tmp_path):
         execute_file_changes(
             "demo", [{"path": "../escape.py", "content": "x=1", "mode": "create"}]
         )
+
+
+def test_worker_rejects_file_mode_not_allowed_by_plan(monkeypatch, tmp_path):
+    approved = _approved_job(monkeypatch, tmp_path, "mode-task")
+    changes = [{"path": "existing.py", "content": "x = 2\\n", "mode": "update"}]
+    with pytest.raises(Exception):
+        enqueue_execution(
+            approved["task_id"], approved["plan_hash"], _changes_hash(changes), changes
+        )

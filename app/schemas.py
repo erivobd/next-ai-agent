@@ -71,6 +71,19 @@ class JobExecuteRequest(BaseModel):
     changes: list[FileChange] = Field(min_length=1, max_length=20)
 
 
+class CodeGenerationRequest(BaseModel):
+    context_paths: list[str] = Field(default_factory=list, max_length=5)
+
+
+class CodeGenerationResponse(BaseModel):
+    task_id: str
+    plan_hash: str
+    model_role: str
+    used_fallback: bool = False
+    changes_hash: str
+    changes: list[FileChange]
+
+
 class WorkspaceReadRequest(BaseModel):
     project_id: str = Field(default="default", pattern=r"^[a-zA-Z0-9_-]{1,64}$")
     path: str = Field(min_length=1, max_length=512)

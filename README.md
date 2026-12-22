@@ -38,9 +38,15 @@ The Worker health endpoint (`GET /health`) confirms that the Worker is deployed,
 
 ## Remotion + FFmpeg documentary renderer (MVP)
 
-The repository includes a separate on-demand workflow at **Actions → Next AI Documentary Render → Run workflow**. Enter a title, narration script (up to 12,000 characters) and optional channel name. The workflow installs Node.js, Remotion, FFmpeg and a Bengali-capable Noto font, then renders an MP4 and uploads it as a GitHub Actions artifact for one day.
+The repository includes a separate on-demand workflow at **Actions → Next AI Documentary Render → Run workflow**. Enter a title, narration script (up to 12,000 characters) and optional channel name. Optional direct HTTPS media links can also be supplied:
+- **Voice-over:** MP3, WAV, M4A, AAC, OGG or WebM (max 150 MB).
+- **Footage:** MP4, WebM or MOV (max 500 MB); it loops behind the text cards.
+- **Image:** JPG, PNG or WebP (max 25 MB); used as the background when footage is not supplied.
+- **Music:** MP3, WAV, M4A, AAC, OGG or WebM (max 100 MB); mixed at a low background level.
 
-Current output is a 1920×1080, 30 FPS H.264 video with an animated title card and timed text cards generated from the script. This is the first working renderer foundation, not a finished documentary editor: voice-over audio, real footage, AI-generated images, music, word-level subtitles and a user-project upload interface are not included yet. Rendering runs only when manually requested; it is not a continuously running service and is not yet connected to the FastAPI Agent job queue.
+Media URLs must be direct, publicly accessible HTTPS file links. The workflow rejects private/local hosts, redirects to private/local hosts, unsupported formats and oversized downloads. The voice-over duration sets the output duration when provided; otherwise the renderer uses its script-card timing. FFmpeg probes the voice-over duration. The workflow renders a 1920×1080, 30 FPS H.264 MP4 and uploads it as a GitHub Actions artifact retained for one day.
+
+This remains an early renderer, not a full documentary editor. It does not yet generate images itself, search for stock footage, create word-level subtitles from speech, or synchronize each sentence to exact spoken timestamps. Media must be supplied as direct HTTPS links. Rendering is manually triggered and is not yet connected to the FastAPI Agent job queue.
 
 ## Agent Core v0.9
 

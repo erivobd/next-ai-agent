@@ -6,6 +6,11 @@ export type DocumentaryProps = {
   topic: string;
   script: string;
   channelName?: string;
+  voiceoverFile?: string;
+  musicFile?: string;
+  footageFile?: string;
+  imageFile?: string;
+  audioDurationSeconds?: number;
 };
 
 const defaultProps: DocumentaryProps = {
@@ -14,6 +19,11 @@ const defaultProps: DocumentaryProps = {
   channelName: "Next AI Documentary",
 };
 
+const getDuration = (props: DocumentaryProps) =>
+  props.audioDurationSeconds && props.audioDurationSeconds > 0
+    ? Math.max(150, Math.ceil(props.audioDurationSeconds * 30))
+    : 150 + getSceneCount(props.script) * 150;
+
 export const Root: React.FC = () => (
   <Composition
     id="Documentary"
@@ -21,10 +31,10 @@ export const Root: React.FC = () => (
     width={1920}
     height={1080}
     fps={30}
-    durationInFrames={150 + getSceneCount(defaultProps.script) * 150}
+    durationInFrames={getDuration(defaultProps)}
     defaultProps={defaultProps}
     calculateMetadata={({ props }) => ({
-      durationInFrames: 150 + getSceneCount(props.script) * 150,
+      durationInFrames: getDuration(props as DocumentaryProps),
     })}
   />
 );

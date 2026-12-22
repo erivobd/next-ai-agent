@@ -52,7 +52,7 @@ jobs:
           SCRIPT: "বাংলা ভিডিও রেন্ডার পরীক্ষার নমুনা।"
           CHANNEL_NAME: "Next AI CI"
         run: |
-          python -m py_compile video/download_assets.py video/transcribe.py video/generate_image.py video/fetch_stock_footage.py
+          python -m py_compile video/download_assets.py video/transcribe.py video/generate_image.py video/fetch_stock_footage.py video/visual_quality_gate.py
           python video/download_assets.py
           python video/transcribe.py
           python - <<'PY'

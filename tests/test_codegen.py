@@ -1,3 +1,4 @@
+import asyncio
 import json
 from types import SimpleNamespace
 
@@ -26,8 +27,7 @@ def _job(monkeypatch, tmp_path, task_id="codegen-job"):
     return create_job(task_id, "demo", "Create a hello helper", plan)
 
 
-@pytest.mark.asyncio
-async def test_codegen_returns_reviewable_changes_and_hash(monkeypatch, tmp_path):
+def test_codegen_returns_reviewable_changes_and_hash(monkeypatch, tmp_path):
     job = _job(monkeypatch, tmp_path)
     provider = SimpleNamespace(role="coding")
     async def fake_chat_completion(selected_provider, messages):
@@ -43,15 +43,14 @@ async def test_codegen_returns_reviewable_changes_and_hash(monkeypatch, tmp_path
     monkeypatch.setattr("app.codegen.get_provider", lambda role: provider if role == "coding" else None)
     monkeypatch.setattr("app.codegen.chat_completion", fake_chat_completion)
 
-    changes, changes_hash, role, used_fallback = await generate_job_changes(job, [])
+    changes, changes_hash, role, used_fallback = asyncio.run(generate_job_changes(job, []))
     assert role == "coding"
     assert used_fallback is False
     assert changes[0]["path"] == "src/hello.py"
     assert len(changes_hash) == 64
 
 
-@pytest.mark.asyncio
-async def test_codegen_rejects_invalid_python_before_returning(monkeypatch, tmp_path):
+def test_codegen_rejects_invalid_python_before_returning(monkeypatch, tmp_path):
     job = _job(monkeypatch, tmp_path, "bad-codegen")
     provider = SimpleNamespace(role="coding")
     async def fake_chat_completion(selected_provider, messages):
@@ -66,4 +65,4 @@ async def test_codegen_rejects_invalid_python_before_returning(monkeypatch, tmp_
     monkeypatch.setattr("app.codegen.chat_completion", fake_chat_completion)
 
     with pytest.raises(ModelProviderError):
-        await generate_job_changes(job, [])
+        asyncio.run(generate_job_changes(job, []))

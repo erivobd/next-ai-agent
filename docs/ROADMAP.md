@@ -16,7 +16,7 @@
 - [x] Resource limits, non-root identity and dropped Linux capabilities
 - [x] Approved file creation/update and Python syntax validation
 - [x] Coding-model generation of reviewable file patches
-- [ ] Real unit/integration test execution in a hardened disposable sandbox
+- [x] Opt-in pytest execution in disposable, network-disabled gVisor (`runsc`) containers with resource/time/file limits
 - [ ] Per-user identity, quotas and authorization
 
 ## Phase 2 — video agent
@@ -36,3 +36,10 @@
 ## Current execution boundary
 
 The API can plan work, persist jobs, bind approval to both the plan and exact file-change payload, and queue jobs for a separate worker. The worker can create/update confined UTF-8 text files and validate Python syntax without executing code. Docker Compose disables worker networking and applies container resource/security settings. It does not run shell commands, generated programs, test suites, or video renders. Real code/test execution must wait for a hardened disposable sandbox.
+
+
+## v0.9 disposable test execution
+
+Python-bearing jobs can optionally run pytest in a fresh container created by the worker. The sandbox image is built separately from `Dockerfile.sandbox`. The runner requires `SANDBOX_ENABLED=true` and the Docker `runsc` runtime; it fails closed if gVisor is not selected. Each container has no network, no host mounts, a read-only root, a non-root UID, no Linux capabilities, no-new-privileges, tmpfs-only writable paths, and fixed memory/CPU/PID/time/file-count/file-size limits. It is forcibly removed after completion.
+
+The worker's Docker socket access is privileged. Run it only against a dedicated sandbox Docker host/VM with gVisor installed. Do not use a shared/public Docker host. This implementation is not a multi-tenant security guarantee. Test failures do not roll back files already written to the project workspace. Test dependencies must already exist in the sandbox image; network/package installation is intentionally unavailable.

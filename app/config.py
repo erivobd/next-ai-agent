@@ -10,6 +10,14 @@ class Settings(BaseSettings):
     provider_timeout_seconds: float = 90.0
     next_ai_api_token: str = ""
 
+    # Disposable test sandbox. Disabled by default and fail-closed when enabled
+    # without the required gVisor runtime.
+    sandbox_enabled: bool = False
+    sandbox_runtime: str = "runsc"
+    sandbox_image: str = "next-ai-sandbox:latest"
+    sandbox_timeout_seconds: int = 60
+    sandbox_max_project_bytes: int = 10_000_000
+
     # One OpenRouter key can serve every model role. Role-specific settings
     # still override these defaults when a dedicated provider is configured.
     openrouter_api_key: str = ""

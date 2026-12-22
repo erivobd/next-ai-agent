@@ -31,7 +31,7 @@ from app.schemas import (
 )
 from app.workspace import WorkspaceError, read_workspace_file, write_workspace_file
 
-app = FastAPI(title="Next AI Agent", version="0.8.0")
+app = FastAPI(title="Next AI Agent", version="0.9.0")
 
 
 def require_api_token(authorization: str | None) -> None:
@@ -48,7 +48,7 @@ def require_api_token(authorization: str | None) -> None:
 
 @app.get("/health")
 async def health():
-    return {"status": "ok", "service": "next-ai-agent", "version": "0.8.0"}
+    return {"status": "ok", "service": "next-ai-agent", "version": "0.9.0"}
 
 
 @app.get("/v1/models/routes")
@@ -65,11 +65,12 @@ async def model_routes():
     return {
         "roles": roles,
         "routing": "intent-based with one optional fallback attempt",
-        "execution": "approval-bound-isolated-file-worker",
+        "execution": "approval-bound-file-worker-with-optional-disposable-gvisor-tests",
         "executor_enabled": True,
-        "executor_capabilities": ["model_generated_file_changes", "approved_text_file_changes", "python_syntax_validation"],
+        "executor_capabilities": ["model_generated_file_changes", "approved_text_file_changes", "python_syntax_validation", "optional_disposable_python_tests"],
         "shell_execution": False,
-        "test_execution": False,
+        "test_execution": settings.sandbox_enabled,
+        "test_execution_runtime": "runsc-required" if settings.sandbox_enabled else "disabled",
         "authentication": "Bearer token required for task, job and workspace requests",
         "secrets_exposed": False,
     }

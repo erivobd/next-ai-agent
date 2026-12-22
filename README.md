@@ -48,7 +48,7 @@ When a voice-over is supplied, the workflow uses Faster-Whisper's multilingual `
 
 Media URLs must be direct, publicly accessible HTTPS file links. The workflow rejects private/local hosts, redirects to private/local hosts, unsupported formats and oversized downloads. The renderer outputs a 1920×1080, 30 FPS H.264 MP4.
 
-This is still an early renderer. AI image generation, automatic stock-footage discovery and FastAPI Agent job-queue rendering are not integrated yet. Subtitle accuracy depends on the voice recording and speech-recognition model; review the SRT before publishing.
+Optional AI-generated scene backgrounds are available through Cloudflare Workers AI when the required GitHub Actions secrets are configured; see [AI image generation setup](docs/AI_IMAGE_GENERATION.md). Automatic stock-footage discovery and FastAPI Agent job-queue rendering are not integrated yet. Subtitle accuracy depends on the voice recording and speech-recognition model; review the SRT before publishing.
 
 ## Agent Core v0.9
 

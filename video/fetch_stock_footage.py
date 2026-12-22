@@ -1,9 +1,5 @@
 #!/usr/bin/env python3
-"""Find and download licensed stock clips from Pixabay for documentary scenes.
-
-Requires PIXABAY_API_KEY. Pixabay API responses are cached locally for 24 hours
-to respect its API terms. The GitHub workflow restores/saves this cache.
-"""
+"""Find, visually verify, and download relevant licensed Pixabay stock clips."""
 import hashlib
 import json
 import os
@@ -12,6 +8,8 @@ import time
 import urllib.parse
 import urllib.request
 from pathlib import Path
+
+from visual_quality_gate import inspect_frames
 
 ROOT = Path(__file__).resolve().parent
 PROPS_PATH = Path("/tmp/next-ai-video-props.json")
@@ -70,8 +68,7 @@ def make_queries(topic, script):
         ],
     }
     request = urllib.request.Request(
-        base + "/chat/completions",
-        data=json.dumps(payload).encode("utf-8"),
+        base + "/chat/completions", data=json.dumps(payload).encode("utf-8"),
         headers={"Authorization": "Bearer " + token, "Content-Type": "application/json"},
         method="POST",
     )
@@ -98,7 +95,7 @@ def search_pixabay(query, api_key):
         except (OSError, ValueError, TypeError):
             pass
     url = PIXABAY_API + "?" + urllib.parse.urlencode({
-        "key": api_key, "q": query, "per_page": 8, "min_width": 1280,
+        "key": api_key, "q": query, "per_page": 12, "min_width": 1280,
         "min_height": 720, "safesearch": "true", "order": "popular"
     })
     request = urllib.request.Request(url, headers={"User-Agent": "NextAI-Documentary/1.0"})
@@ -108,23 +105,24 @@ def search_pixabay(query, api_key):
     return data
 
 
-def choose_video(data):
-    candidates = []
+def choose_videos(data):
+    candidates, seen = [], set()
     for video in data.get("hits", []):
         variants = video.get("videos", {})
         for size in ("medium", "large", "small"):
             item = variants.get(size) or {}
             link = item.get("url", "")
             width, height = item.get("width", 0), item.get("height", 0)
-            if link and safe_pixabay_url(link) and width >= 1280 and height >= 720 and item.get("size", 0) <= MAX_CLIP_BYTES:
-                candidates.append((
-                    width * height, item.get("size", 0), link,
-                    video.get("pageURL", ""),
-                    video.get("user", "Pixabay contributor"),
-                    "https://pixabay.com/users/" + str(video.get("user", "")) + "-" + str(video.get("user_id", "")) + "/",
-                ))
-    candidates.sort(key=lambda x: (x[0], -x[1]), reverse=True)
-    return candidates[0] if candidates else None
+            if link and link not in seen and safe_pixabay_url(link) and width >= 1280 and height >= 720 and 0 < item.get("size", 0) <= MAX_CLIP_BYTES:
+                seen.add(link)
+                candidates.append({
+                    "url": link, "size": item.get("size", 0), "width": width, "height": height,
+                    "source": video.get("pageURL", ""),
+                    "creator": video.get("user", "Pixabay contributor"),
+                    "creator_url": "https://pixabay.com/users/" + str(video.get("user", "")) + "-" + str(video.get("user_id", "")) + "/",
+                })
+    candidates.sort(key=lambda x: (x["width"] * x["height"], -x["size"]), reverse=True)
+    return candidates
 
 
 def download_clip(url, target):
@@ -152,46 +150,69 @@ def download_clip(url, target):
 def main():
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     manifest = OUT_DIR / "sources.json"
-    manifest.write_text("[]", encoding="utf-8")
+    try:
+        sources = json.loads(manifest.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        sources = []
     api_key = os.environ.get("PIXABAY_API_KEY", "").strip()
     if not api_key:
-        print("PIXABAY_API_KEY is not configured; automatic stock footage skipped.")
+        print("PIXABAY_API_KEY is not configured; Pixabay search skipped.")
         return
     props = json.loads(PROPS_PATH.read_text(encoding="utf-8"))
     if props.get("footageFile") or props.get("imageFile"):
-        print("Manual footage/image takes priority; automatic stock footage skipped.")
+        print("Manual footage/image takes priority; automatic stock search skipped.")
         return
-    queries = make_queries(props.get("topic", ""), props.get("script", ""))
-    files, sources, credits, total = [], [], [], 0
-    seen = set()
+    topic = props.get("topic", "")
+    queries = make_queries(topic, props.get("script", ""))
+    files = list(props.get("videoFiles", []))
+    credits = list(props.get("videoCredits", []))
+    total = sum(p.stat().st_size for p in (ROOT / "public" / f).resolve().parent.glob(Path(f).name)) if False else 0
+    seen = {item.get("source") for item in sources}
     for query in queries:
-        if len(files) >= MAX_CLIPS or total >= MAX_TOTAL_BYTES:
+        if len(files) >= MAX_CLIPS:
             break
         try:
-            result = choose_video(search_pixabay(query, api_key))
-            if not result or result[2] in seen:
-                continue
-            seen.add(result[2])
-            target = OUT_DIR / ("stock_%02d.mp4" % (len(files) + 1))
-            size = download_clip(result[2], target)
-            if total + size > MAX_TOTAL_BYTES:
-                target.unlink(missing_ok=True)
-                break
-            total += size
-            files.append("assets/stock/" + target.name)
-            sources.append({"provider": "Pixabay", "query": query, "source": result[3], "creator": result[4], "creator_url": result[5]})
-            credits.append(result[4] or "Pixabay contributor")
-            print("Downloaded Pixabay stock clip for query: " + query)
+            candidates = choose_videos(search_pixabay(query, api_key))
+            accepted = False
+            for candidate in candidates:
+                if candidate["source"] in seen:
+                    continue
+                target = OUT_DIR / ("stock_%02d.mp4" % (len(files) + 1))
+                try:
+                    size = download_clip(candidate["url"], target)
+                    if total + size > MAX_TOTAL_BYTES:
+                        target.unlink(missing_ok=True)
+                        break
+                    scan = inspect_frames(target, topic, query)
+                    if not scan.get("accepted"):
+                        print("Rejected visually unsuitable Pixabay clip: " + str(scan.get("reason", "quality gate")))
+                        target.unlink(missing_ok=True)
+                        continue
+                    total += size
+                    files.append("assets/stock/" + target.name)
+                    credits.append(candidate["creator"] or "Pixabay contributor")
+                    sources.append({
+                        "provider": "Pixabay", "query": query, "source": candidate["source"],
+                        "creator": candidate["creator"], "creator_url": candidate["creator_url"],
+                        "license": "Pixabay Content License", "visual_scan": scan,
+                    })
+                    seen.add(candidate["source"])
+                    accepted = True
+                    print("Accepted visually verified Pixabay clip for query: " + query)
+                    break
+                except (OSError, ValueError, KeyError, TypeError) as exc:
+                    target.unlink(missing_ok=True)
+                    print("Skipping Pixabay candidate: " + str(exc))
+            if not accepted:
+                print("No visually acceptable Pixabay clip for query: " + query)
         except (OSError, ValueError, KeyError, TypeError) as exc:
-            print("Skipping stock query %r: %s" % (query, exc))
+            print("Skipping Pixabay query %r: %s" % (query, exc))
     if files:
         props["videoFiles"] = files
         props["videoCredits"] = credits
         PROPS_PATH.write_text(json.dumps(props, ensure_ascii=False), encoding="utf-8")
-        manifest.write_text(json.dumps(sources, ensure_ascii=False, indent=2), encoding="utf-8")
-        print("Prepared %d stock clips (%d MB)." % (len(files), total // (1024 * 1024)))
-    else:
-        print("No suitable stock clips found; renderer will use available AI images/backgrounds.")
+    manifest.write_text(json.dumps(sources, ensure_ascii=False, indent=2), encoding="utf-8")
+    print("Prepared %d visually verified Pixabay clips." % len(files))
 
 
 if __name__ == "__main__":

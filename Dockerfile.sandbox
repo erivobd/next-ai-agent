@@ -5,7 +5,10 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PIP_NO_CACHE_DIR=1 \
     HOME=/tmp
 
-RUN pip install --no-cache-dir "pytest>=8,<9"
+# Dependencies are installed while building the image. The test container itself
+# runs with networking disabled and receives no provider or GitHub secrets.
+COPY requirements.txt /tmp/requirements.txt
+RUN pip install --no-cache-dir -r /tmp/requirements.txt
 
 USER 65534:65534
 WORKDIR /work

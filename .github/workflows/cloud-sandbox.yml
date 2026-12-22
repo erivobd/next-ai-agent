@@ -1,0 +1,53 @@
+name: Next AI Ephemeral Cloud Sandbox
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+# No repository write permission and no application/provider secrets are passed
+# to code running inside the test container.
+permissions:
+  contents: read
+
+concurrency:
+  group: cloud-sandbox-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  sandbox-tests:
+    name: Disposable cloud sandbox tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout source without persisted credentials
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Build test image
+        run: docker build --file Dockerfile.sandbox --tag next-ai-sandbox:cloud .
+
+      - name: Run tests in a network-disabled disposable container
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker run --rm \
+            --network none \
+            --read-only \
+            --user 65534:65534 \
+            --cap-drop ALL \
+            --security-opt no-new-privileges:true \
+            --memory 512m \
+            --cpus 1.0 \
+            --pids-limit 64 \
+            --tmpfs /tmp:rw,noexec,nosuid,nodev,size=64m \
+            --env WORKSPACE_ROOT=/tmp/workspace \
+            --env PYTHONDONTWRITEBYTECODE=1 \
+            --env PYTEST_DISABLE_PLUGIN_AUTOLOAD=1 \
+            --volume "${{ github.workspace }}:/workspace:ro" \
+            --workdir /workspace \
+            next-ai-sandbox:cloud \
+            sh -lc 'mkdir -p /tmp/workspace && python -m pytest -q -p no:cacheprovider'

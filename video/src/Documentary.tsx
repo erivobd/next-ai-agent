@@ -1,5 +1,14 @@
 import React from "react";
-import { AbsoluteFill, Sequence, interpolate, useCurrentFrame } from "remotion";
+import {
+  AbsoluteFill,
+  Audio,
+  Img,
+  OffthreadVideo,
+  Sequence,
+  interpolate,
+  staticFile,
+  useCurrentFrame,
+} from "remotion";
 import type { DocumentaryProps } from "./Root";
 
 const background = "linear-gradient(135deg, #071426 0%, #102f4d 55%, #07101d 100%)";
@@ -29,27 +38,54 @@ export function getSceneCount(script: string): number {
   return splitScript(script).length;
 }
 
-const Intro: React.FC<{ topic: string; channelName: string }> = ({ topic, channelName }) => {
+const MediaBackground: React.FC<{ footageFile?: string; imageFile?: string }> = ({ footageFile, imageFile }) => (
+  <AbsoluteFill>
+    {footageFile ? (
+      <OffthreadVideo
+        src={staticFile(footageFile)}
+        muted
+        loop
+        style={{ width: "100%", height: "100%", objectFit: "cover" }}
+      />
+    ) : imageFile ? (
+      <Img
+        src={staticFile(imageFile)}
+        style={{ width: "100%", height: "100%", objectFit: "cover" }}
+      />
+    ) : (
+      <AbsoluteFill style={{ background }} />
+    )}
+    <AbsoluteFill style={{ background: "linear-gradient(90deg, rgba(3,10,20,0.82), rgba(3,10,20,0.48))" }} />
+  </AbsoluteFill>
+);
+
+const Intro: React.FC<{ topic: string; channelName: string; footageFile?: string; imageFile?: string }> = ({
+  topic, channelName, footageFile, imageFile,
+}) => {
   const frame = useCurrentFrame();
   const opacity = interpolate(frame, [0, 18, 125, 150], [0, 1, 1, 0], { extrapolateRight: "clamp" });
   const rise = interpolate(frame, [0, 30], [45, 0], { extrapolateRight: "clamp" });
   return (
-    <AbsoluteFill style={{ background, color: "white", justifyContent: "center", alignItems: "center", padding: 120, fontFamily: "'Noto Sans Bengali', sans-serif", opacity }}>
-      <div style={{ color: "#8bd5ff", fontSize: 34, letterSpacing: 5, marginBottom: 42 }}>{channelName}</div>
-      <div style={{ fontSize: 78, lineHeight: 1.35, fontWeight: 800, textAlign: "center", transform: `translateY(${rise}px)`, maxWidth: 1550 }}>{topic}</div>
-      <div style={{ width: 180, height: 6, background: "#52b9f5", marginTop: 55, borderRadius: 10 }} />
+    <AbsoluteFill style={{ color: "white", justifyContent: "center", alignItems: "center", padding: 120, fontFamily: "'Noto Sans Bengali', sans-serif", opacity }}>
+      <MediaBackground footageFile={footageFile} imageFile={imageFile} />
+      <div style={{ position: "relative", color: "#8bd5ff", fontSize: 34, letterSpacing: 5, marginBottom: 42 }}>{channelName}</div>
+      <div style={{ position: "relative", fontSize: 78, lineHeight: 1.35, fontWeight: 800, textAlign: "center", transform: `translateY(${rise}px)`, maxWidth: 1550 }}>{topic}</div>
+      <div style={{ position: "relative", width: 180, height: 6, background: "#52b9f5", marginTop: 55, borderRadius: 10 }} />
     </AbsoluteFill>
   );
 };
 
-const ScriptScene: React.FC<{ text: string; index: number; total: number }> = ({ text, index, total }) => {
+const ScriptScene: React.FC<{
+  text: string; index: number; total: number; footageFile?: string; imageFile?: string;
+}> = ({ text, index, total, footageFile, imageFile }) => {
   const frame = useCurrentFrame();
   const opacity = interpolate(frame, [0, 15, 128, 150], [0, 1, 1, 0], { extrapolateRight: "clamp" });
   const y = interpolate(frame, [0, 22], [30, 0], { extrapolateRight: "clamp" });
   return (
-    <AbsoluteFill style={{ background, color: "#f4f8ff", justifyContent: "center", alignItems: "center", padding: "120px 170px", fontFamily: "'Noto Sans Bengali', sans-serif", opacity }}>
+    <AbsoluteFill style={{ color: "#f4f8ff", justifyContent: "center", alignItems: "center", padding: "120px 170px", fontFamily: "'Noto Sans Bengali', sans-serif", opacity }}>
+      <MediaBackground footageFile={footageFile} imageFile={imageFile} />
       <div style={{ position: "absolute", top: 62, left: 90, color: "#8bd5ff", fontSize: 28, letterSpacing: 3 }}>NEXT AI DOCUMENTARY</div>
-      <div style={{ fontSize: 58, lineHeight: 1.55, fontWeight: 600, textAlign: "center", maxWidth: 1550, transform: `translateY(${y}px)` }}>{text}</div>
+      <div style={{ position: "relative", fontSize: 58, lineHeight: 1.55, fontWeight: 600, textAlign: "center", maxWidth: 1550, transform: `translateY(${y}px)` }}>{text}</div>
       <div style={{ position: "absolute", bottom: 65, left: 90, right: 90, height: 5, background: "rgba(255,255,255,0.2)", borderRadius: 5 }}>
         <div style={{ width: `${((index + 1) / total) * 100}%`, height: "100%", background: "#52b9f5", borderRadius: 5 }} />
       </div>
@@ -58,16 +94,26 @@ const ScriptScene: React.FC<{ text: string; index: number; total: number }> = ({
   );
 };
 
-export const Documentary: React.FC<DocumentaryProps> = ({ topic, script, channelName = "Next AI Documentary" }) => {
+export const Documentary: React.FC<DocumentaryProps> = (props) => {
+  const { topic, script, channelName = "Next AI Documentary", footageFile, imageFile, voiceoverFile, musicFile } = props;
   const scenes = splitScript(script);
+  const durationInFrames = props.audioDurationSeconds && props.audioDurationSeconds > 0
+    ? Math.max(150, Math.ceil(props.audioDurationSeconds * 30))
+    : 150 + scenes.length * 150;
+  const sceneFrames = Math.max(1, Math.ceil((durationInFrames - 150) / scenes.length));
+
   return (
     <AbsoluteFill style={{ background: "#071426" }}>
-      <Sequence from={0} durationInFrames={150}>
-        <Intro topic={topic || "Untitled documentary"} channelName={channelName} />
+      <Sequence from={0} durationInFrames={durationInFrames}>
+        {voiceoverFile ? <Audio src={staticFile(voiceoverFile)} volume={1} /> : null}
+        {musicFile ? <Audio src={staticFile(musicFile)} volume={0.12} loop /> : null}
+      </Sequence>
+      <Sequence from={0} durationInFrames={Math.min(150, durationInFrames)}>
+        <Intro topic={topic || "Untitled documentary"} channelName={channelName} footageFile={footageFile} imageFile={imageFile} />
       </Sequence>
       {scenes.map((text, index) => (
-        <Sequence key={index} from={150 + index * 150} durationInFrames={150}>
-          <ScriptScene text={text} index={index} total={scenes.length} />
+        <Sequence key={index} from={150 + index * sceneFrames} durationInFrames={sceneFrames}>
+          <ScriptScene text={text} index={index} total={scenes.length} footageFile={footageFile} imageFile={imageFile} />
         </Sequence>
       ))}
     </AbsoluteFill>

@@ -166,6 +166,7 @@ jobs:
             video/out/documentary.mp4
             video/out/documentary.srt
             video/out/media-scans.json
+            video/out/render-visual-check.json
             video/out/ai-images/
             video/public/assets/stock/sources.json
           if-no-files-found: error

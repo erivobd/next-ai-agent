@@ -67,6 +67,7 @@ class FileChange(BaseModel):
 
 class JobExecuteRequest(BaseModel):
     plan_hash: str = Field(pattern=r"^[a-f0-9]{64}$")
+    changes_hash: str = Field(pattern=r"^[a-f0-9]{64}$")
     changes: list[FileChange] = Field(min_length=1, max_length=20)
 
 

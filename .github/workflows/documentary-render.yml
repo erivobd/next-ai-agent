@@ -75,20 +75,26 @@ jobs:
           TOPIC: ${{ inputs.topic }}
           SCRIPT: ${{ inputs.script }}
           CHANNEL_NAME: ${{ inputs.channel_name }}
+          OPENROUTER_BASE_URL: ${{ secrets.OPENROUTER_BASE_URL }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          STOCK_VISION_MODEL: ${{ vars.STOCK_VISION_MODEL }}
           VOICEOVER_URL: ${{ inputs.voiceover_url }}
           FOOTAGE_URL: ${{ inputs.footage_url }}
           IMAGE_URL: ${{ inputs.image_url }}
           MUSIC_URL: ${{ inputs.music_url }}
         run: python video/download_assets.py
       - name: Generate optional AI scene images
-        if: ${{ inputs.ai_image_prompts != '' && inputs.image_url == '' && inputs.footage_url == '' }}
+        if: ${{ inputs.ai_image_prompts != '' }}
         env:
           AI_IMAGE_PROMPTS: ${{ inputs.ai_image_prompts }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          OPENROUTER_BASE_URL: ${{ secrets.OPENROUTER_BASE_URL }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          STOCK_VISION_MODEL: ${{ vars.STOCK_VISION_MODEL }}
         run: python video/generate_image.py
       - name: Restore Pixabay API response cache (24-hour reuse)
-        if: ${{ inputs.auto_stock_footage && inputs.footage_url == '' && inputs.image_url == '' }}
+        if: ${{ inputs.auto_stock_footage }}
         uses: actions/cache@v4
         with:
           path: /tmp/next-ai-pixabay-cache

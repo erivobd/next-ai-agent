@@ -2,11 +2,12 @@ import secrets
 
 from fastapi import FastAPI, Header, HTTPException
 from httpx import HTTPError
-from app.config import settings
-from app.schemas import TaskRequest, TaskResponse, AgentPlanResponse
+
 from app.agent import run_task
 from app.agent_core import create_agent_plan
+from app.config import settings
 from app.model_client import ModelConfigurationError, ModelProviderError
+from app.schemas import AgentPlanResponse, TaskRequest, TaskResponse
 
 app = FastAPI(title="Next AI Agent", version="0.4.0")
 
@@ -34,8 +35,8 @@ async def model_routes():
     for role in ("reasoning", "coding", "fast", "fallback"):
         roles[role] = {
             "configured": bool(
-                getattr(settings, f"{role}_base_url")
-                and getattr(settings, f"{role}_api_key")
+                (getattr(settings, f"{role}_base_url") or settings.openrouter_base_url)
+                and (getattr(settings, f"{role}_api_key") or settings.openrouter_api_key)
                 and getattr(settings, f"{role}_model")
             )
         }
@@ -59,7 +60,7 @@ async def create_task(
         return TaskResponse(
             task_id=task_id,
             status="planned",
-            plan=plan.model_dump(),
+            plan=plan,
             model_role=model_role,
             used_fallback=used_fallback,
         )
@@ -87,7 +88,7 @@ async def plan_agent_task(
             execution_started=False,
             model_role=model_role,
             used_fallback=used_fallback,
-            plan=plan,
+            plan=plan.model_dump(),
         )
     except ModelConfigurationError as exc:
         raise HTTPException(status_code=503, detail=str(exc))

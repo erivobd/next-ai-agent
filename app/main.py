@@ -6,9 +6,12 @@ from httpx import HTTPError
 from app.agent import run_task
 from app.agent_core import create_agent_plan
 from app.config import settings
+from app.jobs import JobStateError, approve_job, create_job, get_job
 from app.model_client import ModelConfigurationError, ModelProviderError
 from app.schemas import (
+    AgentJobResponse,
     AgentPlanResponse,
+    JobApprovalRequest,
     TaskRequest,
     TaskResponse,
     WorkspaceReadRequest,
@@ -18,7 +21,7 @@ from app.schemas import (
 )
 from app.workspace import WorkspaceError, read_workspace_file, write_workspace_file
 
-app = FastAPI(title="Next AI Agent", version="0.5.0")
+app = FastAPI(title="Next AI Agent", version="0.6.0")
 
 
 def require_api_token(authorization: str | None) -> None:
@@ -35,7 +38,7 @@ def require_api_token(authorization: str | None) -> None:
 
 @app.get("/health")
 async def health():
-    return {"status": "ok", "service": "next-ai-agent", "version": "0.5.0"}
+    return {"status": "ok", "service": "next-ai-agent", "version": "0.6.0"}
 
 
 @app.get("/v1/models/routes")
@@ -52,7 +55,8 @@ async def model_routes():
     return {
         "roles": roles,
         "routing": "intent-based with one optional fallback attempt",
-        "execution": "planning-and-confined-workspace-file-operations",
+        "execution": "persistent-approval-jobs-and-confined-workspace-file-operations",
+        "executor_enabled": False,
         "authentication": "Bearer token required for task and workspace requests",
         "secrets_exposed": False,
     }
@@ -87,16 +91,23 @@ async def plan_agent_task(
     request: TaskRequest,
     authorization: str | None = Header(default=None),
 ):
-    """Create a validated structured plan. This endpoint never executes tools."""
+    """Create and persist a validated plan. This endpoint never executes tools."""
     require_api_token(authorization)
     try:
         task_id, plan, model_role, used_fallback = await create_agent_plan(request.instruction)
+        saved_job = create_job(
+            task_id=task_id,
+            project_id=request.project_id,
+            instruction=request.instruction,
+            plan=plan.model_dump(mode="json"),
+        )
         return AgentPlanResponse(
             task_id=task_id,
-            status="awaiting_approval",
+            status=saved_job["status"],
             execution_started=False,
             model_role=model_role,
             used_fallback=used_fallback,
+            plan_hash=saved_job["plan_hash"],
             plan=plan.model_dump(),
         )
     except ModelConfigurationError as exc:
@@ -106,6 +117,31 @@ async def plan_agent_task(
             status_code=502,
             detail="The selected model provider failed or returned an invalid plan.",
         ) from exc
+
+
+@app.get("/v1/agent/jobs/{task_id}", response_model=AgentJobResponse)
+async def read_agent_job(
+    task_id: str,
+    authorization: str | None = Header(default=None),
+):
+    require_api_token(authorization)
+    job = get_job(task_id)
+    if job is None:
+        raise HTTPException(status_code=404, detail="Job not found.")
+    return job
+
+
+@app.post("/v1/agent/jobs/{task_id}/approve", response_model=AgentJobResponse)
+async def approve_agent_job(
+    task_id: str,
+    request: JobApprovalRequest,
+    authorization: str | None = Header(default=None),
+):
+    require_api_token(authorization)
+    try:
+        return approve_job(task_id, request.plan_hash)
+    except JobStateError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
 
 
 @app.post("/v1/workspace/read", response_model=WorkspaceReadResponse)

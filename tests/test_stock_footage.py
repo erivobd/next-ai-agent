@@ -1,4 +1,4 @@
-from video.fetch_stock_footage import PIXABAY_API, fallback_queries, parse_queries, safe_pixabay_url
+from video.fetch_stock_footage import PIXABAY_API, fallback_queries, parse_queries, safe_pixabay_url, choose_video
 
 
 def test_parse_queries_limits_and_sanitizes_results():
@@ -26,3 +26,20 @@ def test_pixabay_video_url_requires_https_and_trusted_host():
 
 def test_uses_pixabay_video_search_endpoint():
     assert PIXABAY_API == "https://pixabay.com/api/videos/"
+
+
+
+def test_choose_video_uses_medium_or_large_landscape_and_keeps_creator():
+    hit = {
+        "pageURL": "https://pixabay.com/videos/ocean-123/",
+        "user": "samplecreator",
+        "user_id": 42,
+        "videos": {
+            "large": {"url": "https://cdn.pixabay.com/video/ocean-large.mp4", "width": 3840, "height": 2160, "size": 40 * 1024 * 1024},
+            "medium": {"url": "https://cdn.pixabay.com/video/ocean-medium.mp4", "width": 1920, "height": 1080, "size": 10 * 1024 * 1024},
+        },
+    }
+    result = choose_video({"hits": [hit]})
+    assert result[2].endswith("ocean-medium.mp4")
+    assert result[3] == hit["pageURL"]
+    assert result[4] == "samplecreator"

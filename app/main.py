@@ -1,15 +1,31 @@
-from fastapi import FastAPI, HTTPException
+import secrets
+
+from fastapi import FastAPI, Header, HTTPException
 from httpx import HTTPError
 from app.config import settings
 from app.schemas import TaskRequest, TaskResponse
 from app.agent import run_task
 from app.model_client import ModelConfigurationError, ModelProviderError
 
-app = FastAPI(title="Next AI Agent", version="0.2.1")
+app = FastAPI(title="Next AI Agent", version="0.3.0")
+
+
+def require_api_token(authorization: str | None) -> None:
+    configured = settings.next_ai_api_token
+    if not configured:
+        raise HTTPException(
+            status_code=503,
+            detail="Server authentication is not configured. Set NEXT_AI_API_TOKEN.",
+        )
+    expected = f"Bearer {configured}"
+    if authorization is None or not secrets.compare_digest(authorization, expected):
+        raise HTTPException(status_code=401, detail="A valid Bearer token is required.")
+
 
 @app.get("/health")
 async def health():
-    return {"status": "ok", "service": "next-ai-agent", "version": "0.2.1"}
+    return {"status": "ok", "service": "next-ai-agent", "version": "0.3.0"}
+
 
 @app.get("/v1/models/routes")
 async def model_routes():
@@ -26,11 +42,17 @@ async def model_routes():
         "roles": roles,
         "routing": "intent-based with one optional fallback attempt",
         "execution": "planning-only; generated code is not executed",
+        "authentication": "Bearer token required for task requests",
         "secrets_exposed": False,
     }
 
+
 @app.post("/v1/tasks", response_model=TaskResponse)
-async def create_task(request: TaskRequest):
+async def create_task(
+    request: TaskRequest,
+    authorization: str | None = Header(default=None),
+):
+    require_api_token(authorization)
     try:
         task_id, plan, model_role, used_fallback = await run_task(request.instruction)
         return TaskResponse(
@@ -42,7 +64,9 @@ async def create_task(request: TaskRequest):
         )
     except ModelConfigurationError as exc:
         raise HTTPException(status_code=503, detail=str(exc))
-    except ModelProviderError as exc:
-        raise HTTPException(status_code=502, detail=str(exc))
-    except HTTPError as exc:
-        raise HTTPException(status_code=502, detail=f"Model provider request failed: {exc}")
+    except (ModelProviderError, HTTPError) as exc:
+        # Do not return provider response bodies or credentials to API clients.
+        raise HTTPException(
+            status_code=502,
+            detail="The selected model provider failed. Check server logs and provider status.",
+        ) from exc

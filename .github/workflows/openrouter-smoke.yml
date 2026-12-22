@@ -29,7 +29,7 @@ jobs:
             exit 1
           fi
 
-          payload='{"model":"openrouter/free","messages":[{"role":"user","content":"Reply with exactly: NEXT_AI_OPENROUTER_OK"}],"max_tokens":24,"temperature":0}'
+          payload='{"model":"openrouter/free","messages":[{"role":"user","content":"Reply with one short word: OK"}],"max_tokens":256,"temperature":0}'
           response_file="$(mktemp)"
           trap 'rm -f "$response_file"' EXIT
 

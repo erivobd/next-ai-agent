@@ -35,6 +35,13 @@ The Worker health endpoint (`GET /health`) confirms that the Worker is deployed,
 
 **Deployment status:** adding these settings does not deploy or host the FastAPI API. The API server must still be run on a host/service, and these environment variables must be set there. A GitHub Actions secret does not automatically configure a separately hosted API.
 
+
+## Remotion + FFmpeg documentary renderer (MVP)
+
+The repository includes a separate on-demand workflow at **Actions → Next AI Documentary Render → Run workflow**. Enter a title, narration script (up to 12,000 characters) and optional channel name. The workflow installs Node.js, Remotion, FFmpeg and a Bengali-capable Noto font, then renders an MP4 and uploads it as a GitHub Actions artifact for one day.
+
+Current output is a 1920×1080, 30 FPS H.264 video with an animated title card and timed text cards generated from the script. This is the first working renderer foundation, not a finished documentary editor: voice-over audio, real footage, AI-generated images, music, word-level subtitles and a user-project upload interface are not included yet. Rendering runs only when manually requested; it is not a continuously running service and is not yet connected to the FastAPI Agent job queue.
+
 ## Agent Core v0.9
 
 The authenticated endpoint `POST /v1/agent/plan` creates a structured plan with task intent, ordered steps, proposed tools, risks and verification tests. Plans are schema-validated and tool names are checked against a fixed allowlist.
@@ -54,7 +61,7 @@ The separate worker currently supports:
 - Validating Python syntax with Python's AST parser before writing any requested files.
 - Atomic replacement per file, and job status plus audit events.
 
-The worker never executes generated code in its own process. When `SANDBOX_ENABLED=true`, Python-bearing jobs are copied into a disposable `next-ai-sandbox` container and tested with pytest. The runner requires Docker's `runsc` (gVisor) runtime, disables networking, mounts no host paths, uses a read-only root, non-root UID, dropped capabilities, no-new-privileges, tmpfs-only writable paths, and strict CPU/RAM/PID/time/file-size limits. The container is removed after each run. When disabled, test status is reported as `disabled`; when no tests are collected, status is `no_tests`. Test failures fail the job, but files written before the test run remain in the workspace and are not automatically rolled back. Shell commands, package installation, network access and video rendering remain unavailable.
+The worker never executes generated code in its own process. When `SANDBOX_ENABLED=true`, Python-bearing jobs are copied into a disposable `next-ai-sandbox` container and tested with pytest. The runner requires Docker's `runsc` (gVisor) runtime, disables networking, mounts no host paths, uses a read-only root, non-root UID, dropped capabilities, no-new-privileges, tmpfs-only writable paths, and strict CPU/RAM/PID/time/file-size limits. The container is removed after each run. When disabled, test status is reported as `disabled`; when no tests are collected, status is `no_tests`. Test failures fail the job, but files written before the test run remain in the workspace and are not automatically rolled back. Shell commands, package installation and network access remain unavailable to this API worker. A separate, manually triggered GitHub Actions workflow now renders a bounded text-only documentary MVP with Remotion and FFmpeg; it is not yet wired into the API job queue.
 
 ### Ephemeral cloud test runner
 
@@ -172,5 +179,5 @@ A GitHub Actions repository secret is available only to workflows that explicitl
 9. [ ] Real test execution in a hardened disposable sandbox.
 10. [ ] Provider health checks, usage budgets and improved semantic routing.
 11. [ ] GitHub branch/PR integration behind explicit approval.
-12. [ ] Remotion + FFmpeg video-production skill and render worker.
-13. [ ] Cloudflare queue/storage, Android client and multi-user authentication.
+12. [x] Basic Remotion + FFmpeg text-card renderer through manual GitHub Actions workflow.\n13. [ ] Narration audio, footage/image layers, subtitle timing and Agent job-queue integration.
+14. [ ] Cloudflare queue/storage, Android client and multi-user authentication.

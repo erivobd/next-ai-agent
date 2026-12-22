@@ -1,0 +1,20 @@
+{
+  "name": "next-ai-documentary-renderer",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Remotion-based documentary video renderer for Next AI Agent",
+  "scripts": {
+    "render": "remotion render src/index.ts Documentary out/documentary.mp4",
+    "compositions": "remotion compositions src/index.ts"
+  },
+  "dependencies": {
+    "@remotion/cli": "^4.0.0",
+    "remotion": "^4.0.0",
+    "react": "^18.2.0",
+    "react-dom": "^18.2.0"
+  },
+  "devDependencies": {
+    "@types/react": "^18.2.0",
+    "typescript": "^5.4.0"
+  }
+}

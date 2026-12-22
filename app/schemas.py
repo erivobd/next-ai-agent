@@ -8,3 +8,5 @@ class TaskResponse(BaseModel):
     task_id: str
     status: str
     plan: str
+    model_role: str
+    used_fallback: bool = False

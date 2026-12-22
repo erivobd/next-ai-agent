@@ -10,7 +10,7 @@ import {
   staticFile,
   useCurrentFrame,
 } from "remotion";
-import type { DocumentaryProps } from "./Root";
+import type { DocumentaryProps, SubtitleCue } from "./Root";
 
 const background = "linear-gradient(135deg, #071426 0%, #102f4d 55%, #07101d 100%)";
 
@@ -39,21 +39,38 @@ export function getSceneCount(script: string): number {
   return splitScript(script).length;
 }
 
+const SubtitleOverlay: React.FC<{ subtitles?: SubtitleCue[] }> = ({ subtitles }) => {
+  const frame = useCurrentFrame();
+  const seconds = frame / 30;
+  const active = subtitles?.find((cue) => seconds >= cue.start && seconds < cue.end);
+  if (!active?.text) return null;
+  return (
+    <AbsoluteFill style={{ pointerEvents: "none", justifyContent: "flex-end", alignItems: "center", paddingBottom: 92 }}>
+      <div style={{
+        maxWidth: 1580,
+        padding: "18px 34px",
+        borderRadius: 14,
+        background: "rgba(0, 0, 0, 0.78)",
+        color: "#ffffff",
+        fontFamily: "'Noto Sans Bengali', sans-serif",
+        fontSize: 42,
+        fontWeight: 700,
+        lineHeight: 1.35,
+        textAlign: "center",
+        textShadow: "0 2px 4px rgba(0,0,0,0.8)",
+      }}>{active.text}</div>
+    </AbsoluteFill>
+  );
+};
+
 const MediaBackground: React.FC<{ footageFile?: string; imageFile?: string; durationInFrames: number }> = ({ footageFile, imageFile, durationInFrames }) => (
   <AbsoluteFill>
     {footageFile ? (
       <Loop durationInFrames={durationInFrames}>
-        <OffthreadVideo
-          src={staticFile(footageFile)}
-          muted
-          style={{ width: "100%", height: "100%", objectFit: "cover" }}
-        />
+        <OffthreadVideo src={staticFile(footageFile)} muted style={{ width: "100%", height: "100%", objectFit: "cover" }} />
       </Loop>
     ) : imageFile ? (
-      <Img
-        src={staticFile(imageFile)}
-        style={{ width: "100%", height: "100%", objectFit: "cover" }}
-      />
+      <Img src={staticFile(imageFile)} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
     ) : (
       <AbsoluteFill style={{ background }} />
     )}
@@ -97,7 +114,7 @@ const ScriptScene: React.FC<{
 };
 
 export const Documentary: React.FC<DocumentaryProps> = (props) => {
-  const { topic, script, channelName = "Next AI Documentary", footageFile, imageFile, voiceoverFile, musicFile } = props;
+  const { topic, script, channelName = "Next AI Documentary", footageFile, imageFile, voiceoverFile, musicFile, subtitles } = props;
   const scenes = splitScript(script);
   const durationInFrames = props.audioDurationSeconds && props.audioDurationSeconds > 0
     ? Math.max(150, Math.ceil(props.audioDurationSeconds * 30))
@@ -118,6 +135,7 @@ export const Documentary: React.FC<DocumentaryProps> = (props) => {
           <ScriptScene text={text} index={index} total={scenes.length} footageFile={footageFile} imageFile={imageFile} durationInFrames={sceneFrames} />
         </Sequence>
       ))}
+      <SubtitleOverlay subtitles={subtitles} />
     </AbsoluteFill>
   );
 };

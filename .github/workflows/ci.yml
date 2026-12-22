@@ -73,3 +73,28 @@ jobs:
           npx remotion render src/index.ts Documentary out/smoke-test.mp4 --props=test-props.json --codec=h264 --crf=28 --pixel-format=yuv420p
           test -s out/smoke-test.mp4
           ffprobe -v error -select_streams v:0 -show_entries stream=codec_name,width,height,r_frame_rate -of default=noprint_wrappers=1 out/smoke-test.mp4
+
+      - name: Render media-layer smoke test
+        working-directory: video
+        run: |
+          mkdir -p public/assets out
+          ffmpeg -y -f lavfi -i color=c=0x123456:s=320x180:r=30:d=8 -an -c:v libx264 -pix_fmt yuv420p public/assets/test-footage.mp4
+          ffmpeg -y -f lavfi -i sine=frequency=440:duration=8 -c:a pcm_s16le public/assets/test-voiceover.wav
+          ffmpeg -y -f lavfi -i sine=frequency=220:duration=2 -c:a pcm_s16le public/assets/test-music.wav
+          python - <<'PY'
+          import json
+          props = {
+              "topic": "মিডিয়া রেন্ডার পরীক্ষা",
+              "script": "বাংলা ভয়েসওভারের সঙ্গে ফুটেজ ও মিউজিক পরীক্ষা করা হচ্ছে।",
+              "channelName": "Next AI CI",
+              "voiceoverFile": "assets/test-voiceover.wav",
+              "musicFile": "assets/test-music.wav",
+              "footageFile": "assets/test-footage.mp4",
+              "audioDurationSeconds": 8,
+          }
+          with open("media-test-props.json", "w", encoding="utf-8") as f:
+              json.dump(props, f, ensure_ascii=False)
+          PY
+          npx remotion render src/index.ts Documentary out/media-smoke-test.mp4 --props=media-test-props.json --codec=h264 --crf=28 --pixel-format=yuv420p
+          test -s out/media-smoke-test.mp4
+          ffprobe -v error -select_streams a:0 -show_entries stream=codec_name -of default=noprint_wrappers=1 out/media-smoke-test.mp4

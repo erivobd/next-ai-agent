@@ -35,7 +35,25 @@ class AgentPlanResponse(BaseModel):
     execution_started: bool = False
     model_role: str
     used_fallback: bool = False
+    plan_hash: str
     plan: StructuredPlanResponse
+
+
+class AgentJobResponse(BaseModel):
+    task_id: str
+    project_id: str
+    instruction: str
+    status: str
+    plan_hash: str
+    plan: dict
+    created_at: str
+    approved_at: str | None = None
+    execution_started: bool = False
+    events: list[dict] = Field(default_factory=list)
+
+
+class JobApprovalRequest(BaseModel):
+    plan_hash: str = Field(pattern=r"^[a-f0-9]{64}$")
 
 
 class WorkspaceReadRequest(BaseModel):

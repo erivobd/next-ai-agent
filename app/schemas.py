@@ -49,11 +49,25 @@ class AgentJobResponse(BaseModel):
     created_at: str
     approved_at: str | None = None
     execution_started: bool = False
+    execution_payload: dict | None = None
+    result: dict | None = None
+    error: str | None = None
     events: list[dict] = Field(default_factory=list)
 
 
 class JobApprovalRequest(BaseModel):
     plan_hash: str = Field(pattern=r"^[a-f0-9]{64}$")
+
+
+class FileChange(BaseModel):
+    path: str = Field(min_length=1, max_length=512)
+    content: str = Field(max_length=1_000_000)
+    mode: str = Field(pattern=r"^(create|update)$")
+
+
+class JobExecuteRequest(BaseModel):
+    plan_hash: str = Field(pattern=r"^[a-f0-9]{64}$")
+    changes: list[FileChange] = Field(min_length=1, max_length=20)
 
 
 class WorkspaceReadRequest(BaseModel):

@@ -6,6 +6,7 @@ import pytest
 from app.config import settings
 from app.executor import ExecutionError, execute_file_changes
 from app.jobs import approve_job, create_job, enqueue_execution, get_job
+from app.sandbox_runner import SandboxExecutionError
 from app.worker import process_one
 
 
@@ -67,6 +68,61 @@ def test_worker_rejects_invalid_python_before_writing(monkeypatch, tmp_path):
     assert failed["status"] == "failed"
     assert "Python syntax error" in failed["error"]
     assert not (tmp_path / "workspace" / "demo" / "bad.py").exists()
+
+
+def test_worker_rolls_back_new_files_when_sandbox_tests_fail(monkeypatch, tmp_path):
+    approved = _approved_job(monkeypatch, tmp_path, "rollback-create-task")
+    changes = [{"path": "src/new_module.py", "content": "value = 42\n", "mode": "create"}]
+    enqueue_execution(
+        approved["task_id"], approved["plan_hash"], _changes_hash(changes), changes
+    )
+
+    def fail_tests(_project_id):
+        raise SandboxExecutionError("Sandbox tests failed.")
+
+    monkeypatch.setattr("app.worker.run_python_tests", fail_tests)
+    assert process_one() is True
+
+    failed = get_job(approved["task_id"])
+    assert failed["status"] == "failed"
+    assert "Sandbox tests failed" in failed["error"]
+    assert not (tmp_path / "workspace" / "demo" / "src" / "new_module.py").exists()
+
+
+def test_worker_restores_updated_files_when_sandbox_tests_fail(monkeypatch, tmp_path):
+    root = tmp_path / "workspace"
+    monkeypatch.setattr(settings, "workspace_root", root)
+    project = root / "demo"
+    project.mkdir(parents=True)
+    target = project / "existing.py"
+    target.write_text("value = 1\n", encoding="utf-8")
+    plan = {
+        "summary": "Update a Python module",
+        "intent": "coding",
+        "steps": [{
+            "title": "Update module",
+            "description": "Update the existing module",
+            "tool": "update_file",
+            "requires_approval": True,
+        }],
+        "risks": [],
+        "tests": ["Run project tests"],
+    }
+    job = create_job("rollback-update-task", "demo", "Update module", plan)
+    approved = approve_job(job["task_id"], job["plan_hash"])
+    changes = [{"path": "existing.py", "content": "value = 2\n", "mode": "update"}]
+    enqueue_execution(
+        approved["task_id"], approved["plan_hash"], _changes_hash(changes), changes
+    )
+
+    def fail_tests(_project_id):
+        raise SandboxExecutionError("Sandbox tests failed.")
+
+    monkeypatch.setattr("app.worker.run_python_tests", fail_tests)
+    assert process_one() is True
+    failed = get_job(approved["task_id"])
+    assert failed["status"] == "failed"
+    assert target.read_text(encoding="utf-8") == "value = 1\n"
 
 
 def test_execution_requires_approval_and_matching_hashes(monkeypatch, tmp_path):

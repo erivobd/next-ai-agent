@@ -33,7 +33,7 @@ on:
         required: false
         type: string
       auto_stock_footage:
-        description: "Automatically find up to six matching free Pexels video clips"
+        description: "Automatically find up to six matching free Pixabay video clips"
         required: false
         default: true
         type: boolean
@@ -87,13 +87,28 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: python video/generate_image.py
+      - name: Restore Pixabay API response cache (24-hour reuse)
+        if: ${{ inputs.auto_stock_footage && inputs.footage_url == '' && inputs.image_url == '' }}
+        uses: actions/cache@v4
+        with:
+          path: /tmp/next-ai-pixabay-cache
+          key: pixabay-api-${{ github.run_id }}
+          restore-keys: |
+            pixabay-api-
       - name: Find and download matching stock footage
         if: ${{ inputs.auto_stock_footage && inputs.footage_url == '' && inputs.image_url == '' }}
         env:
-          PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
+          PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
+          PIXABAY_CACHE_DIR: /tmp/next-ai-pixabay-cache
           OPENROUTER_BASE_URL: ${{ secrets.OPENROUTER_BASE_URL }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
         run: python video/fetch_stock_footage.py
+      - name: Save Pixabay API response cache
+        if: ${{ inputs.auto_stock_footage && inputs.footage_url == '' && inputs.image_url == '' }}
+        uses: actions/cache/save@v4
+        with:
+          path: /tmp/next-ai-pixabay-cache
+          key: pixabay-api-${{ github.run_id }}
       - name: Generate timed subtitles from voice-over
         env:
           SUBTITLE_LANGUAGE: ${{ inputs.subtitle_language }}

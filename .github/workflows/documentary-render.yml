@@ -20,6 +20,11 @@ on:
         description: "Optional direct HTTPS link to MP3/WAV/M4A voice-over (max 150 MB)"
         required: false
         type: string
+      subtitle_language:
+        description: "Whisper language code (bn for Bengali, en for English)"
+        required: false
+        default: "bn"
+        type: string
       footage_url:
         description: "Optional direct HTTPS link to MP4/WebM/MOV footage (max 500 MB)"
         required: false
@@ -44,7 +49,7 @@ jobs:
   render:
     name: Render Full HD documentary
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 45
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -54,10 +59,19 @@ jobs:
         with:
           node-version: "20"
 
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
       - name: Install FFmpeg and Bengali font
         run: |
           sudo apt-get update
           sudo apt-get install --yes --no-install-recommends ffmpeg fonts-noto-core
+
+      - name: Install speech recognition
+        run: python -m pip install --upgrade "faster-whisper>=1.0,<2"
 
       - name: Prepare script and optional media
         env:
@@ -69,6 +83,12 @@ jobs:
           IMAGE_URL: ${{ inputs.image_url }}
           MUSIC_URL: ${{ inputs.music_url }}
         run: python video/download_assets.py
+
+      - name: Generate timed subtitles from voice-over
+        env:
+          SUBTITLE_LANGUAGE: ${{ inputs.subtitle_language }}
+          WHISPER_MODEL: base
+        run: python video/transcribe.py
 
       - name: Install renderer dependencies
         working-directory: video
@@ -94,10 +114,12 @@ jobs:
           ffprobe -v error -select_streams v:0 -show_entries stream=codec_name,width,height,r_frame_rate -of default=noprint_wrappers=1 video/out/documentary.mp4
           ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1 video/out/documentary.mp4
 
-      - name: Upload rendered video
+      - name: Upload rendered video and subtitles
         uses: actions/upload-artifact@v4
         with:
           name: next-ai-documentary-${{ github.run_number }}
-          path: video/out/documentary.mp4
+          path: |
+            video/out/documentary.mp4
+            video/out/documentary.srt
           if-no-files-found: error
           retention-days: 1

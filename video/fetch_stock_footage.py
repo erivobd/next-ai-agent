@@ -203,7 +203,7 @@ def main():
                         continue
                     total += size
                     files.append("assets/stock/" + target.name)
-                    credits.append(candidate["creator"] or "Pixabay contributor")
+                    credits.append("Pixabay • " + (candidate["creator"] or "Pixabay contributor"))
                     sources.append({
                         "provider": "Pixabay", "query": query, "source": candidate["source"],
                         "creator": candidate["creator"], "creator_url": candidate["creator_url"],

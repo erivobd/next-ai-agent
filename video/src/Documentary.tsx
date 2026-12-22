@@ -1,0 +1,75 @@
+import React from "react";
+import { AbsoluteFill, Sequence, interpolate, useCurrentFrame } from "remotion";
+import type { DocumentaryProps } from "./Root";
+
+const background = "linear-gradient(135deg, #071426 0%, #102f4d 55%, #07101d 100%)";
+
+function splitScript(script: string): string[] {
+  const source = (script || "").replace(/\r/g, "").trim();
+  if (!source) return ["No script was provided."];
+  const paragraphs = source.split(/\n+/).map((part) => part.trim()).filter(Boolean);
+  const units = paragraphs.flatMap((paragraph) =>
+    paragraph.match(/[^.!?।]+[.!?।]?/g)?.map((part) => part.trim()).filter(Boolean) || [paragraph]
+  );
+  const scenes: string[] = [];
+  for (const unit of units) {
+    let rest = unit;
+    while (rest.length > 180) {
+      let cut = rest.lastIndexOf(" ", 180);
+      if (cut < 80) cut = 180;
+      scenes.push(rest.slice(0, cut).trim());
+      rest = rest.slice(cut).trim();
+    }
+    if (rest) scenes.push(rest);
+  }
+  return scenes.length ? scenes : [source.slice(0, 180)];
+}
+
+export function getSceneCount(script: string): number {
+  return splitScript(script).length;
+}
+
+const Intro: React.FC<{ topic: string; channelName: string }> = ({ topic, channelName }) => {
+  const frame = useCurrentFrame();
+  const opacity = interpolate(frame, [0, 18, 125, 150], [0, 1, 1, 0], { extrapolateRight: "clamp" });
+  const rise = interpolate(frame, [0, 30], [45, 0], { extrapolateRight: "clamp" });
+  return (
+    <AbsoluteFill style={{ background, color: "white", justifyContent: "center", alignItems: "center", padding: 120, fontFamily: "'Noto Sans Bengali', sans-serif", opacity }}>
+      <div style={{ color: "#8bd5ff", fontSize: 34, letterSpacing: 5, marginBottom: 42 }}>{channelName}</div>
+      <div style={{ fontSize: 78, lineHeight: 1.35, fontWeight: 800, textAlign: "center", transform: `translateY(${rise}px)`, maxWidth: 1550 }}>{topic}</div>
+      <div style={{ width: 180, height: 6, background: "#52b9f5", marginTop: 55, borderRadius: 10 }} />
+    </AbsoluteFill>
+  );
+};
+
+const ScriptScene: React.FC<{ text: string; index: number; total: number }> = ({ text, index, total }) => {
+  const frame = useCurrentFrame();
+  const opacity = interpolate(frame, [0, 15, 128, 150], [0, 1, 1, 0], { extrapolateRight: "clamp" });
+  const y = interpolate(frame, [0, 22], [30, 0], { extrapolateRight: "clamp" });
+  return (
+    <AbsoluteFill style={{ background, color: "#f4f8ff", justifyContent: "center", alignItems: "center", padding: "120px 170px", fontFamily: "'Noto Sans Bengali', sans-serif", opacity }}>
+      <div style={{ position: "absolute", top: 62, left: 90, color: "#8bd5ff", fontSize: 28, letterSpacing: 3 }}>NEXT AI DOCUMENTARY</div>
+      <div style={{ fontSize: 58, lineHeight: 1.55, fontWeight: 600, textAlign: "center", maxWidth: 1550, transform: `translateY(${y}px)` }}>{text}</div>
+      <div style={{ position: "absolute", bottom: 65, left: 90, right: 90, height: 5, background: "rgba(255,255,255,0.2)", borderRadius: 5 }}>
+        <div style={{ width: `${((index + 1) / total) * 100}%`, height: "100%", background: "#52b9f5", borderRadius: 5 }} />
+      </div>
+      <div style={{ position: "absolute", bottom: 85, right: 90, color: "#b9d8ee", fontSize: 22 }}>{index + 1} / {total}</div>
+    </AbsoluteFill>
+  );
+};
+
+export const Documentary: React.FC<DocumentaryProps> = ({ topic, script, channelName = "Next AI Documentary" }) => {
+  const scenes = splitScript(script);
+  return (
+    <AbsoluteFill style={{ background: "#071426" }}>
+      <Sequence from={0} durationInFrames={150}>
+        <Intro topic={topic || "Untitled documentary"} channelName={channelName} />
+      </Sequence>
+      {scenes.map((text, index) => (
+        <Sequence key={index} from={150 + index * 150} durationInFrames={150}>
+          <ScriptScene text={text} index={index} total={scenes.length} />
+        </Sequence>
+      ))}
+    </AbsoluteFill>
+  );
+};

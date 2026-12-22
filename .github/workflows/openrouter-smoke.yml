@@ -1,0 +1,56 @@
+name: OpenRouter API smoke test
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/openrouter-smoke.yml"
+      - "app/providers.py"
+      - "app/config.py"
+
+permissions:
+  contents: read
+
+jobs:
+  smoke-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Verify OpenRouter secret and API response
+        env:
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "${OPENROUTER_API_KEY:-}" ]]; then
+            echo "::error::OPENROUTER_API_KEY repository secret is missing or unavailable to this workflow."
+            exit 1
+          fi
+
+          payload='{"model":"openrouter/free","messages":[{"role":"user","content":"Reply with exactly: NEXT_AI_OPENROUTER_OK"}],"max_tokens":24,"temperature":0}'
+          response_file="$(mktemp)"
+          trap 'rm -f "$response_file"' EXIT
+
+          status="$(curl --silent --show-error --output "$response_file" --write-out "%{http_code}" \
+            --max-time 75 \
+            --request POST "https://openrouter.ai/api/v1/chat/completions" \
+            --header "Authorization: Bearer ${OPENROUTER_API_KEY}" \
+            --header "Content-Type: application/json" \
+            --header "HTTP-Referer: https://github.com/erivobd/next-ai-agent" \
+            --header "X-Title: Next AI Agent Smoke Test" \
+            --data "$payload")"
+
+          if [[ "$status" != "200" ]]; then
+            echo "::error::OpenRouter returned HTTP $status. Check key validity, account limits, and model availability. Response body intentionally hidden."
+            exit 1
+          fi
+
+          reply="$(jq -r '.choices[0].message.content // empty' "$response_file")"
+          if [[ "$reply" != *"NEXT_AI_OPENROUTER_OK"* ]]; then
+            echo "::error::OpenRouter returned HTTP 200 but the expected model response was not found."
+            exit 1
+          fi
+
+          echo "OpenRouter API authentication and chat completion succeeded."
+          echo "Model route: openrouter/free"

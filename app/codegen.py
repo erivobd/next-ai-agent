@@ -5,7 +5,6 @@ from pathlib import Path
 
 from pydantic import BaseModel, Field, ValidationError
 
-from app.jobs import get_job
 from app.model_client import ModelConfigurationError, ModelProviderError
 from app.providers import chat_completion, get_provider
 from app.workspace import WorkspaceError, _safe_target
@@ -79,11 +78,8 @@ def _changes_hash(changes: list[dict]) -> str:
 
 
 async def generate_job_changes(
-    task_id: str, context_files: list[dict]
+    job: dict, context_files: list[dict]
 ) -> tuple[list[dict], str, str, bool]:
-    job = get_job(task_id)
-    if job is None:
-        raise ModelConfigurationError("Job not found.")
     tools = {step.get("tool") for step in job["plan"].get("steps", [])}
     if not tools.intersection({"create_file", "update_file"}):
         raise ModelProviderError("This plan does not authorize source-file generation.")

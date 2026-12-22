@@ -9,7 +9,10 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
-from visual_quality_gate import inspect_frames
+try:
+    from .visual_quality_gate import inspect_frames
+except ImportError:  # direct script execution from the video/ directory
+    from visual_quality_gate import inspect_frames
 
 ROOT = Path(__file__).resolve().parent
 PROPS_PATH = Path("/tmp/next-ai-video-props.json")

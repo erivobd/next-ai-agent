@@ -16,6 +16,22 @@ on:
         required: false
         default: "Next AI Documentary"
         type: string
+      voiceover_url:
+        description: "Optional direct HTTPS link to MP3/WAV/M4A voice-over (max 150 MB)"
+        required: false
+        type: string
+      footage_url:
+        description: "Optional direct HTTPS link to MP4/WebM/MOV footage (max 500 MB)"
+        required: false
+        type: string
+      image_url:
+        description: "Optional direct HTTPS link to JPG/PNG/WebP image (max 25 MB)"
+        required: false
+        type: string
+      music_url:
+        description: "Optional direct HTTPS link to MP3/WAV/M4A background music (max 100 MB)"
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -28,36 +44,10 @@ jobs:
   render:
     name: Render Full HD documentary
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 35
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
-
-      - name: Validate render inputs
-        env:
-          TOPIC: ${{ inputs.topic }}
-          SCRIPT: ${{ inputs.script }}
-          CHANNEL_NAME: ${{ inputs.channel_name }}
-        run: |
-          python - <<'PY'
-          import json, os
-          topic = os.environ.get("TOPIC", "").strip()
-          script = os.environ.get("SCRIPT", "").strip()
-          channel = os.environ.get("CHANNEL_NAME", "").strip() or "Next AI Documentary"
-          if not topic:
-              raise SystemExit("Topic is required.")
-          if len(topic) > 200:
-              raise SystemExit("Topic must be 200 characters or fewer.")
-          if not script:
-              raise SystemExit("Script is required.")
-          if len(script) > 12000:
-              raise SystemExit("Script exceeds the 12,000 character limit.")
-          if len(channel) > 100:
-              raise SystemExit("Channel name must be 100 characters or fewer.")
-          with open("/tmp/next-ai-video-props.json", "w", encoding="utf-8") as f:
-              json.dump({"topic": topic, "script": script, "channelName": channel}, f, ensure_ascii=False)
-          print("Render input validated.")
-          PY
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -68,6 +58,17 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install --yes --no-install-recommends ffmpeg fonts-noto-core
+
+      - name: Prepare script and optional media
+        env:
+          TOPIC: ${{ inputs.topic }}
+          SCRIPT: ${{ inputs.script }}
+          CHANNEL_NAME: ${{ inputs.channel_name }}
+          VOICEOVER_URL: ${{ inputs.voiceover_url }}
+          FOOTAGE_URL: ${{ inputs.footage_url }}
+          IMAGE_URL: ${{ inputs.image_url }}
+          MUSIC_URL: ${{ inputs.music_url }}
+        run: python video/download_assets.py
 
       - name: Install renderer dependencies
         working-directory: video

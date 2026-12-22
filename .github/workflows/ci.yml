@@ -92,7 +92,8 @@ jobs:
               "channelName": "Next AI CI",
               "voiceoverFile": "assets/test-voiceover.wav",
               "musicFile": "assets/test-music.wav",
-              "footageFile": "assets/test-footage.mp4",
+              "videoFiles": ["assets/test-footage.mp4"],
+              "videoCredits": ["CI sample creator"],
               "audioDurationSeconds": 8,
               "subtitles": [
                   {"start": 0.0, "end": 3.0, "text": "বাংলা সাবটাইটেল পরীক্ষার নমুনা।"},

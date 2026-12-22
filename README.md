@@ -14,6 +14,27 @@ A single `OPENROUTER_API_KEY` can configure all four roles. The default endpoint
 
 Role-specific `REASONING_*`, `CODING_*`, `FAST_*`, and `FALLBACK_*` settings override the shared OpenRouter defaults. All credentials must remain in the API server environment or hosting secret manager. The worker does not receive model-provider credentials.
 
+### Optional Cloudflare Worker gateway
+
+The API's provider client already supports an OpenAI-compatible base URL, so a Cloudflare Worker can proxy requests to OpenRouter without changing the agent's planning/code-generation logic.
+
+Configure the **API server's** environment as follows (replace the example hostname with the deployed Worker URL):
+
+```dotenv
+OPENROUTER_BASE_URL=https://YOUR-WORKER.workers.dev/v1
+OPENROUTER_API_KEY=<the value stored as the Worker's NEXT_AI_API_TOKEN secret>
+```
+
+In the Cloudflare Worker, keep these two secrets:
+- `OPENROUTER_API_KEY`: the real OpenRouter key.
+- `NEXT_AI_API_TOKEN`: a separate long random gateway credential. The API server sends this value as the Bearer key to the Worker.
+
+Keep the Next AI API's own `NEXT_AI_API_TOKEN` separate from the Cloudflare gateway credential. Do not put either credential in an Android app, source code, a committed `.env` file, or public logs. If role-specific provider credentials/base URLs are set, they override the shared gateway settings; leave them blank to route all four roles through Cloudflare.
+
+The Worker health endpoint (`GET /health`) confirms that the Worker is deployed, but does not prove that the authenticated OpenRouter proxy works. Test `POST /v1/chat/completions` using the gateway Bearer token from a trusted server-side environment. The Cloudflare Worker is a proxy, not a replacement for the FastAPI Agent Core.
+
+**Deployment status:** adding these settings does not deploy or host the FastAPI API. The API server must still be run on a host/service, and these environment variables must be set there. A GitHub Actions secret does not automatically configure a separately hosted API.
+
 ## Agent Core v0.9
 
 The authenticated endpoint `POST /v1/agent/plan` creates a structured plan with task intent, ordered steps, proposed tools, risks and verification tests. Plans are schema-validated and tool names are checked against a fixed allowlist.
@@ -33,7 +54,13 @@ The separate worker currently supports:
 - Validating Python syntax with Python's AST parser before writing any requested files.
 - Atomic replacement per file, and job status plus audit events.
 
-The worker never executes generated code in its own process. When `SANDBOX_ENABLED=true`, Python-bearing jobs are copied into a disposable `next-ai-sandbox` container and tested with pytest. The runner requires Docker's `runsc` (gVisor) runtime, disables networking, mounts no host paths, uses a read-only root, non-root UID, dropped capabilities, no-new-privileges, tmpfs-only writable paths, and strict CPU/RAM/PID/time/file-size limits. The container is removed after each run. When disabled, test status is reported as `disabled`; when no tests are collected, status is `no_tests`. Test failures fail the job, but files written before the test run remain in the workspace and are not automatically rolled back. Shell commands, package installation, network access and video rendering remain unavailable.\n\n### Ephemeral cloud test runner\n\nThe repository also includes `.github/workflows/cloud-sandbox.yml`. It runs on pull requests to `main` and can be started manually from GitHub Actions. GitHub-hosted `ubuntu-latest` runners are temporary cloud VMs; tests run inside a Docker container with no network, no secrets, no persisted checkout credentials, a read-only source mount, non-root UID, dropped capabilities, no-new-privileges, memory/CPU/PID limits and a 10-minute job timeout. The VM is discarded by GitHub after the job. This avoids requiring a separately managed always-on Docker host for repository-based test runs.\n\nThis is not gVisor: the isolation boundary is the disposable GitHub-hosted VM plus the Docker container. The workflow tests code present in the checked-out Git branch. It does not yet transport arbitrary project workspaces from a deployed Next AI API to GitHub Actions. That requires a hosted API, secure job/artifact transport and a GitHub dispatch credential, none of which is provisioned by an Actions secret alone. GitHub Actions usage quotas and policy apply.
+The worker never executes generated code in its own process. When `SANDBOX_ENABLED=true`, Python-bearing jobs are copied into a disposable `next-ai-sandbox` container and tested with pytest. The runner requires Docker's `runsc` (gVisor) runtime, disables networking, mounts no host paths, uses a read-only root, non-root UID, dropped capabilities, no-new-privileges, tmpfs-only writable paths, and strict CPU/RAM/PID/time/file-size limits. The container is removed after each run. When disabled, test status is reported as `disabled`; when no tests are collected, status is `no_tests`. Test failures fail the job, but files written before the test run remain in the workspace and are not automatically rolled back. Shell commands, package installation, network access and video rendering remain unavailable.
+
+### Ephemeral cloud test runner
+
+The repository also includes `.github/workflows/cloud-sandbox.yml`. It runs on pull requests to `main` and can be started manually from GitHub Actions. GitHub-hosted `ubuntu-latest` runners are temporary cloud VMs; tests run inside a Docker container with no network, no secrets, no persisted checkout credentials, a read-only source mount, non-root UID, dropped capabilities, no-new-privileges, memory/CPU/PID limits and a 10-minute job timeout. The VM is discarded by GitHub after the job. This avoids requiring a separately managed always-on Docker host for repository-based test runs.
+
+This is not gVisor: the isolation boundary is the disposable GitHub-hosted VM plus the Docker container. The workflow tests code present in the checked-out Git branch. It does not yet transport arbitrary project workspaces from a deployed Next AI API to GitHub Actions. That requires a hosted API, secure job/artifact transport and a GitHub dispatch credential, none of which is provisioned by an Actions secret alone. GitHub Actions usage quotas and policy apply.
 
 ### Exact change approval
 
@@ -46,7 +73,7 @@ import hashlib
 import json
 
 changes = [
-    {"path": "src/hello.py", "content": "def hello():\n    return 'hi'\n", "mode": "create"}
+    {"path": "src/hello.py", "content": "def hello():\\n    return 'hi'\\n", "mode": "create"}
 ]
 canonical = json.dumps(
     {"changes": changes}, ensure_ascii=False, sort_keys=True, separators=(",", ":")
@@ -75,7 +102,8 @@ python -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 cp .env.example .env
-# Set OPENROUTER_API_KEY and NEXT_AI_API_TOKEN in .env
+# Set NEXT_AI_API_TOKEN and either direct OpenRouter credentials
+# or the Cloudflare gateway settings described above.
 uvicorn app.main:app --reload
 ```
 
@@ -83,7 +111,9 @@ The local API-only command does not start the worker. To run the API and the sep
 
 ```bash
 export NEXT_AI_API_TOKEN="use-a-long-random-secret"
-export OPENROUTER_API_KEY="your-openrouter-key"
+# Direct mode: export OPENROUTER_API_KEY="your-openrouter-key"
+# Cloudflare mode: export OPENROUTER_BASE_URL="https://YOUR-WORKER.workers.dev/v1"
+# and export OPENROUTER_API_KEY="the-Worker-NEXT_AI_API_TOKEN-secret"
 docker compose up --build -d
 docker compose logs -f api worker
 ```
@@ -113,7 +143,7 @@ The plan endpoint returns a `task_id` and `plan_hash`. Call the generate endpoin
 
 ## Deployment
 
-Use Docker Compose on a host that supports Docker networking and container resource limits. Configure `NEXT_AI_API_TOKEN` and `OPENROUTER_API_KEY` in the host's secret manager/environment. Persist the named `nextai_workspace` volume; it contains project files and the SQLite job database. Back it up securely.
+Use Docker Compose on a host that supports Docker networking and container resource limits. Configure `NEXT_AI_API_TOKEN` and either direct OpenRouter credentials or the Cloudflare gateway settings in the host's secret manager/environment. Persist the named `nextai_workspace` volume; it contains project files and the SQLite job database. Back it up securely.
 
 A GitHub Actions repository secret is available only to workflows that explicitly map it into their environment; it does not automatically configure a separately hosted API service. Do not commit a real `.env` file or place the API token/model key in an Android client.
 

@@ -85,7 +85,7 @@ const ScriptScene: React.FC<{
   const y = interpolate(frame, [0, 22], [30, 0], { extrapolateRight: "clamp" });
   return (
     <AbsoluteFill style={{ color: "#f4f8ff", justifyContent: "center", alignItems: "center", padding: "120px 170px", fontFamily: "'Noto Sans Bengali', sans-serif", opacity }}>
-      <MediaBackground footageFile={footageFile} imageFile={imageFile} />
+      <MediaBackground footageFile={footageFile} imageFile={imageFile} durationInFrames={durationInFrames} />
       <div style={{ position: "absolute", top: 62, left: 90, color: "#8bd5ff", fontSize: 28, letterSpacing: 3 }}>NEXT AI DOCUMENTARY</div>
       <div style={{ position: "relative", fontSize: 58, lineHeight: 1.55, fontWeight: 600, textAlign: "center", maxWidth: 1550, transform: `translateY(${y}px)` }}>{text}</div>
       <div style={{ position: "absolute", bottom: 65, left: 90, right: 90, height: 5, background: "rgba(255,255,255,0.2)", borderRadius: 5 }}>

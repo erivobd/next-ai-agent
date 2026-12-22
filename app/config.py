@@ -10,21 +10,26 @@ class Settings(BaseSettings):
     provider_timeout_seconds: float = 90.0
     next_ai_api_token: str = ""
 
+    # One OpenRouter key can serve every model role. Role-specific settings
+    # still override these defaults when a dedicated provider is configured.
+    openrouter_api_key: str = ""
+    openrouter_base_url: str = "https://openrouter.ai/api/v1"
+
     reasoning_base_url: str = ""
     reasoning_api_key: str = ""
-    reasoning_model: str = ""
+    reasoning_model: str = "openrouter/free"
 
     coding_base_url: str = ""
     coding_api_key: str = ""
-    coding_model: str = ""
+    coding_model: str = "openrouter/free"
 
     fast_base_url: str = ""
     fast_api_key: str = ""
-    fast_model: str = ""
+    fast_model: str = "openrouter/free"
 
     fallback_base_url: str = ""
     fallback_api_key: str = ""
-    fallback_model: str = ""
+    fallback_model: str = "openrouter/free"
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 

@@ -116,7 +116,7 @@ def choose_video(data):
             item = variants.get(size) or {}
             link = item.get("url", "")
             width, height = item.get("width", 0), item.get("height", 0)
-            if link and safe_pixabay_url(link) and width >= 1280 and height >= 720:
+            if link and safe_pixabay_url(link) and width >= 1280 and height >= 720 and item.get("size", 0) <= MAX_CLIP_BYTES:
                 candidates.append((
                     width * height, item.get("size", 0), link,
                     video.get("pageURL", ""),

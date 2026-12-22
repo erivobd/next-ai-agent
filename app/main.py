@@ -6,6 +6,7 @@ from httpx import HTTPError
 from app.agent import run_task
 from app.agent_core import create_agent_plan
 from app.config import settings
+from app.codegen import generate_job_changes
 from app.jobs import (
     JobStateError,
     approve_job,
@@ -17,6 +18,8 @@ from app.model_client import ModelConfigurationError, ModelProviderError
 from app.schemas import (
     AgentJobResponse,
     AgentPlanResponse,
+    CodeGenerationRequest,
+    CodeGenerationResponse,
     JobApprovalRequest,
     JobExecuteRequest,
     TaskRequest,
@@ -151,6 +154,50 @@ async def approve_agent_job(
         return approve_job(task_id, request.plan_hash)
     except JobStateError as exc:
         raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+
+
+
+@app.post("/v1/agent/jobs/{task_id}/generate", response_model=CodeGenerationResponse)
+async def generate_agent_code(
+    task_id: str,
+    request: CodeGenerationRequest,
+    authorization: str | None = Header(default=None),
+):
+    """Generate a reviewable patch. This endpoint never writes or executes files."""
+    require_api_token(authorization)
+    job = get_job(task_id)
+    if job is None:
+        raise HTTPException(status_code=404, detail="Job not found.")
+    context_files = []
+    total_context_bytes = 0
+    for path in request.context_paths:
+        try:
+            file_data = read_workspace_file(job["project_id"], path)
+        except WorkspaceError as exc:
+            raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+        total_context_bytes += file_data["size_bytes"]
+        if total_context_bytes > 500_000:
+            raise HTTPException(status_code=413, detail="Combined code context exceeds 500 KB.")
+        context_files.append({"path": path, "content": file_data["content"]})
+    try:
+        changes, changes_hash, model_role, used_fallback = await generate_job_changes(
+            job, context_files
+        )
+        return CodeGenerationResponse(
+            task_id=task_id,
+            plan_hash=job["plan_hash"],
+            model_role=model_role,
+            used_fallback=used_fallback,
+            changes_hash=changes_hash,
+            changes=changes,
+        )
+    except ModelConfigurationError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except (ModelProviderError, HTTPError) as exc:
+        raise HTTPException(
+            status_code=502,
+            detail="The coding model failed or returned invalid file changes.",
+        ) from exc
 
 
 @app.post("/v1/agent/jobs/{task_id}/execute", response_model=AgentJobResponse)

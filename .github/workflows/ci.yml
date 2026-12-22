@@ -24,3 +24,8 @@ jobs:
           pip install -r requirements.txt
       - name: Run tests
         run: pytest -q
+
+      - name: Validate Docker Compose configuration
+        run: NEXT_AI_API_TOKEN=ci-test-token OPENROUTER_API_KEY= docker compose config --quiet
+      - name: Build API and worker container image
+        run: docker build --tag next-ai-agent:ci .

@@ -7,7 +7,7 @@ The manual **Next AI Documentary Render** workflow can generate up to four 1920�
 In the GitHub repository, open **Settings → Secrets and variables → Actions** and add:
 
 - \`CLOUDFLARE_ACCOUNT_ID\`: your Cloudflare account ID.
-- \`CLOUDFLARE_API_TOKEN\`: a Cloudflare API token scoped to the account with permission to run Workers AI models.
+- \`CLOUDFLARE_API_TOKEN\`: a Cloudflare API token with the account-level **Workers AI Read** permission (Cloudflare's API also accepts Workers AI Write). The official Workers AI API-token template is the simplest choice.
 
 Never put the token in workflow inputs or source code. If no AI prompts are supplied, generation is skipped and these secrets are not needed. Supplying prompts without the secrets stops the workflow with a setup error.
 

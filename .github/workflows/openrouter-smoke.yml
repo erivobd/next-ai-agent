@@ -47,7 +47,13 @@ jobs:
           fi
 
           if ! jq -e '(.choices | type == "array") and (.choices | length > 0) and ((.choices[0].message.content // "") | type == "string" and length > 0)' "$response_file" >/dev/null; then
-            echo "::error::OpenRouter returned HTTP 200 but no usable chat completion was present. Response body intentionally hidden."
+            echo "::error::OpenRouter returned HTTP 200 but no usable text completion was present."
+            jq -r '"Response keys: " + (keys | join(","))' "$response_file"
+            jq -r '"Choices count: " + ((.choices // []) | length | tostring)' "$response_file"
+            jq -r '"Provider: " + (.provider // "not supplied")' "$response_file"
+            jq -r '"Error type: " + (.error.type // "none") + "; code: " + (.error.code // "none")' "$response_file"
+            jq -r '"First choice finish_reason: " + (.choices[0].finish_reason // "not supplied")' "$response_file"
+            jq -r '"Message content type: " + ((.choices[0].message.content // null) | type)' "$response_file"
             exit 1
           fi
 

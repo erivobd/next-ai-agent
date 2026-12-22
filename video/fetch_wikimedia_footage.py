@@ -134,7 +134,7 @@ def main():
                     print("Rejected Wikimedia clip after visual scan: " + str(scan.get("reason", "")))
                     continue
                 files.append("assets/stock/" + target.name)
-                credits.append(candidate["artist"] or "Wikimedia Commons contributor")
+                credits.append("Wikimedia Commons • " + (candidate["artist"] or "Commons contributor"))
                 sources.append({
                     "provider": "Wikimedia Commons", "query": query, "source": candidate["page"],
                     "creator": candidate["artist"], "license": candidate["license"],

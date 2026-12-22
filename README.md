@@ -14,12 +14,13 @@ A single `OPENROUTER_API_KEY` can configure all four roles. The default endpoint
 
 Role-specific `REASONING_*`, `CODING_*`, `FAST_*`, and `FALLBACK_*` settings override the shared OpenRouter defaults. All credentials must remain in the API server environment or hosting secret manager. The worker does not receive model-provider credentials.
 
-## Agent Core v0.7
+## Agent Core v0.8
 
 The authenticated endpoint `POST /v1/agent/plan` creates a structured plan with task intent, ordered steps, proposed tools, risks and verification tests. Plans are schema-validated and tool names are checked against a fixed allowlist.
 
 Plans are persisted as approval-bound jobs in SQLite:
 - `GET /v1/agent/jobs/{task_id}` retrieves the plan, status, hashes, result and audit events.
+- `POST /v1/agent/jobs/{task_id}/generate` asks the coding model for a reviewable file patch. It validates paths, operation types and Python syntax but does not write files.
 - `POST /v1/agent/jobs/{task_id}/approve` approves only the exact plan whose SHA-256 hash is supplied.
 - `POST /v1/agent/jobs/{task_id}/execute` queues file changes only when the plan is approved, the plan hash matches, and the exact file-change payload hash matches.
 - Job states include `awaiting_approval`, `approved`, `queued`, `running`, `succeeded`, and `failed`.
@@ -45,7 +46,7 @@ import hashlib
 import json
 
 changes = [
-    {"path": "src/hello.py", "content": "def hello():\\n    return 'hi'\\n", "mode": "create"}
+    {"path": "src/hello.py", "content": "def hello():\n    return 'hi'\n", "mode": "create"}
 ]
 canonical = json.dumps(
     {"changes": changes}, ensure_ascii=False, sort_keys=True, separators=(",", ":")
@@ -93,6 +94,7 @@ Docker Compose configures the worker with `network_mode: none`, a read-only cont
 - Model readiness: `GET /v1/models/routes`
 - Legacy text plan: authenticated `POST /v1/tasks`
 - Structured plan + persistent job: authenticated `POST /v1/agent/plan`
+- Generate a reviewable code patch: authenticated `POST /v1/agent/jobs/{task_id}/generate`
 - Job status/details: authenticated `GET /v1/agent/jobs/{task_id}`
 - Approve exact plan: authenticated `POST /v1/agent/jobs/{task_id}/approve`
 - Queue exact approved file changes: authenticated `POST /v1/agent/jobs/{task_id}/execute`
@@ -107,7 +109,7 @@ curl -X POST http://localhost:8000/v1/agent/plan \
   -d '{"instruction":"Plan a small Python utility and create its source file","project_id":"demo"}'
 ```
 
-The plan endpoint returns a `task_id` and `plan_hash`. Review the plan, approve it, review the exact file contents, calculate the `changes_hash`, and then queue the changes. Poll the job endpoint until it reaches a terminal state.
+The plan endpoint returns a `task_id` and `plan_hash`. Call the generate endpoint with optional existing-file paths to get a coding-model patch. Review the proposed file contents, approve the plan, calculate the `changes_hash` for the exact patch, and then queue those changes. Poll the job endpoint until it reaches a terminal state. Generation is a separate preview step; it never writes files by itself.
 
 ## Deployment
 

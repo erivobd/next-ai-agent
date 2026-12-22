@@ -59,10 +59,12 @@ def main():
     if not PROPS_PATH.is_file():
         raise SystemExit("Render props were not prepared.")
     props = json.loads(PROPS_PATH.read_text(encoding="utf-8"))
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    srt_path = OUT_DIR / "documentary.srt"
     voiceover_file = props.get("voiceoverFile")
     if not voiceover_file:
         print("No voice-over supplied; subtitle generation skipped.")
-        OUT_DIR.mkdir(parents=True, exist_ok=True)
+        srt_path.write_text("", encoding="utf-8")
         return
 
     audio_path = VIDEO_ROOT / "public" / voiceover_file
@@ -77,9 +79,6 @@ def main():
     props["subtitles"] = cues
     props["subtitleLanguage"] = detected_language
     PROPS_PATH.write_text(json.dumps(props, ensure_ascii=False), encoding="utf-8")
-
-    OUT_DIR.mkdir(parents=True, exist_ok=True)
-    srt_path = OUT_DIR / "documentary.srt"
     srt_path.write_text(build_srt(cues), encoding="utf-8")
     print(f"Generated {len(cues)} timed subtitle segments ({detected_language}).")
 

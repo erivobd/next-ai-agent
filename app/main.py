@@ -6,12 +6,19 @@ from httpx import HTTPError
 from app.agent import run_task
 from app.agent_core import create_agent_plan
 from app.config import settings
-from app.jobs import JobStateError, approve_job, create_job, get_job
+from app.jobs import (
+    JobStateError,
+    approve_job,
+    create_job,
+    enqueue_execution,
+    get_job,
+)
 from app.model_client import ModelConfigurationError, ModelProviderError
 from app.schemas import (
     AgentJobResponse,
     AgentPlanResponse,
     JobApprovalRequest,
+    JobExecuteRequest,
     TaskRequest,
     TaskResponse,
     WorkspaceReadRequest,
@@ -21,7 +28,7 @@ from app.schemas import (
 )
 from app.workspace import WorkspaceError, read_workspace_file, write_workspace_file
 
-app = FastAPI(title="Next AI Agent", version="0.6.0")
+app = FastAPI(title="Next AI Agent", version="0.7.0")
 
 
 def require_api_token(authorization: str | None) -> None:
@@ -38,7 +45,7 @@ def require_api_token(authorization: str | None) -> None:
 
 @app.get("/health")
 async def health():
-    return {"status": "ok", "service": "next-ai-agent", "version": "0.6.0"}
+    return {"status": "ok", "service": "next-ai-agent", "version": "0.7.0"}
 
 
 @app.get("/v1/models/routes")
@@ -55,9 +62,12 @@ async def model_routes():
     return {
         "roles": roles,
         "routing": "intent-based with one optional fallback attempt",
-        "execution": "persistent-approval-jobs-and-confined-workspace-file-operations",
-        "executor_enabled": False,
-        "authentication": "Bearer token required for task and workspace requests",
+        "execution": "approval-bound-isolated-file-worker",
+        "executor_enabled": True,
+        "executor_capabilities": ["approved_text_file_changes", "python_syntax_validation"],
+        "shell_execution": False,
+        "test_execution": False,
+        "authentication": "Bearer token required for task, job and workspace requests",
         "secrets_exposed": False,
     }
 
@@ -91,7 +101,6 @@ async def plan_agent_task(
     request: TaskRequest,
     authorization: str | None = Header(default=None),
 ):
-    """Create and persist a validated plan. This endpoint never executes tools."""
     require_api_token(authorization)
     try:
         task_id, plan, model_role, used_fallback = await create_agent_plan(request.instruction)
@@ -140,6 +149,24 @@ async def approve_agent_job(
     require_api_token(authorization)
     try:
         return approve_job(task_id, request.plan_hash)
+    except JobStateError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+
+
+@app.post("/v1/agent/jobs/{task_id}/execute", response_model=AgentJobResponse)
+async def execute_agent_job(
+    task_id: str,
+    request: JobExecuteRequest,
+    authorization: str | None = Header(default=None),
+):
+    """Queue approved file changes for the separate, network-isolated worker."""
+    require_api_token(authorization)
+    try:
+        return enqueue_execution(
+            task_id,
+            request.plan_hash,
+            [change.model_dump() for change in request.changes],
+        )
     except JobStateError as exc:
         raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
 

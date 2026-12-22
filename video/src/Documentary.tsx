@@ -106,7 +106,7 @@ export const Documentary: React.FC<DocumentaryProps> = (props) => {
     <AbsoluteFill style={{ background: "#071426" }}>
       <Sequence from={0} durationInFrames={durationInFrames}>
         {voiceoverFile ? <Audio src={staticFile(voiceoverFile)} volume={1} /> : null}
-        {musicFile ? <Audio src={staticFile(musicFile)} volume={0.12} loop /> : null}
+        {musicFile ? <Audio src={staticFile(musicFile)} volume={0.12} loop durationInFrames={durationInFrames} /> : null}
       </Sequence>
       <Sequence from={0} durationInFrames={Math.min(150, durationInFrames)}>
         <Intro topic={topic || "Untitled documentary"} channelName={channelName} footageFile={footageFile} imageFile={imageFile} />

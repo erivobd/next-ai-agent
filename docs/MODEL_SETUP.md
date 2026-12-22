@@ -1,55 +1,40 @@
 # Next AI model setup and provider strategy
 
-## Decision
+## Provider strategy
 
-Use a hybrid, provider-neutral design:
+Use a provider-neutral OpenAI-compatible Chat Completions interface:
 
-- **Free-first during development:** begin with a provider that offers a free allocation for an eligible account and model.
-- **Paid-ready:** each role accepts its own OpenAI-compatible base URL, model ID, and secret. A paid provider can be added later without rewriting the agent.
-- **Fallback:** a backup role can handle a missing or failed primary provider.
-- **No model lock-in:** model names and provider URLs stay in server environment variables.
+- Begin with a provider/model that offers a free allocation to your account, if available.
+- Keep the design ready for paid models later.
+- Configure reasoning, coding, fast, and fallback roles independently.
+- Check current provider model catalogs, regional availability, usage limits, and data policies before selecting a model. Free allocations are not unlimited and can change.
 
-A free allocation is not unlimited and can change. Before production use, review the provider's current rate limits, data policy, region availability, and billing requirements.
+## Configure a model
 
-## Suggested first experiment
+On the server, copy `.env.example` to `.env`. For each role, set all three values:
 
-Groq documents the OpenAI-compatible base URL:
+- `*_BASE_URL`: provider's OpenAI-compatible API root, without the final `/chat/completions` path.
+- `*_API_KEY`: provider secret.
+- `*_MODEL`: exact model identifier from that provider's current catalog.
 
-`https://api.groq.com/openai/v1`
+The adapter appends `/chat/completions` to the base URL. You can use one provider/key for several roles or different providers for each role.
 
-Its live model catalog is available from the provider documentation. One model ID shown in its documentation is `openai/gpt-oss-120b`; model availability and free-tier eligibility must be checked in your own account before use.
+## Protect the API
 
-Suggested role mapping for a small prototype:
+Set `NEXT_AI_API_TOKEN` to a long random secret of at least 32 characters in the server's environment/secret manager. The API requires:
 
-| Role | Initial choice |
-|---|---|
-| reasoning | A capable reasoning model from the provider you select |
-| coding | A coding-capable model from the provider you select |
-| fast | A lower-latency model |
-| fallback | A second model or provider |
+`Authorization: Bearer YOUR_NEXT_AI_API_TOKEN`
 
-You may copy one provider key into more than one role's server environment variables. The current MVP intentionally keeps each role independently configurable.
+The token is required for `POST /v1/tasks`. If it is missing, the endpoint refuses task requests. Never put this token or model keys in GitHub source, chat messages, or an Android APK. For a future multi-user app, replace this shared prototype token with per-user authentication and quotas.
 
-## Configuration
+## Test
 
-Copy `.env.example` to `.env` on the server and fill in the role-specific triplets:
+- `GET /health` checks whether the process is alive.
+- `GET /v1/models/routes` reports which model roles are configured, without returning secrets.
+- Authenticated `POST /v1/tasks` requests a plan from the selected model.
 
-- `*_BASE_URL`: provider's OpenAI-compatible API root, not the full `/chat/completions` path.
-- `*_API_KEY`: secret key.
-- `*_MODEL`: exact model ID from the provider's model catalog.
-
-The application appends `/chat/completions` to the base URL.
-
-Never put provider keys in source code, GitHub commits, public issue reports, client-side JavaScript, or an Android APK. Use the hosting platform's secret/environment-variable manager. Do not send keys to the assistant.
-
-## Verification
-
-- `GET /health`: checks that the API process is running.
-- `GET /v1/models/routes`: reports whether each role has all three settings. It does not reveal values or secrets.
-- `POST /v1/tasks`: requests a plan from the routed model.
-
-A successful plan response means only that model inference worked. It does not mean code was edited, executed, or rendered.
+A successful plan response means inference worked. It does not mean code was edited, executed, or rendered.
 
 ## Current boundaries
 
-This repository currently implements planning, provider routing, and one fallback attempt. It does not yet implement autonomous file editing, terminal execution, Remotion rendering, Android builds, or a persistent public API host. Those capabilities must be added behind an isolated workspace, strict tool allowlists, resource limits, logs, and explicit approval for destructive operations or GitHub pushes.
+This milestone supports model planning, role routing, fallback, and API authentication. It does not yet implement autonomous file editing, terminal execution, Remotion rendering, Android builds, a persistent public host, or multi-user auth. Those require additional isolated execution and approval controls.

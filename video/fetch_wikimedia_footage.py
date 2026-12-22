@@ -116,7 +116,9 @@ def main():
             break
         try:
             candidates = search_videos(query)
-        except (OSError, ValueError, KeyError, TypeError):
+            print("Wikimedia query %r returned %d openly licensed video candidates." % (query, len(candidates)))
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            print("Wikimedia search failed for %r: %s" % (query, exc))
             continue
         for candidate in candidates:
             if candidate["page"] in seen:
@@ -143,9 +145,9 @@ def main():
                 seen.add(candidate["page"])
                 total_bytes += size
                 break
-            except (OSError, ValueError, subprocess.SubprocessError) as exc:
+            except (OSError, ValueError, subprocess.SubprocessError, KeyError, TypeError) as exc:
                 target.unlink(missing_ok=True)
-                print("Skipping Wikimedia candidate: " + str(exc))
+                print("Skipping Wikimedia candidate %r: %s" % (candidate.get("title", "unknown"), exc))
     props["videoFiles"] = files
     props["videoCredits"] = credits
     PROPS_PATH.write_text(json.dumps(props, ensure_ascii=False), encoding="utf-8")

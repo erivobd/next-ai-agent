@@ -29,3 +29,5 @@ jobs:
         run: NEXT_AI_API_TOKEN=ci-test-token OPENROUTER_API_KEY= docker compose config --quiet
       - name: Build API and worker container image
         run: docker build --tag next-ai-agent:ci .
+      - name: Build disposable sandbox image
+        run: docker build --file Dockerfile.sandbox --tag next-ai-sandbox:ci .

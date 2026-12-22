@@ -14,7 +14,7 @@ A single `OPENROUTER_API_KEY` can configure all four roles. The default endpoint
 
 Role-specific `REASONING_*`, `CODING_*`, `FAST_*`, and `FALLBACK_*` settings override the shared OpenRouter defaults. All credentials must remain in the API server environment or hosting secret manager. The worker does not receive model-provider credentials.
 
-## Agent Core v0.8
+## Agent Core v0.9
 
 The authenticated endpoint `POST /v1/agent/plan` creates a structured plan with task intent, ordered steps, proposed tools, risks and verification tests. Plans are schema-validated and tool names are checked against a fixed allowlist.
 
@@ -33,7 +33,7 @@ The separate worker currently supports:
 - Validating Python syntax with Python's AST parser before writing any requested files.
 - Atomic replacement per file, and job status plus audit events.
 
-The worker deliberately does **not** run generated Python code, execute a test suite, run shell commands, install packages, access the network, or render videos. Python syntax validation is not a substitute for unit/integration tests. A failed multi-file write may leave earlier individually atomic writes in place; the job event/result records the failure.
+The worker never executes generated code in its own process. When `SANDBOX_ENABLED=true`, Python-bearing jobs are copied into a disposable `next-ai-sandbox` container and tested with pytest. The runner requires Docker's `runsc` (gVisor) runtime, disables networking, mounts no host paths, uses a read-only root, non-root UID, dropped capabilities, no-new-privileges, tmpfs-only writable paths, and strict CPU/RAM/PID/time/file-size limits. The container is removed after each run. When disabled, test status is reported as `disabled`; when no tests are collected, status is `no_tests`. Test failures fail the job, but files written before the test run remain in the workspace and are not automatically rolled back. Shell commands, package installation, network access and video rendering remain unavailable.
 
 ### Exact change approval
 
@@ -88,7 +88,7 @@ docker compose up --build -d
 docker compose logs -f api worker
 ```
 
-Docker Compose configures the worker with `network_mode: none`, a read-only container root, a non-root UID, dropped Linux capabilities, no-new-privileges, temporary no-exec storage, and CPU/RAM/process limits. API and worker share only the persistent workspace volume. The API has network access for model requests; the worker does not. These controls depend on a properly configured Docker host and are not a substitute for a dedicated hardened multi-tenant sandbox.
+Docker Compose configures the worker with `network_mode: none`, a read-only container root, a non-root UID, dropped Linux capabilities, no-new-privileges, temporary no-exec storage, and CPU/RAM/process limits. To enable disposable test containers, build the sandbox image with `docker compose --profile sandbox-build build sandbox-image`, install/configure gVisor (`runsc`) on a **dedicated sandbox Docker host**, then set `SANDBOX_ENABLED=true` and the correct `DOCKER_GID`. The worker uses the Docker socket to request short-lived containers; access to that socket is effectively privileged control of the Docker daemon. Never run this Compose configuration on a shared/public host or expose the daemon socket to untrusted users. A dedicated host/VM and a properly configured gVisor runtime are required. This is a safer execution boundary, not a guarantee against kernel/runtime vulnerabilities.
 
 - Health: `GET /health`
 - Model readiness: `GET /v1/models/routes`
@@ -124,7 +124,7 @@ A GitHub Actions repository secret is available only to workflows that explicitl
 - Provider errors are sanitized before being returned to clients.
 - Model-generated plans are schema-validated; unknown tool names are rejected.
 - Both the plan and exact file-change payload are hash-checked before queueing.
-- The worker has no network, no shell-command feature, no generated-code execution and no test-runner feature.
+- The worker has no network and no general shell-command feature. Optional Python tests run only inside disposable gVisor containers; this requires a dedicated Docker host because the worker controls its Docker daemon.
 - The current single-token authentication is not multi-user identity or per-user authorization.
 - SQLite is intended for a single API/worker pair on one persistent shared volume, not distributed multi-instance scheduling.
 - No public hosted deployment is configured by this repository change.

@@ -4,7 +4,6 @@ from pathlib import Path
 from app.workspace import (
     MAX_WORKSPACE_FILE_BYTES,
     WorkspaceError,
-    _project_root,
     _safe_target,
     write_workspace_file,
 )

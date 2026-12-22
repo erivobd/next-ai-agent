@@ -36,7 +36,7 @@ services:
       - nextai_workspace:/app/workspace
       # Docker socket grants control of this Docker daemon. Use only on a
       # dedicated sandbox host, never on a shared or public application host.
-      - /var/run/docker.sock:/var/run/docker.sock
+      - ${SANDBOX_DOCKER_SOCKET:-/dev/null}:/var/run/docker.sock
     group_add:
       - "${DOCKER_GID:-998}"
     user: "10001:10001"

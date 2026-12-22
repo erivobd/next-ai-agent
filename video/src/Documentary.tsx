@@ -41,13 +41,13 @@ const ScriptScene:React.FC<{text:string;index:number;total:number;footageFile?:s
  </AbsoluteFill>;
 };
 export const Documentary:React.FC<DocumentaryProps>=(props)=>{
- const {topic,script,channelName="Next AI Documentary",footageFile,imageFile,imageFiles,voiceoverFile,musicFile,subtitles}=props;
+ const {topic,script,channelName="Next AI Documentary",footageFile,imageFile,imageFiles,videoFiles,voiceoverFile,musicFile,subtitles}=props;
  const scenes=splitScript(script);const durationInFrames=props.audioDurationSeconds&&props.audioDurationSeconds>0?Math.max(150,Math.ceil(props.audioDurationSeconds*30)):150+scenes.length*150;
- const sceneFrames=Math.max(1,Math.ceil((durationInFrames-150)/scenes.length));const introImage=imageFiles?.[0]||imageFile;
+ const sceneFrames=Math.max(1,Math.ceil((durationInFrames-150)/scenes.length));const introImage=imageFiles?.[0]||imageFile;const introFootage=videoFiles?.[0]||footageFile;
  return <AbsoluteFill style={{background:"#071426"}}>
   <Sequence from={0} durationInFrames={durationInFrames}>{voiceoverFile?<Audio src={staticFile(voiceoverFile)} volume={1}/>:null}{musicFile?<Audio src={staticFile(musicFile)} volume={0.12} loop durationInFrames={durationInFrames}/>:null}</Sequence>
-  <Sequence from={0} durationInFrames={Math.min(150,durationInFrames)}><Intro topic={topic||"Untitled documentary"} channelName={channelName} footageFile={footageFile} imageFile={introImage} durationInFrames={Math.min(150,durationInFrames)}/></Sequence>
-  {scenes.map((text,index)=><Sequence key={index} from={150+index*sceneFrames} durationInFrames={sceneFrames}><ScriptScene text={text} index={index} total={scenes.length} footageFile={footageFile} imageFile={imageFiles?.length?imageFiles[index%imageFiles.length]:imageFile} durationInFrames={sceneFrames}/></Sequence>)}
+  <Sequence from={0} durationInFrames={Math.min(150,durationInFrames)}><Intro topic={topic||"Untitled documentary"} channelName={channelName} footageFile={introFootage} imageFile={introImage} durationInFrames={Math.min(150,durationInFrames)}/></Sequence>
+  {scenes.map((text,index)=><Sequence key={index} from={150+index*sceneFrames} durationInFrames={sceneFrames}><ScriptScene text={text} index={index} total={scenes.length} footageFile={videoFiles?.length?videoFiles[index%videoFiles.length]:footageFile} imageFile={imageFiles?.length?imageFiles[index%imageFiles.length]:imageFile} durationInFrames={sceneFrames}/></Sequence>)}
   <SubtitleOverlay subtitles={subtitles}/>
  </AbsoluteFill>;
 };

@@ -2,7 +2,12 @@ import argparse
 import logging
 import time
 
-from app.executor import ExecutionError, execute_file_changes
+from app.executor import (
+    ExecutionError,
+    execute_file_changes,
+    rollback_file_changes,
+    snapshot_file_changes,
+)
 from app.jobs import claim_next_job, fail_job, finish_job
 from app.sandbox_runner import SandboxExecutionError, run_python_tests
 
@@ -15,8 +20,11 @@ def process_one() -> bool:
     if job is None:
         return False
     task_id = job["task_id"]
+    snapshots = None
     try:
         changes = job["payload"].get("changes", [])
+        # Keep the pre-job state so test failures or partial write errors can be reverted.
+        snapshots = snapshot_file_changes(job["project_id"], changes)
         result = execute_file_changes(job["project_id"], changes)
         has_python = any(str(change.get("path", "")).lower().endswith(".py") for change in changes)
         if has_python:
@@ -31,11 +39,27 @@ def process_one() -> bool:
             task_id, len(result["files_written"]), result["tests"]["status"],
         )
     except (ExecutionError, SandboxExecutionError, KeyError, TypeError, ValueError) as exc:
-        fail_job(task_id, str(exc))
-        logger.warning("Job %s rejected or failed: %s", task_id, exc)
+        error = str(exc)
+        if snapshots is not None:
+            try:
+                rollback_file_changes(job["project_id"], snapshots)
+                logger.warning("Job %s changes rolled back after failure.", task_id)
+            except Exception:
+                logger.exception("Automatic rollback failed for job %s", task_id)
+                error = "Execution failed and automatic rollback also failed. Check private worker logs."
+        fail_job(task_id, error)
+        logger.warning("Job %s rejected or failed: %s", task_id, error)
     except Exception:
         logger.exception("Unexpected worker failure for job %s", task_id)
-        fail_job(task_id, "Worker failed unexpectedly. Check private worker logs.")
+        error = "Worker failed unexpectedly. Check private worker logs."
+        if snapshots is not None:
+            try:
+                rollback_file_changes(job["project_id"], snapshots)
+                logger.warning("Job %s changes rolled back after unexpected failure.", task_id)
+            except Exception:
+                logger.exception("Automatic rollback failed for job %s", task_id)
+                error = "Worker failed and automatic rollback also failed. Check private worker logs."
+        fail_job(task_id, error)
     return True
 
 

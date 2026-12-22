@@ -200,6 +200,14 @@ def enqueue_execution(
         if not tools.intersection({"create_file", "update_file"}):
             connection.rollback()
             raise JobStateError("The approved plan does not authorize file changes.", 403)
+        for change in changes:
+            required_tool = "create_file" if change.get("mode") == "create" else "update_file"
+            if required_tool not in tools:
+                connection.rollback()
+                raise JobStateError(
+                    f"The approved plan does not authorize '{change.get('mode')}' for {change.get('path')}.",
+                    403,
+                )
         payload = json.dumps({"changes": changes}, ensure_ascii=False)
         connection.execute(
             """UPDATE agent_jobs

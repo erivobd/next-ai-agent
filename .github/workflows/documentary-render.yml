@@ -144,6 +144,18 @@ jobs:
           test -s video/out/documentary.mp4
           ffprobe -v error -select_streams v:0 -show_entries stream=codec_name,width,height,r_frame_rate -of default=noprint_wrappers=1 video/out/documentary.mp4
           ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1 video/out/documentary.mp4
+      - name: Export visual screening report
+        run: |
+          mkdir -p video/out
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          props = json.loads(Path("/tmp/next-ai-video-props.json").read_text(encoding="utf-8"))
+          Path("video/out/media-scans.json").write_text(
+              json.dumps(props.get("mediaScans", []), ensure_ascii=False, indent=2),
+              encoding="utf-8",
+          )
+          PY
       - name: Upload rendered video, subtitles and generated images
         uses: actions/upload-artifact@v4
         with:
@@ -151,6 +163,7 @@ jobs:
           path: |
             video/out/documentary.mp4
             video/out/documentary.srt
+            video/out/media-scans.json
             video/out/ai-images/
             video/public/assets/stock/sources.json
           if-no-files-found: error

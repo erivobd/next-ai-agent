@@ -1,0 +1,48 @@
+services:
+  api:
+    build: .
+    command: ["sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}"]
+    ports:
+      - "8000:8000"
+    environment:
+      WORKSPACE_ROOT: /app/workspace
+      NEXT_AI_API_TOKEN: ${NEXT_AI_API_TOKEN:?Set NEXT_AI_API_TOKEN in the host environment}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+    volumes:
+      - nextai_workspace:/app/workspace
+    user: "10001:10001"
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,noexec,nosuid,nodev
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 768m
+    cpus: 1.0
+    pids_limit: 128
+    restart: unless-stopped
+
+  worker:
+    build: .
+    command: ["python", "-m", "app.worker", "--poll-seconds", "2"]
+    environment:
+      WORKSPACE_ROOT: /app/workspace
+    volumes:
+      - nextai_workspace:/app/workspace
+    user: "10001:10001"
+    network_mode: none
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,noexec,nosuid,nodev
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 512m
+    cpus: 1.0
+    pids_limit: 64
+    restart: unless-stopped
+
+volumes:
+  nextai_workspace:

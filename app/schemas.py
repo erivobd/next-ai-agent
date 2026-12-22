@@ -36,3 +36,29 @@ class AgentPlanResponse(BaseModel):
     model_role: str
     used_fallback: bool = False
     plan: StructuredPlanResponse
+
+
+class WorkspaceReadRequest(BaseModel):
+    project_id: str = Field(default="default", pattern=r"^[a-zA-Z0-9_-]{1,64}$")
+    path: str = Field(min_length=1, max_length=512)
+
+
+class WorkspaceWriteRequest(WorkspaceReadRequest):
+    content: str = Field(max_length=1_000_000)
+    mode: str = Field(pattern=r"^(create|update)$")
+    approved: bool = False
+
+
+class WorkspaceReadResponse(BaseModel):
+    project_id: str
+    path: str
+    content: str
+    size_bytes: int
+
+
+class WorkspaceWriteResponse(BaseModel):
+    project_id: str
+    path: str
+    mode: str
+    size_bytes: int
+    approved: bool

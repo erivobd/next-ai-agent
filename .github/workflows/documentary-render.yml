@@ -1,5 +1,4 @@
 name: Next AI Documentary Render
-
 on:
   workflow_dispatch:
     inputs:
@@ -33,93 +32,139 @@ on:
         description: "Optional direct HTTPS link to JPG/PNG/WebP image (max 25 MB)"
         required: false
         type: string
+      auto_stock_footage:
+        description: "Automatically find up to six matching free Pixabay video clips"
+        required: false
+        default: true
+        type: boolean
+      ai_image_prompts:
+        description: "Optional: up to four AI image prompts, one per line"
+        required: false
+        type: string
       music_url:
         description: "Optional direct HTTPS link to MP3/WAV/M4A background music (max 100 MB)"
         required: false
         type: string
-
 permissions:
   contents: read
-
 concurrency:
   group: next-ai-documentary-render
   cancel-in-progress: false
-
 jobs:
   render:
     name: Render Full HD documentary
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - name: Check out repository
-        uses: actions/checkout@v4
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: "20"
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
           cache: "pip"
-
       - name: Install FFmpeg and Bengali font
         run: |
           sudo apt-get update
           sudo apt-get install --yes --no-install-recommends ffmpeg fonts-noto-core
-
       - name: Install speech recognition
         run: python -m pip install --upgrade "faster-whisper>=1.0,<2"
-
       - name: Prepare script and optional media
         env:
           TOPIC: ${{ inputs.topic }}
           SCRIPT: ${{ inputs.script }}
           CHANNEL_NAME: ${{ inputs.channel_name }}
+          OPENROUTER_BASE_URL: ${{ secrets.OPENROUTER_BASE_URL }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          STOCK_VISION_MODEL: ${{ vars.STOCK_VISION_MODEL }}
           VOICEOVER_URL: ${{ inputs.voiceover_url }}
           FOOTAGE_URL: ${{ inputs.footage_url }}
           IMAGE_URL: ${{ inputs.image_url }}
           MUSIC_URL: ${{ inputs.music_url }}
         run: python video/download_assets.py
-
+      - name: Generate optional AI scene images
+        if: ${{ inputs.ai_image_prompts != '' }}
+        env:
+          AI_IMAGE_PROMPTS: ${{ inputs.ai_image_prompts }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          OPENROUTER_BASE_URL: ${{ secrets.OPENROUTER_BASE_URL }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          STOCK_VISION_MODEL: ${{ vars.STOCK_VISION_MODEL }}
+        run: python video/generate_image.py
+      - name: Restore Pixabay API response cache (24-hour reuse)
+        if: ${{ inputs.auto_stock_footage }}
+        uses: actions/cache@v4
+        with:
+          path: /tmp/next-ai-pixabay-cache
+          key: pixabay-api-${{ github.run_id }}
+          restore-keys: |
+            pixabay-api-
+      - name: Find and download matching stock footage
+        if: ${{ inputs.auto_stock_footage }}
+        env:
+          PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
+          PIXABAY_CACHE_DIR: /tmp/next-ai-pixabay-cache
+          OPENROUTER_BASE_URL: ${{ secrets.OPENROUTER_BASE_URL }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          STOCK_VISION_MODEL: ${{ vars.STOCK_VISION_MODEL }}
+        run: python video/fetch_stock_footage.py
+      - name: Find and screen openly licensed Wikimedia Commons footage
+        if: ${{ inputs.auto_stock_footage }}
+        env:
+          OPENROUTER_BASE_URL: ${{ secrets.OPENROUTER_BASE_URL }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          STOCK_VISION_MODEL: ${{ vars.STOCK_VISION_MODEL }}
+        run: python video/fetch_wikimedia_footage.py
+      - name: Save Pixabay API response cache
+        if: ${{ inputs.auto_stock_footage }}
+        uses: actions/cache/save@v4
+        with:
+          path: /tmp/next-ai-pixabay-cache
+          key: pixabay-api-${{ github.run_id }}
       - name: Generate timed subtitles from voice-over
         env:
           SUBTITLE_LANGUAGE: ${{ inputs.subtitle_language }}
           WHISPER_MODEL: base
         run: python video/transcribe.py
-
       - name: Install renderer dependencies
         working-directory: video
         run: npm install --no-audit --no-fund
-
       - name: Ensure Remotion browser
         working-directory: video
         run: npx remotion browser ensure
-
       - name: Render MP4
         working-directory: video
         run: |
           mkdir -p out
-          npx remotion render src/index.ts Documentary out/documentary.mp4 \
-            --props=/tmp/next-ai-video-props.json \
-            --codec=h264 \
-            --crf=18 \
-            --pixel-format=yuv420p
-
+          npx remotion render src/index.ts Documentary out/documentary.mp4 --props=/tmp/next-ai-video-props.json --codec=h264 --crf=18 --pixel-format=yuv420p
       - name: Verify MP4 output
         run: |
           test -s video/out/documentary.mp4
           ffprobe -v error -select_streams v:0 -show_entries stream=codec_name,width,height,r_frame_rate -of default=noprint_wrappers=1 video/out/documentary.mp4
           ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1 video/out/documentary.mp4
-
-      - name: Upload rendered video and subtitles
+      - name: Export visual screening report
+        run: |
+          mkdir -p video/out
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          props = json.loads(Path("/tmp/next-ai-video-props.json").read_text(encoding="utf-8"))
+          Path("video/out/media-scans.json").write_text(
+              json.dumps(props.get("mediaScans", []), ensure_ascii=False, indent=2),
+              encoding="utf-8",
+          )
+          PY
+      - name: Upload rendered video, subtitles and generated images
         uses: actions/upload-artifact@v4
         with:
           name: next-ai-documentary-${{ github.run_number }}
           path: |
             video/out/documentary.mp4
             video/out/documentary.srt
+            video/out/media-scans.json
+            video/out/ai-images/
+            video/public/assets/stock/sources.json
           if-no-files-found: error
           retention-days: 1

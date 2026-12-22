@@ -1,0 +1,102 @@
+name: Next AI Documentary Render
+
+on:
+  workflow_dispatch:
+    inputs:
+      topic:
+        description: "Documentary title"
+        required: true
+        type: string
+      script:
+        description: "Narration script (text only, max 12,000 characters)"
+        required: true
+        type: string
+      channel_name:
+        description: "Channel name shown in the video"
+        required: false
+        default: "Next AI Documentary"
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: next-ai-documentary-render
+  cancel-in-progress: false
+
+jobs:
+  render:
+    name: Render Full HD documentary
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Validate render inputs
+        env:
+          TOPIC: ${{ inputs.topic }}
+          SCRIPT: ${{ inputs.script }}
+          CHANNEL_NAME: ${{ inputs.channel_name }}
+        run: |
+          python - <<'PY'
+          import json, os
+          topic = os.environ.get("TOPIC", "").strip()
+          script = os.environ.get("SCRIPT", "").strip()
+          channel = os.environ.get("CHANNEL_NAME", "").strip() or "Next AI Documentary"
+          if not topic:
+              raise SystemExit("Topic is required.")
+          if len(topic) > 200:
+              raise SystemExit("Topic must be 200 characters or fewer.")
+          if not script:
+              raise SystemExit("Script is required.")
+          if len(script) > 12000:
+              raise SystemExit("Script exceeds the 12,000 character limit.")
+          if len(channel) > 100:
+              raise SystemExit("Channel name must be 100 characters or fewer.")
+          with open("/tmp/next-ai-video-props.json", "w", encoding="utf-8") as f:
+              json.dump({"topic": topic, "script": script, "channelName": channel}, f, ensure_ascii=False)
+          print("Render input validated.")
+          PY
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install FFmpeg and Bengali font
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends ffmpeg fonts-noto-core
+
+      - name: Install renderer dependencies
+        working-directory: video
+        run: npm install --no-audit --no-fund
+
+      - name: Ensure Remotion browser
+        working-directory: video
+        run: npx remotion browser ensure
+
+      - name: Render MP4
+        working-directory: video
+        run: |
+          mkdir -p out
+          npx remotion render src/index.ts Documentary out/documentary.mp4 \
+            --props=/tmp/next-ai-video-props.json \
+            --codec=h264 \
+            --crf=18 \
+            --pixel-format=yuv420p
+
+      - name: Verify MP4 output
+        run: |
+          test -s video/out/documentary.mp4
+          ffprobe -v error -select_streams v:0 -show_entries stream=codec_name,width,height,r_frame_rate -of default=noprint_wrappers=1 video/out/documentary.mp4
+          ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1 video/out/documentary.mp4
+
+      - name: Upload rendered video
+        uses: actions/upload-artifact@v4
+        with:
+          name: next-ai-documentary-${{ github.run_number }}
+          path: video/out/documentary.mp4
+          if-no-files-found: error
+          retention-days: 1

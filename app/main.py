@@ -165,6 +165,7 @@ async def execute_agent_job(
         return enqueue_execution(
             task_id,
             request.plan_hash,
+            request.changes_hash,
             [change.model_dump() for change in request.changes],
         )
     except JobStateError as exc:

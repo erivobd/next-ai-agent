@@ -2,7 +2,7 @@
 
 **Next AI** is a general-purpose AI coding agent, with documentary video production planned as its first specialist workflow.
 
-## Hybrid model gateway (v0.3)
+## Hybrid model gateway (v0.4)
 
 Next AI routes tasks across four independently configurable model roles:
 - **Reasoning** — planning and complex analysis.
@@ -10,7 +10,9 @@ Next AI routes tasks across four independently configurable model roles:
 - **Fast** — short explanations and lightweight tasks.
 - **Fallback** — optional backup if the selected model is missing or unavailable.
 
-Each role uses an OpenAI-compatible Chat Completions endpoint. Providers are configured through server environment variables. No provider is assumed to be free or always available.
+A single `OPENROUTER_API_KEY` can configure all four roles. The default endpoint is `https://openrouter.ai/api/v1`, and the default model ID is `openrouter/free`. OpenRouter selects from eligible free models; model availability, capabilities, rate limits and free access can change. For more predictable behavior, set exact role-specific model IDs and/or credentials.
+
+Role-specific `REASONING_*`, `CODING_*`, `FAST_*`, and `FALLBACK_*` settings override the shared OpenRouter defaults. All credentials must remain in the server environment or hosting secret manager.
 
 ## Run locally
 
@@ -21,7 +23,7 @@ python -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 cp .env.example .env
-# Set NEXT_AI_API_TOKEN and configure at least one model role in .env
+# Set OPENROUTER_API_KEY and NEXT_AI_API_TOKEN in .env
 uvicorn app.main:app --reload
 ```
 
@@ -40,7 +42,7 @@ curl -X POST http://localhost:8000/v1/tasks \
 
 ## Deployment
 
-A Dockerfile is included for a container host. Configure `NEXT_AI_API_TOKEN` and model-role environment variables in the host's secret manager. Do not commit a real `.env` file.
+A Dockerfile is included for a container host. Configure `NEXT_AI_API_TOKEN` and `OPENROUTER_API_KEY` in the host's secret manager. A GitHub Actions repository secret is available only to workflows that explicitly map it into their environment; it does not automatically configure a separately hosted API service. Do not commit a real `.env` file.
 
 ## Security and current limits
 
@@ -54,8 +56,9 @@ A Dockerfile is included for a container host. Configure `NEXT_AI_API_TOKEN` and
 
 1. [x] Provider-neutral hybrid model router and fallback.
 2. [x] Server-side task API authentication and container packaging.
-3. [ ] Provider health checks, usage budgets and improved semantic routing.
-4. [ ] Sandboxed workspace file tools and controlled execution.
-5. [ ] GitHub branch/PR integration behind explicit approval.
-6. [ ] Remotion + FFmpeg video-production skill.
-7. [ ] Android client and job coordination.
+3. [x] Shared OpenRouter key support for all model roles.
+4. [ ] Provider health checks, usage budgets and improved semantic routing.
+5. [ ] Sandboxed workspace file tools and controlled execution.
+6. [ ] GitHub branch/PR integration behind explicit approval.
+7. [ ] Remotion + FFmpeg video-production skill.
+8. [ ] Android client and job coordination.

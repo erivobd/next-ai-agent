@@ -31,7 +31,7 @@ from app.schemas import (
 )
 from app.workspace import WorkspaceError, read_workspace_file, write_workspace_file
 
-app = FastAPI(title="Next AI Agent", version="0.7.0")
+app = FastAPI(title="Next AI Agent", version="0.8.0")
 
 
 def require_api_token(authorization: str | None) -> None:
@@ -48,7 +48,7 @@ def require_api_token(authorization: str | None) -> None:
 
 @app.get("/health")
 async def health():
-    return {"status": "ok", "service": "next-ai-agent", "version": "0.7.0"}
+    return {"status": "ok", "service": "next-ai-agent", "version": "0.8.0"}
 
 
 @app.get("/v1/models/routes")
@@ -67,7 +67,7 @@ async def model_routes():
         "routing": "intent-based with one optional fallback attempt",
         "execution": "approval-bound-isolated-file-worker",
         "executor_enabled": True,
-        "executor_capabilities": ["approved_text_file_changes", "python_syntax_validation"],
+        "executor_capabilities": ["model_generated_file_changes", "approved_text_file_changes", "python_syntax_validation"],
         "shell_execution": False,
         "test_execution": False,
         "authentication": "Bearer token required for task, job and workspace requests",

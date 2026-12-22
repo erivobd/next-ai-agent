@@ -46,6 +46,23 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install --yes --no-install-recommends ffmpeg fonts-noto-core
+      - name: Validate media preparation without optional assets
+        env:
+          TOPIC: "CI media pipeline test"
+          SCRIPT: "বাংলা ভিডিও রেন্ডার পরীক্ষার নমুনা।"
+          CHANNEL_NAME: "Next AI CI"
+        run: |
+          python -m py_compile video/download_assets.py
+          python video/download_assets.py
+          python - <<'PY'
+          import json
+          with open("/tmp/next-ai-video-props.json", encoding="utf-8") as f:
+              props = json.load(f)
+          assert props["topic"] == "CI media pipeline test"
+          assert props["script"] == "বাংলা ভিডিও রেন্ডার পরীক্ষার নমুনা।"
+          assert "voiceoverFile" not in props
+          print("Media preparation validation passed.")
+          PY
       - name: Ensure Remotion browser
         working-directory: video
         run: npx remotion browser ensure

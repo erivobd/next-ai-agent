@@ -43,3 +43,18 @@ uvicorn app.main:app --reload
 4. [ ] GitHub branch/PR integration behind approval.
 5. [ ] Video-production skill using Remotion + FFmpeg.
 6. [ ] Android client and Cloudflare job coordination.
+
+
+## Model setup
+
+Next AI uses a provider-neutral OpenAI-compatible Chat Completions adapter. Start with a free-tier provider for experiments, then add paid providers later without changing the agent interface. Provider quotas and model availability vary by account and can change.
+
+1. Copy `.env.example` to `.env` in the server environment.
+2. Add the provider base URL, API key, and exact model ID for each role you want enabled.
+3. Keep keys on the server only. Never commit `.env`, paste keys into chat, or bundle keys in an Android APK.
+4. Check `GET /v1/models/routes` to see which roles are configured. It reports only booleans and never returns credentials.
+5. Send a test task to `POST /v1/tasks`.
+
+For a first experiment, Groq documents an OpenAI-compatible endpoint at `https://api.groq.com/openai/v1`. Check its live model catalog and account limits before selecting a model. This project does not promise unlimited free inference.
+
+See [Model setup and provider strategy](docs/MODEL_SETUP.md).

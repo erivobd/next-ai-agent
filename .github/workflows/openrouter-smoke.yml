@@ -1,4 +1,5 @@
 name: OpenRouter API smoke test
+# Diagnostic: allow a larger completion budget for reasoning-capable free routes.
 
 on:
   workflow_dispatch:

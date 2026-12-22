@@ -2,7 +2,7 @@
 
 **Next AI** is a general-purpose AI coding agent, with documentary video production planned as its first specialist workflow.
 
-## Hybrid model gateway (v0.4)
+## Hybrid model gateway
 
 Next AI routes tasks across four independently configurable model roles:
 - **Reasoning** — planning and complex analysis.
@@ -13,6 +13,18 @@ Next AI routes tasks across four independently configurable model roles:
 A single `OPENROUTER_API_KEY` can configure all four roles. The default endpoint is `https://openrouter.ai/api/v1`, and the default model ID is `openrouter/free`. OpenRouter selects from eligible free models; model availability, capabilities, rate limits and free access can change. For more predictable behavior, set exact role-specific model IDs and/or credentials.
 
 Role-specific `REASONING_*`, `CODING_*`, `FAST_*`, and `FALLBACK_*` settings override the shared OpenRouter defaults. All credentials must remain in the server environment or hosting secret manager.
+
+## Agent Core v0.4
+
+The new authenticated endpoint `POST /v1/agent/plan` creates a structured plan with:
+- task intent and summary;
+- ordered steps with proposed tool names;
+- risks, assumptions and verification tests;
+- explicit approval requirements.
+
+The planner validates its JSON output and rejects tools outside a fixed allowlist. **This endpoint is planning-only:** it does not read or write project files, run shell commands, execute generated code, or render videos. The response includes `execution_started: false` and `status: awaiting_approval`.
+
+Allowed tool identifiers currently recognized by the planner: `inspect_files`, `create_file`, `update_file`, `run_tests`, `render_video`, and `analyze_media`. These are planning labels, not active executors.
 
 ## Run locally
 
@@ -29,15 +41,16 @@ uvicorn app.main:app --reload
 
 - Health: `GET /health`
 - Model readiness: `GET /v1/models/routes`
-- Plan a task: authenticated `POST /v1/tasks`
+- Legacy text plan: authenticated `POST /v1/tasks`
+- Structured agent plan: authenticated `POST /v1/agent/plan`
 
 Example request:
 
 ```bash
-curl -X POST http://localhost:8000/v1/tasks \
+curl -X POST http://localhost:8000/v1/agent/plan \
   -H "Authorization: Bearer YOUR_NEXT_AI_API_TOKEN" \
   -H "Content-Type: application/json" \
-  -d '{"instruction":"Plan a small Remotion documentary project"}'
+  -d '{"instruction":"Plan a short Remotion documentary from a script and voice-over file"}'
 ```
 
 ## Deployment
@@ -49,16 +62,18 @@ A Dockerfile is included for a container host. Configure `NEXT_AI_API_TOKEN` and
 - Task creation requires a server-side Bearer token; an unconfigured token fails closed.
 - Provider credentials and the API token must never be placed in source code or an Android client.
 - Provider errors are sanitized before being returned to clients.
-- This milestone plans tasks only; it does not execute model-generated code.
-- Do not expose code execution until isolated workspaces, command allowlists, resource limits, per-user authentication, audit logs, and approval gates exist.
+- Model-generated plans are schema-validated; unknown tool names are rejected.
+- No model-generated code or shell command is executed.
+- Do not expose execution until isolated workspaces, command allowlists, resource limits, per-user authentication, audit logs, and approval gates exist.
 
 ## Roadmap
 
 1. [x] Provider-neutral hybrid model router and fallback.
 2. [x] Server-side task API authentication and container packaging.
 3. [x] Shared OpenRouter key support for all model roles.
-4. [ ] Provider health checks, usage budgets and improved semantic routing.
-5. [ ] Sandboxed workspace file tools and controlled execution.
-6. [ ] GitHub branch/PR integration behind explicit approval.
-7. [ ] Remotion + FFmpeg video-production skill.
-8. [ ] Android client and job coordination.
+4. [x] Structured Agent Core planning endpoint and tool allowlist validation.
+5. [ ] Provider health checks, usage budgets and improved semantic routing.
+6. [ ] Sandboxed workspace file tools and controlled execution.
+7. [ ] GitHub branch/PR integration behind explicit approval.
+8. [ ] Remotion + FFmpeg video-production skill.
+9. [ ] Android client and job coordination.

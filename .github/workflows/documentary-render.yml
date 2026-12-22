@@ -139,11 +139,13 @@ jobs:
         run: |
           mkdir -p out
           npx remotion render src/index.ts Documentary out/documentary.mp4 --props=/tmp/next-ai-video-props.json --codec=h264 --crf=18 --pixel-format=yuv420p
-      - name: Verify MP4 output
+      - name: Verify MP4 output and visible frames
         run: |
           test -s video/out/documentary.mp4
           ffprobe -v error -select_streams v:0 -show_entries stream=codec_name,width,height,r_frame_rate -of default=noprint_wrappers=1 video/out/documentary.mp4
           ffprobe -v error -show_entries format=duration -of default=noprint_wrappers=1 video/out/documentary.mp4
+          python video/verify_render.py video/out/documentary.mp4
+
       - name: Export visual screening report
         run: |
           mkdir -p video/out

@@ -112,7 +112,7 @@ The local API-only command does not start the worker. To run the API and the sep
 ```bash
 export NEXT_AI_API_TOKEN="use-a-long-random-secret"
 # Direct mode: export OPENROUTER_API_KEY="your-openrouter-key"
-# Cloudflare mode: export OPENROUTER_BASE_URL="https://YOUR-WORKER.workers.dev/v1"
+# Cloudflare mode: export OPENROUTER_BASE_URL="https://royal-bread-467enext-ai-gateway.rdridoybd.workers.dev/v1"
 # and export OPENROUTER_API_KEY="the-Worker-NEXT_AI_API_TOKEN-secret"
 docker compose up --build -d
 docker compose logs -f api worker

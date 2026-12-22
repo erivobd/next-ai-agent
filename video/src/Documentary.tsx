@@ -26,7 +26,7 @@ const Intro:React.FC<{topic:string;channelName:string;footageFile?:string;imageF
  return <AbsoluteFill style={{color:"white",justifyContent:"center",alignItems:"center",padding:120,fontFamily:"'Noto Sans Bengali',sans-serif",opacity}}>
   <MediaBackground footageFile={footageFile} imageFile={imageFile} durationInFrames={durationInFrames}/>
   <div style={{position:"relative",color:"#8bd5ff",fontSize:34,letterSpacing:5,marginBottom:42}}>{channelName}</div>
-  <div style={{position:"relative",fontSize:78,lineHeight:1.35,fontWeight:800,textAlign:"center",transform:\`translateY(\${rise}px)\`,maxWidth:1550}}>{topic}</div>
+  <div style={{position:"relative",fontSize:78,lineHeight:1.35,fontWeight:800,textAlign:"center",transform:`translateY(${rise}px)`,maxWidth:1550}}>{topic}</div>
   <div style={{position:"relative",width:180,height:6,background:"#52b9f5",marginTop:55,borderRadius:10}}/>
  </AbsoluteFill>;
 };
@@ -35,8 +35,8 @@ const ScriptScene:React.FC<{text:string;index:number;total:number;footageFile?:s
  return <AbsoluteFill style={{color:"#f4f8ff",justifyContent:"center",alignItems:"center",padding:"120px 170px",fontFamily:"'Noto Sans Bengali',sans-serif",opacity}}>
   <MediaBackground footageFile={footageFile} imageFile={imageFile} durationInFrames={durationInFrames}/>
   <div style={{position:"absolute",top:62,left:90,color:"#8bd5ff",fontSize:28,letterSpacing:3}}>NEXT AI DOCUMENTARY</div>
-  <div style={{position:"relative",fontSize:58,lineHeight:1.55,fontWeight:600,textAlign:"center",maxWidth:1550,transform:\`translateY(\${y}px)\`}}>{text}</div>
-  <div style={{position:"absolute",bottom:65,left:90,right:90,height:5,background:"rgba(255,255,255,0.2)",borderRadius:5}}><div style={{width:\`\${((index+1)/total)*100}%\`,height:"100%",background:"#52b9f5",borderRadius:5}}/></div>
+  <div style={{position:"relative",fontSize:58,lineHeight:1.55,fontWeight:600,textAlign:"center",maxWidth:1550,transform:`translateY(${y}px)`}}>{text}</div>
+  <div style={{position:"absolute",bottom:65,left:90,right:90,height:5,background:"rgba(255,255,255,0.2)",borderRadius:5}}><div style={{width:`${((index+1)/total)*100}%`,height:"100%",background:"#52b9f5",borderRadius:5}}/></div>
   <div style={{position:"absolute",bottom:85,right:90,color:"#b9d8ee",fontSize:22}}>{index+1} / {total}</div>
  </AbsoluteFill>;
 };

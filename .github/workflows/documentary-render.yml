@@ -102,7 +102,7 @@ jobs:
           restore-keys: |
             pixabay-api-
       - name: Find and download matching stock footage
-        if: ${{ inputs.auto_stock_footage && inputs.footage_url == '' && inputs.image_url == '' }}
+        if: ${{ inputs.auto_stock_footage }}
         env:
           PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
           PIXABAY_CACHE_DIR: /tmp/next-ai-pixabay-cache
@@ -111,14 +111,14 @@ jobs:
           STOCK_VISION_MODEL: ${{ vars.STOCK_VISION_MODEL }}
         run: python video/fetch_stock_footage.py
       - name: Find and screen openly licensed Wikimedia Commons footage
-        if: ${{ inputs.auto_stock_footage && inputs.footage_url == '' && inputs.image_url == '' }}
+        if: ${{ inputs.auto_stock_footage }}
         env:
           OPENROUTER_BASE_URL: ${{ secrets.OPENROUTER_BASE_URL }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           STOCK_VISION_MODEL: ${{ vars.STOCK_VISION_MODEL }}
         run: python video/fetch_wikimedia_footage.py
       - name: Save Pixabay API response cache
-        if: ${{ inputs.auto_stock_footage && inputs.footage_url == '' && inputs.image_url == '' }}
+        if: ${{ inputs.auto_stock_footage }}
         uses: actions/cache/save@v4
         with:
           path: /tmp/next-ai-pixabay-cache

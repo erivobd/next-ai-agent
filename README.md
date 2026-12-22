@@ -12,30 +12,48 @@ Next AI routes tasks across four independently configurable model roles:
 
 A single `OPENROUTER_API_KEY` can configure all four roles. The default endpoint is `https://openrouter.ai/api/v1`, and the default model ID is `openrouter/free`. OpenRouter selects from eligible free models; model availability, capabilities, rate limits and free access can change. For more predictable behavior, set exact role-specific model IDs and/or credentials.
 
-Role-specific `REASONING_*`, `CODING_*`, `FAST_*`, and `FALLBACK_*` settings override the shared OpenRouter defaults. All credentials must remain in the server environment or hosting secret manager.
+Role-specific `REASONING_*`, `CODING_*`, `FAST_*`, and `FALLBACK_*` settings override the shared OpenRouter defaults. All credentials must remain in the API server environment or hosting secret manager. The worker does not receive model-provider credentials.
 
-## Agent Core v0.6
+## Agent Core v0.7
 
-The authenticated endpoint `POST /v1/agent/plan` creates a structured plan with task intent, ordered steps, proposed tools, risks, assumptions and verification tests. Plans are schema-validated and tools are checked against a fixed allowlist.
+The authenticated endpoint `POST /v1/agent/plan` creates a structured plan with task intent, ordered steps, proposed tools, risks and verification tests. Plans are schema-validated and tool names are checked against a fixed allowlist.
 
-The plan is now persisted as an approval-bound job in SQLite:
-- `GET /v1/agent/jobs/{task_id}` retrieves the plan, status, plan hash and audit events.
+Plans are persisted as approval-bound jobs in SQLite:
+- `GET /v1/agent/jobs/{task_id}` retrieves the plan, status, hashes, result and audit events.
 - `POST /v1/agent/jobs/{task_id}/approve` approves only the exact plan whose SHA-256 hash is supplied.
-- Job records survive API process restarts when the configured workspace volume is persistent.
-- Status begins at `awaiting_approval` and moves to `approved` only after a valid approval.
-- Approval is idempotent for an already approved job; an unknown job or mismatched plan hash is rejected.
+- `POST /v1/agent/jobs/{task_id}/execute` queues file changes only when the plan is approved, the plan hash matches, and the exact file-change payload hash matches.
+- Job states include `awaiting_approval`, `approved`, `queued`, `running`, `succeeded`, and `failed`.
 
-Example approval request:
+### Worker capabilities
 
-```json
-{
-  "plan_hash": "64-character-sha256-hash-returned-by-the-plan-endpoint"
-}
+The separate worker currently supports:
+- Creating and updating UTF-8 text files inside the selected project workspace.
+- Rejecting absolute paths, traversal, symlinks, secret-like paths and oversized files.
+- Validating Python syntax with Python's AST parser before writing any requested files.
+- Atomic replacement per file, and job status plus audit events.
+
+The worker deliberately does **not** run generated Python code, execute a test suite, run shell commands, install packages, access the network, or render videos. Python syntax validation is not a substitute for unit/integration tests. A failed multi-file write may leave earlier individually atomic writes in place; the job event/result records the failure.
+
+### Exact change approval
+
+The caller must show the proposed file changes to the user and compute a SHA-256 hash over canonical JSON before queueing them. Canonicalization is UTF-8 JSON with sorted keys, no extra whitespace, and this outer object: `{"changes":[...]}`.
+
+Example client-side hash calculation:
+
+```python
+import hashlib
+import json
+
+changes = [
+    {"path": "src/hello.py", "content": "def hello():\\n    return 'hi'\\n", "mode": "create"}
+]
+canonical = json.dumps(
+    {"changes": changes}, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+)
+changes_hash = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 ```
 
-**Important:** approval does not execute the plan. The executor is intentionally disabled until an isolated worker with resource limits, network controls, command allowlists and stronger per-user authorization is available. The current job state machine and audit log are the orchestration foundation, not a claim of autonomous code execution.
-
-Allowed tool identifiers currently recognized by the planner: `inspect_files`, `create_file`, `update_file`, `run_tests`, `render_video`, and `analyze_media`. These are planning labels, not active executors.
+Then submit the returned `plan_hash`, the calculated `changes_hash`, and the same `changes` array to the execute endpoint. The server recomputes the hash and rejects a mismatch. The API token is a bearer credential; whoever holds it can make authenticated requests, so keep it private and only let a trusted client collect approval.
 
 ## Confined project workspace v0.5
 
@@ -43,21 +61,9 @@ Authenticated workspace endpoints support UTF-8 text file operations inside a pr
 - `POST /v1/workspace/read` reads a file.
 - `POST /v1/workspace/write` creates or updates a file and requires `approved: true`.
 
-Each project ID is restricted to letters, numbers, underscores and hyphens. Absolute paths, traversal, symlinks, environment files, credential folders and private-key files are blocked. Files are limited to 1 MB. Writes use a temporary file and atomic replacement. These endpoints do not execute code.
+Each project ID is restricted to letters, numbers, underscores and hyphens. Absolute paths, traversal, symlinks, environment files, credential folders and private-key files are blocked. Files are limited to 1 MB. These APIs do not execute code.
 
-Example write request:
-
-```json
-{
-  "project_id": "demo",
-  "path": "src/main.py",
-  "content": "print('Hello from Next AI')",
-  "mode": "create",
-  "approved": true
-}
-```
-
-The workspace is a path-confined application-level boundary, not a hardened operating-system sandbox. Do not expose arbitrary code execution or test runners on a public host until a separate isolated worker/container with network and resource restrictions is implemented.
+The workspace is a path-confined application-level boundary, not a hardened operating-system sandbox. The worker runs separately from the API, but its file operations still rely on the shared mounted workspace and the application path checks.
 
 ## Run locally
 
@@ -72,12 +78,24 @@ cp .env.example .env
 uvicorn app.main:app --reload
 ```
 
+The local API-only command does not start the worker. To run the API and the separate worker together with Docker Compose:
+
+```bash
+export NEXT_AI_API_TOKEN="use-a-long-random-secret"
+export OPENROUTER_API_KEY="your-openrouter-key"
+docker compose up --build -d
+docker compose logs -f api worker
+```
+
+Docker Compose configures the worker with `network_mode: none`, a read-only container root, a non-root UID, dropped Linux capabilities, no-new-privileges, temporary no-exec storage, and CPU/RAM/process limits. API and worker share only the persistent workspace volume. The API has network access for model requests; the worker does not. These controls depend on a properly configured Docker host and are not a substitute for a dedicated hardened multi-tenant sandbox.
+
 - Health: `GET /health`
 - Model readiness: `GET /v1/models/routes`
 - Legacy text plan: authenticated `POST /v1/tasks`
 - Structured plan + persistent job: authenticated `POST /v1/agent/plan`
 - Job status/details: authenticated `GET /v1/agent/jobs/{task_id}`
 - Approve exact plan: authenticated `POST /v1/agent/jobs/{task_id}/approve`
+- Queue exact approved file changes: authenticated `POST /v1/agent/jobs/{task_id}/execute`
 - Workspace read/write: authenticated `POST /v1/workspace/read` and `POST /v1/workspace/write`
 
 Example plan request:
@@ -86,24 +104,28 @@ Example plan request:
 curl -X POST http://localhost:8000/v1/agent/plan \
   -H "Authorization: Bearer YOUR_NEXT_AI_API_TOKEN" \
   -H "Content-Type: application/json" \
-  -d '{"instruction":"Plan a short Remotion documentary from a script and voice-over file","project_id":"demo"}'
+  -d '{"instruction":"Plan a small Python utility and create its source file","project_id":"demo"}'
 ```
+
+The plan endpoint returns a `task_id` and `plan_hash`. Review the plan, approve it, review the exact file contents, calculate the `changes_hash`, and then queue the changes. Poll the job endpoint until it reaches a terminal state.
 
 ## Deployment
 
-A Dockerfile is included for a container host. Configure `NEXT_AI_API_TOKEN` and `OPENROUTER_API_KEY` in the host's secret manager. Persist the configured workspace volume so SQLite job records survive container replacement. A GitHub Actions repository secret is available only to workflows that explicitly map it into their environment; it does not automatically configure a separately hosted API service. Do not commit a real `.env` file.
+Use Docker Compose on a host that supports Docker networking and container resource limits. Configure `NEXT_AI_API_TOKEN` and `OPENROUTER_API_KEY` in the host's secret manager/environment. Persist the named `nextai_workspace` volume; it contains project files and the SQLite job database. Back it up securely.
+
+A GitHub Actions repository secret is available only to workflows that explicitly map it into their environment; it does not automatically configure a separately hosted API service. Do not commit a real `.env` file or place the API token/model key in an Android client.
 
 ## Security and current limits
 
-- Task creation, job retrieval, approval and workspace requests require a server-side Bearer token; an unconfigured token fails closed.
-- Provider credentials and the API token must never be placed in source code or an Android client.
+- Task creation, job retrieval, approval, execution queueing and workspace requests require a server-side Bearer token; an unconfigured token fails closed.
+- Provider credentials are only supplied to the API service, never the worker.
 - Provider errors are sanitized before being returned to clients.
 - Model-generated plans are schema-validated; unknown tool names are rejected.
-- Approval is bound to the immutable plan hash stored with the job.
-- Audit events record plan creation and approval.
-- No model-generated code or shell command is executed.
+- Both the plan and exact file-change payload are hash-checked before queueing.
+- The worker has no network, no shell-command feature, no generated-code execution and no test-runner feature.
 - The current single-token authentication is not multi-user identity or per-user authorization.
-- The current SQLite job store is suitable for a single API instance with a persistent volume, not distributed multi-instance scheduling.
+- SQLite is intended for a single API/worker pair on one persistent shared volume, not distributed multi-instance scheduling.
+- No public hosted deployment is configured by this repository change.
 
 ## Roadmap
 
@@ -113,8 +135,10 @@ A Dockerfile is included for a container host. Configure `NEXT_AI_API_TOKEN` and
 4. [x] Structured Agent Core planning endpoint and tool allowlist validation.
 5. [x] Persistent job records, plan-hash approval and audit events.
 6. [x] Confined workspace text-file read/write APIs.
-7. [ ] Provider health checks, usage budgets and improved semantic routing.
-8. [ ] Isolated execution worker with command allowlists and resource limits.
-9. [ ] GitHub branch/PR integration behind explicit approval.
-10. [ ] Remotion + FFmpeg video-production skill and render worker.
-11. [ ] Android client, multi-user authentication and job coordination.
+7. [x] Separate worker service with network isolation and resource limits.
+8. [x] Approved file creation/update and Python syntax validation.
+9. [ ] Real test execution in a hardened disposable sandbox.
+10. [ ] Provider health checks, usage budgets and improved semantic routing.
+11. [ ] GitHub branch/PR integration behind explicit approval.
+12. [ ] Remotion + FFmpeg video-production skill and render worker.
+13. [ ] Cloudflare queue/storage, Android client and multi-user authentication.

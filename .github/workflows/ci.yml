@@ -52,7 +52,7 @@ jobs:
           SCRIPT: "বাংলা ভিডিও রেন্ডার পরীক্ষার নমুনা।"
           CHANNEL_NAME: "Next AI CI"
         run: |
-          python -m py_compile video/download_assets.py video/transcribe.py video/generate_image.py video/fetch_stock_footage.py video/fetch_wikimedia_footage.py video/visual_quality_gate.py
+          python -m py_compile video/download_assets.py video/transcribe.py video/generate_image.py video/fetch_stock_footage.py video/fetch_wikimedia_footage.py video/visual_quality_gate.py video/verify_render.py
           python video/download_assets.py
           python video/transcribe.py
           python - <<'PY'
@@ -76,6 +76,7 @@ jobs:
           npx remotion render src/index.ts Documentary out/smoke-test.mp4 --props=test-props.json --codec=h264 --crf=28 --pixel-format=yuv420p
           test -s out/smoke-test.mp4
           ffprobe -v error -select_streams v:0 -show_entries stream=codec_name,width,height,r_frame_rate -of default=noprint_wrappers=1 out/smoke-test.mp4
+          python ../video/verify_render.py out/smoke-test.mp4
 
       - name: Render media and subtitle-layer smoke test
         working-directory: video
@@ -106,3 +107,4 @@ jobs:
           npx remotion render src/index.ts Documentary out/media-smoke-test.mp4 --props=media-test-props.json --codec=h264 --crf=28 --pixel-format=yuv420p
           test -s out/media-smoke-test.mp4
           ffprobe -v error -select_streams a:0 -show_entries stream=codec_name -of default=noprint_wrappers=1 out/media-smoke-test.mp4
+          python ../video/verify_render.py out/media-smoke-test.mp4

@@ -38,7 +38,7 @@ def test_worker_writes_approved_file_and_checks_python_syntax(monkeypatch, tmp_p
     approved = _approved_job(monkeypatch, tmp_path)
     changes = [{
         "path": "src/hello.py",
-        "content": "def hello():\\n    return 'hi'\\n",
+        "content": "def hello():\n    return 'hi'\n",
         "mode": "create",
     }]
     queued = enqueue_execution(
@@ -58,7 +58,7 @@ def test_worker_writes_approved_file_and_checks_python_syntax(monkeypatch, tmp_p
 
 def test_worker_rejects_invalid_python_before_writing(monkeypatch, tmp_path):
     approved = _approved_job(monkeypatch, tmp_path, "syntax-task")
-    changes = [{"path": "bad.py", "content": "def broken(:\\n", "mode": "create"}]
+    changes = [{"path": "bad.py", "content": "def broken(:\n", "mode": "create"}]
     enqueue_execution(
         approved["task_id"], approved["plan_hash"], _changes_hash(changes), changes
     )
@@ -104,7 +104,7 @@ def test_executor_blocks_traversal(monkeypatch, tmp_path):
 
 def test_worker_rejects_file_mode_not_allowed_by_plan(monkeypatch, tmp_path):
     approved = _approved_job(monkeypatch, tmp_path, "mode-task")
-    changes = [{"path": "existing.py", "content": "x = 2\\n", "mode": "update"}]
+    changes = [{"path": "existing.py", "content": "x = 2\n", "mode": "update"}]
     with pytest.raises(Exception):
         enqueue_execution(
             approved["task_id"], approved["plan_hash"], _changes_hash(changes), changes

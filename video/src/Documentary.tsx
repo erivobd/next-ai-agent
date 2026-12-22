@@ -39,7 +39,7 @@ const ScriptScene:React.FC<{text:string;index:number;total:number;footageFile?:s
   <div style={{position:"relative",fontSize:58,lineHeight:1.55,fontWeight:600,textAlign:"center",maxWidth:1550,transform:`translateY(${y}px)`}}>{text}</div>
   <div style={{position:"absolute",bottom:65,left:90,right:90,height:5,background:"rgba(255,255,255,0.2)",borderRadius:5}}><div style={{width:`${((index+1)/total)*100}%`,height:"100%",background:"#52b9f5",borderRadius:5}}/></div>
   <div style={{position:"absolute",bottom:85,right:90,color:"#b9d8ee",fontSize:22}}>{index+1} / {total}</div>
-  {credit?<div style={{position:"absolute",bottom:24,left:90,color:"rgba(255,255,255,0.78)",fontSize:18}}>Footage via Pexels • {credit}</div>:null}
+  {credit?<div style={{position:"absolute",bottom:24,left:90,color:"rgba(255,255,255,0.78)",fontSize:18}}>Footage via Pixabay • {credit}</div>:null}
  </AbsoluteFill>;
 };
 export const Documentary:React.FC<DocumentaryProps>=(props)=>{

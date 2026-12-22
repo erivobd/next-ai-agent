@@ -5,17 +5,14 @@ import pytest
 
 from app.config import settings
 from app.executor import ExecutionError, execute_file_changes
-from app.jobs import (
-    approve_job,
-    create_job,
-    enqueue_execution,
-    get_job,
-)
+from app.jobs import approve_job, create_job, enqueue_execution, get_job
 from app.worker import process_one
 
 
 def _changes_hash(changes):
-    canonical = json.dumps({"changes": changes}, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    canonical = json.dumps(
+        {"changes": changes}, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+    )
     return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
@@ -39,10 +36,13 @@ def _approved_job(monkeypatch, tmp_path, task_id="worker-task"):
 
 def test_worker_writes_approved_file_and_checks_python_syntax(monkeypatch, tmp_path):
     approved = _approved_job(monkeypatch, tmp_path)
+    changes = [{
+        "path": "src/hello.py",
+        "content": "def hello():\\n    return 'hi'\\n",
+        "mode": "create",
+    }]
     queued = enqueue_execution(
-        approved["task_id"],
-        approved["plan_hash"],
-        [{"path": "src/hello.py", "content": "def hello():\n    return 'hi'\n", "mode": "create"}],
+        approved["task_id"], approved["plan_hash"], _changes_hash(changes), changes
     )
     assert queued["status"] == "queued"
     assert queued["execution_started"] is True
@@ -53,15 +53,14 @@ def test_worker_writes_approved_file_and_checks_python_syntax(monkeypatch, tmp_p
     assert finished["result"]["files_written"] == ["src/hello.py"]
     assert finished["result"]["python_syntax_checked"] == ["src/hello.py"]
     assert finished["result"]["tests_executed"] is False
-    assert (tmp_path / "workspace" / "demo" / "src" / "hello.py").read_text() == "def hello():\n    return 'hi'\n"
+    assert (tmp_path / "workspace" / "demo" / "src" / "hello.py").read_text() == changes[0]["content"]
 
 
 def test_worker_rejects_invalid_python_before_writing(monkeypatch, tmp_path):
     approved = _approved_job(monkeypatch, tmp_path, "syntax-task")
+    changes = [{"path": "bad.py", "content": "def broken(:\\n", "mode": "create"}]
     enqueue_execution(
-        approved["task_id"],
-        approved["plan_hash"],
-        [{"path": "bad.py", "content": "def broken(:\n", "mode": "create"}],
+        approved["task_id"], approved["plan_hash"], _changes_hash(changes), changes
     )
     assert process_one() is True
     failed = get_job(approved["task_id"])
@@ -70,23 +69,34 @@ def test_worker_rejects_invalid_python_before_writing(monkeypatch, tmp_path):
     assert not (tmp_path / "workspace" / "demo" / "bad.py").exists()
 
 
-def test_execution_requires_approval_and_matching_plan_hash(monkeypatch, tmp_path):
+def test_execution_requires_approval_and_matching_hashes(monkeypatch, tmp_path):
     monkeypatch.setattr(settings, "workspace_root", tmp_path / "workspace")
     plan = {
         "summary": "Write file",
         "intent": "coding",
-        "steps": [{"title": "Write", "description": "Write file", "tool": "create_file", "requires_approval": True}],
+        "steps": [{
+            "title": "Write",
+            "description": "Write file",
+            "tool": "create_file",
+            "requires_approval": True,
+        }],
         "risks": [],
         "tests": [],
     }
     job = create_job("not-approved", "demo", "Write file", plan)
+    changes = [{"path": "x.py", "content": "x=1", "mode": "create"}]
     with pytest.raises(Exception):
-        enqueue_execution("not-approved", job["plan_hash"], _changes_hash([{"path": "x.py", "content": "x=1", "mode": "create"}]), [{"path": "x.py", "content": "x=1", "mode": "create"}])
+        enqueue_execution(
+            "not-approved", job["plan_hash"], _changes_hash(changes), changes
+        )
+    approved = approve_job("not-approved", job["plan_hash"])
     with pytest.raises(Exception):
-        enqueue_execution("not-approved", "0" * 64, _changes_hash([{"path": "x.py", "content": "x=1", "mode": "create"}]), [{"path": "x.py", "content": "x=1", "mode": "create"}])
+        enqueue_execution("not-approved", approved["plan_hash"], "0" * 64, changes)
 
 
 def test_executor_blocks_traversal(monkeypatch, tmp_path):
     monkeypatch.setattr(settings, "workspace_root", tmp_path / "workspace")
     with pytest.raises(ExecutionError):
-        execute_file_changes("demo", [{"path": "../escape.py", "content": "x=1", "mode": "create"}])
+        execute_file_changes(
+            "demo", [{"path": "../escape.py", "content": "x=1", "mode": "create"}]
+        )

@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
-"""Find and download licensed stock clips from Pexels for documentary scenes.
+"""Find and download licensed stock clips from Pixabay for documentary scenes.
 
-Requires PEXELS_API_KEY. Search terms are generated through the configured
-OpenAI-compatible gateway when available; a title-based fallback is used otherwise.
+Requires PIXABAY_API_KEY. Pixabay API responses are cached locally for 24 hours
+to respect its API terms. The GitHub workflow restores/saves this cache.
 """
+import hashlib
 import json
 import os
 import re
-import urllib.error
+import time
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -15,16 +16,18 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 PROPS_PATH = Path("/tmp/next-ai-video-props.json")
 OUT_DIR = ROOT / "public" / "assets" / "stock"
+CACHE_DIR = Path(os.environ.get("PIXABAY_CACHE_DIR", "/tmp/next-ai-pixabay-cache"))
 MAX_CLIPS = 6
 MAX_CLIP_BYTES = 25 * 1024 * 1024
 MAX_TOTAL_BYTES = 120 * 1024 * 1024
-PEXELS_API = "https://api.pexels.com/v1/videos/search"
+PIXABAY_API = "https://pixabay.com/api/videos/"
+CACHE_SECONDS = 24 * 60 * 60
 
 
-def safe_pexels_url(url):
+def safe_pixabay_url(url):
     parsed = urllib.parse.urlparse(url or "")
     host = (parsed.hostname or "").lower()
-    return parsed.scheme == "https" and (host == "videos.pexels.com" or host.endswith(".videos.pexels.com"))
+    return parsed.scheme == "https" and (host == "pixabay.com" or host.endswith(".pixabay.com"))
 
 
 def fallback_queries(topic):
@@ -83,38 +86,55 @@ def make_queries(topic, script):
         return fallback_queries(topic)
 
 
-def search_pexels(query, api_key):
-    url = PEXELS_API + "?" + urllib.parse.urlencode({
-        "query": query, "per_page": 8, "orientation": "landscape", "size": "medium"
+def search_pixabay(query, api_key):
+    CACHE_DIR.mkdir(parents=True, exist_ok=True)
+    cache_file = CACHE_DIR / (hashlib.sha256(query.lower().encode("utf-8")).hexdigest() + ".json")
+    if cache_file.exists():
+        try:
+            cached = json.loads(cache_file.read_text(encoding="utf-8"))
+            if time.time() - cached.get("cached_at", 0) < CACHE_SECONDS:
+                print("Using cached Pixabay search result for: " + query)
+                return cached.get("data", {})
+        except (OSError, ValueError, TypeError):
+            pass
+    url = PIXABAY_API + "?" + urllib.parse.urlencode({
+        "key": api_key, "q": query, "per_page": 8, "min_width": 1280,
+        "min_height": 720, "safesearch": "true", "order": "popular"
     })
-    request = urllib.request.Request(url, headers={"Authorization": api_key, "User-Agent": "NextAI-Documentary/1.0"})
+    request = urllib.request.Request(url, headers={"User-Agent": "NextAI-Documentary/1.0"})
     with urllib.request.urlopen(request, timeout=30) as response:
         data = json.loads(response.read(4 * 1024 * 1024).decode("utf-8"))
-    videos = data.get("videos", [])
+    cache_file.write_text(json.dumps({"cached_at": time.time(), "data": data}), encoding="utf-8")
+    return data
+
+
+def choose_video(data):
     candidates = []
-    for video in videos:
-        duration = video.get("duration", 0)
-        for item in video.get("video_files", []):
-            link = item.get("link", "")
-            if item.get("file_type") != "video/mp4" or not safe_pexels_url(link):
-                continue
+    for video in data.get("hits", []):
+        variants = video.get("videos", {})
+        for size in ("medium", "large", "small"):
+            item = variants.get(size) or {}
+            link = item.get("url", "")
             width, height = item.get("width", 0), item.get("height", 0)
-            if width >= 1280 and height >= 720:
-                user = video.get("user", {})
-                candidates.append((width * height, duration, link, video.get("url", ""), user.get("name", ""), user.get("url", "")))
-    candidates.sort(key=lambda x: (x[0], -abs((x[1] or 12) - 15)), reverse=True)
+            if link and safe_pixabay_url(link) and width >= 1280 and height >= 720:
+                candidates.append((
+                    width * height, item.get("size", 0), link,
+                    video.get("pageURL", ""),
+                    video.get("user", "Pixabay contributor"),
+                    "https://pixabay.com/users/" + str(video.get("user", "")) + "-" + str(video.get("user_id", "")) + "/",
+                ))
+    candidates.sort(key=lambda x: (x[0], -x[1]), reverse=True)
     return candidates[0] if candidates else None
 
 
 def download_clip(url, target):
-    if not safe_pexels_url(url):
-        raise ValueError("Pexels returned an untrusted video URL.")
+    if not safe_pixabay_url(url):
+        raise ValueError("Pixabay returned an untrusted video URL.")
     request = urllib.request.Request(url, headers={"User-Agent": "NextAI-Documentary/1.0"})
     total = 0
     with urllib.request.urlopen(request, timeout=60) as response, target.open("wb") as output:
-        final_url = response.geturl()
-        if not safe_pexels_url(final_url):
-            raise ValueError("Pexels video redirected to an untrusted host.")
+        if not safe_pixabay_url(response.geturl()):
+            raise ValueError("Pixabay video redirected to an untrusted host.")
         while True:
             chunk = response.read(1024 * 1024)
             if not chunk:
@@ -125,7 +145,7 @@ def download_clip(url, target):
             output.write(chunk)
     if total == 0:
         target.unlink(missing_ok=True)
-        raise ValueError("Pexels returned an empty video.")
+        raise ValueError("Pixabay returned an empty video.")
     return total
 
 
@@ -133,9 +153,9 @@ def main():
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     manifest = OUT_DIR / "sources.json"
     manifest.write_text("[]", encoding="utf-8")
-    api_key = os.environ.get("PEXELS_API_KEY", "").strip()
+    api_key = os.environ.get("PIXABAY_API_KEY", "").strip()
     if not api_key:
-        print("PEXELS_API_KEY is not configured; automatic stock footage skipped.")
+        print("PIXABAY_API_KEY is not configured; automatic stock footage skipped.")
         return
     props = json.loads(PROPS_PATH.read_text(encoding="utf-8"))
     if props.get("footageFile") or props.get("imageFile"):
@@ -148,7 +168,7 @@ def main():
         if len(files) >= MAX_CLIPS or total >= MAX_TOTAL_BYTES:
             break
         try:
-            result = search_pexels(query, api_key)
+            result = choose_video(search_pixabay(query, api_key))
             if not result or result[2] in seen:
                 continue
             seen.add(result[2])
@@ -159,9 +179,9 @@ def main():
                 break
             total += size
             files.append("assets/stock/" + target.name)
-            sources.append({"query": query, "source": result[3], "photographer": result[4], "photographer_url": result[5]})
-            credits.append(result[4] or "Pexels contributor")
-            print("Downloaded stock clip for query: " + query)
+            sources.append({"provider": "Pixabay", "query": query, "source": result[3], "creator": result[4], "creator_url": result[5]})
+            credits.append(result[4] or "Pixabay contributor")
+            print("Downloaded Pixabay stock clip for query: " + query)
         except (OSError, ValueError, KeyError, TypeError) as exc:
             print("Skipping stock query %r: %s" % (query, exc))
     if files:

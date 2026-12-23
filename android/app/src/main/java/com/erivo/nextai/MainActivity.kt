@@ -19,7 +19,7 @@ import java.util.concurrent.Executors
 class MainActivity : Activity() {
     private val gateway = "https://royal-bread-467enext-ai-gateway.rdridoybd.workers.dev/v1/chat/completions"
     private val executor = Executors.newSingleThreadExecutor()
-    private val messages = JSONArray()
+    private var messages = JSONArray()
     private lateinit var chat: LinearLayout
     private lateinit var scroll: ScrollView
     private lateinit var composer: EditText
@@ -250,7 +250,7 @@ class MainActivity : Activity() {
     }
 
     private fun resetChat() {
-        messages.clear()
+        messages = JSONArray()
         chat.removeAllViews()
         welcome = welcomeView()
         chat.addView(welcome)

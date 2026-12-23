@@ -469,13 +469,13 @@ class MainActivity : Activity() {
     }
 
     private fun startRender() {
-        val accessToken = try { firebaseIdToken() } catch (e: Exception) { toast("আবার Login করো"); showAuthScreen(); return }
         if (topic.text.isNullOrBlank() || script.text.isNullOrBlank()) { toast("Topic এবং Script দিতে হবে"); return }
         save()
         renderButton.isEnabled = false
         status.text = "মিডিয়া আপলোড ও Render request পাঠানো হচ্ছে..."
         executor.execute {
             try {
+                val accessToken = firebaseIdToken()
                 val mediaUrls = mutableMapOf("voiceover_url" to voice.text.toString().trim(), "music_url" to music.text.toString().trim(), "footage_url" to footage.text.toString().trim(), "image_url" to image.text.toString().trim())
                 for (kind in listOf("voiceover", "music", "footage", "image")) {
                     val uri = selectedFiles[kind] ?: continue
@@ -495,7 +495,7 @@ class MainActivity : Activity() {
                 getPreferences(MODE_PRIVATE).edit().putString("job_id", jobId).apply()
                 runOnUiThread { status.text = "Render job queued\n$jobId"; renderButton.isEnabled = true; checkStatus() }
             } catch (e: Exception) {
-                runOnUiThread { status.text = "Render error: ${e.message}"; renderButton.isEnabled = true }
+                runOnUiThread { status.text = "Render error: ${e.message}"; renderButton.isEnabled = true; if (FirebaseAuth.getInstance().currentUser == null) showAuthScreen() }
             }
         }
     }
@@ -541,7 +541,7 @@ class MainActivity : Activity() {
                     if (::status.isInitialized) status.text = "Render status: $state" + if (conclusion.isNotBlank() && conclusion != "null") "\nResult: $conclusion" else ""
                     if (state == "queued" || state == "in_progress") handler.postDelayed({ checkStatus() }, 15000)
                 }
-            } catch (e: Exception) { runOnUiThread { if (::status.isInitialized) status.text = "Status check: ${e.message}" } }
+            } catch (e: Exception) { runOnUiThread { if (::status.isInitialized) status.text = "Status check: ${e.message}"; if (FirebaseAuth.getInstance().currentUser == null) showAuthScreen() } }
         }
     }
 

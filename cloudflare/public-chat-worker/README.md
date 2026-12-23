@@ -5,12 +5,13 @@ This is a small, anonymous front door for the Android chat app. It does **not** 
 ## Deploy in Cloudflare
 
 1. Create a **new** Worker named `next-ai-public-chat`. Do not edit or replace the existing Next AI Gateway or Render Gateway.
-2. Upload/deploy the files in this folder (or connect this repository and set this folder as the Worker root).
-3. Add the Worker secret `NEXT_AI_API_TOKEN`. Use the same long random value already configured as the `NEXT_AI_API_TOKEN` secret on the existing Next AI Gateway. Do not put it in the Android app or GitHub source.
-4. Keep the `NEXT_AI_GATEWAY_URL` variable as configured in `wrangler.toml`.
+2. Deploy the files in this folder (or connect this repository and set this folder as the Worker root).
+3. Add the Worker secret `NEXT_AI_API_TOKEN`. It must match the credential configured on the existing Next AI Gateway. Never put it in the Android app or GitHub source.
+4. Keep `NEXT_AI_GATEWAY_URL` as a **Text** variable (not a Secret), with the `/v1` suffix shown in `wrangler.toml`.
 5. Ensure the `CHAT_LIMITER` rate-limit binding is present: 10 requests per IP per 60 seconds. The Worker fails closed with HTTP 503 if the binding is missing/unavailable.
-6. Deploy, then test `GET https://YOUR-WORKER.workers.dev/health`. It should return `{"ok":true,...}`.
-7. In the Android app, the gateway URL must be updated to your actual new Worker URL plus `/v1/chat/completions`. Do not use the old gateway directly from the public app.
+6. **Important:** enable the `global_fetch_strictly_public` compatibility flag on this calling Worker. This is required when it fetches another Worker on the same Cloudflare zone through a `workers.dev` URL; without it, Cloudflare can return error 1042. With Wrangler, the flag is already declared in `wrangler.toml`. In the dashboard, open Settings → Runtime → Compatibility flags, add `global_fetch_strictly_public`, save, and deploy.
+7. Deploy, then test `GET https://YOUR-WORKER.workers.dev/health`. It should return `{"ok":true,...}`.
+8. The Android app must send chat requests to the actual public Worker URL plus `/v1/chat/completions`. It must not call the old authenticated gateway directly.
 
 ## Safety limits
 

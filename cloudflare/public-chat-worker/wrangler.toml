@@ -1,0 +1,12 @@
+name = "next-ai-public-chat"
+main = "src/index.ts"
+compatibility_date = "2026-12-23"
+workers_dev = true
+
+[vars]
+NEXT_AI_GATEWAY_URL = "https://royal-bread-467enext-ai-gateway.rdridoybd.workers.dev/v1"
+
+[[ratelimits]]
+name = "CHAT_LIMITER"
+namespace_id = "1001"
+simple = { limit = 10, period = 60 }

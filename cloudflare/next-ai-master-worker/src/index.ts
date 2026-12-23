@@ -7,7 +7,6 @@ export interface Env {
   RENDER_WORKFLOW?: string;
   R2_PUBLIC_BASE_URL?: string;
   MEDIA: R2Bucket;
-  JOBS: KVNamespace;
 }
 
 const cors = {
@@ -20,7 +19,7 @@ const cors = {
 function json(data: unknown, status = 200) {
   return new Response(JSON.stringify(data), { status, headers: { ...cors, "content-type": "application/json; charset=utf-8" } });
 }
-function safeId(value: string) { return /^[a-zA-Z0-9_-]{8,80}$/.test(value); }
+function safeId(value: string) { return /^[a-z0-9]{8,16}_[a-f0-9]{16}$/.test(value); }
 function authorized(request: Request, env: Env) {
   return request.headers.get("authorization") === `Bearer ${env.APP_ACCESS_TOKEN}`;
 }
@@ -70,10 +69,9 @@ export default {
           return json({ error: "Topic and script are required" }, 400);
         }
         if (input.script.length > 12000) return json({ error: "Script exceeds 12,000 characters" }, 413);
-        const jobId = crypto.randomUUID().replace(/-/g, "");
+        const jobId = `${Date.now().toString(36)}_${crypto.randomUUID().replace(/-/g, "").slice(0, 16)}`;
         const createdAt = new Date().toISOString();
         const workflow = env.RENDER_WORKFLOW || "documentary-render.yml";
-        await env.JOBS.put(jobId, JSON.stringify({ createdAt, status: "queued", topic: input.topic }), { expirationTtl: 86400 });
         try {
           await github(env, `actions/workflows/${workflow}/dispatches`, {
             method: "POST",
@@ -95,7 +93,6 @@ export default {
             }),
           });
         } catch (error) {
-          await env.JOBS.put(jobId, JSON.stringify({ createdAt, status: "failed", error: String(error) }), { expirationTtl: 86400 });
           throw error;
         }
         return json({ job_id: jobId, status: "queued" }, 202);
@@ -104,12 +101,12 @@ export default {
       if (url.pathname === "/status" && request.method === "GET") {
         const id = url.searchParams.get("id") || "";
         if (!safeId(id)) return json({ error: "Invalid job id" }, 400);
-        const stored = await env.JOBS.get(id, "json<any>");
-        if (!stored) return json({ error: "Job not found or expired" }, 404);
-        if (stored.status === "failed") return json({ job_id: id, ...stored });
+        const createdMs = Number.parseInt(id.split("_")[0], 36);
+        if (!Number.isFinite(createdMs) || createdMs < Date.now() - 86400000) return json({ error: "Job not found or expired" }, 404);
+        const createdAt = new Date(createdMs).toISOString();
         const runs = await github(env, `actions/workflows/${env.RENDER_WORKFLOW || "documentary-render.yml"}/runs?branch=${encodeURIComponent(env.GITHUB_REF || "main")}&per_page=20`);
-        const run = (runs.workflow_runs || []).find((item: any) => item.created_at >= stored.createdAt && item.display_title?.includes(id));
-        if (!run) return json({ job_id: id, status: stored.status, progress_url: "" });
+        const run = (runs.workflow_runs || []).find((item: any) => item.created_at >= createdAt && item.display_title?.includes(id));
+        if (!run) return json({ job_id: id, status: "queued", progress_url: "" });
         const state = run.status === "completed" ? (run.conclusion === "success" ? "completed" : "failed") : run.status;
         const output = {
           job_id: id, status: state, conclusion: run.conclusion || "",
@@ -117,7 +114,6 @@ export default {
           video_url: state === "completed" && env.R2_PUBLIC_BASE_URL
             ? `${env.R2_PUBLIC_BASE_URL.replace(/\/$/, "")}/renders/${id}/documentary.mp4` : "",
         };
-        await env.JOBS.put(id, JSON.stringify({ ...stored, ...output }), { expirationTtl: 86400 });
         return json(output);
       }
       return json({ error: "Not found" }, 404);

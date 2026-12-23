@@ -108,3 +108,9 @@ jobs:
           test -s out/media-smoke-test.mp4
           ffprobe -v error -select_streams a:0 -show_entries stream=codec_name -of default=noprint_wrappers=1 out/media-smoke-test.mp4
           python ../video/verify_render.py out/media-smoke-test.mp4
+
+      - name: Validate Cloudflare Master Worker bundle
+        run: |
+          npm install --global wrangler
+          cd cloudflare/next-ai-master-worker
+          wrangler deploy --dry-run

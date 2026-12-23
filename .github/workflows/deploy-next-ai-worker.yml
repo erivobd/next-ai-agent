@@ -1,10 +1,6 @@
 name: Deploy Next AI Master Worker
 on:
   workflow_dispatch:
-  push:
-    branches: [feature/android-companion-app]
-    paths:
-      - "cloudflare/next-ai-master-worker/**"
 jobs:
   deploy:
     runs-on: ubuntu-latest
@@ -15,6 +11,24 @@ jobs:
           node-version: "20"
       - name: Install Wrangler
         run: npm install --global wrangler
+      - name: Create media bucket if missing
+        working-directory: cloudflare/next-ai-master-worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: wrangler r2 bucket create next-ai-media || true
+      - name: Set Worker secrets
+        working-directory: cloudflare/next-ai-master-worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          APP_ACCESS_TOKEN: ${{ secrets.NEXT_AI_APP_ACCESS_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.NEXT_AI_GITHUB_TOKEN }}
+        run: |
+          test -n "$APP_ACCESS_TOKEN" || (echo "Missing NEXT_AI_APP_ACCESS_TOKEN" && exit 1)
+          test -n "$GITHUB_TOKEN" || (echo "Missing NEXT_AI_GITHUB_TOKEN" && exit 1)
+          printf "%s" "$APP_ACCESS_TOKEN" | wrangler secret put APP_ACCESS_TOKEN
+          printf "%s" "$GITHUB_TOKEN" | wrangler secret put GITHUB_TOKEN
       - name: Deploy Worker
         working-directory: cloudflare/next-ai-master-worker
         env:

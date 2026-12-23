@@ -2,6 +2,7 @@ package com.erivo.nextai
 
 import android.app.Activity
 import android.os.Bundle
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.graphics.Color
@@ -54,9 +55,14 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) window.setDecorFitsSystemWindows(true)
         window.statusBarColor = bg
         window.navigationBarColor = bg
-        window.decorView.systemUiVisibility = 0
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            window.isStatusBarContrastEnforced = false
+            window.isNavigationBarContrastEnforced = false
+        }
+        window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_VISIBLE
         root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(bg)
@@ -65,20 +71,21 @@ class MainActivity : Activity() {
         val scroll = ScrollView(this).apply {
             isFillViewport = true
             clipToPadding = false
-            setPadding(20, 12, 20, 24)
+            setPadding(dp(20), dp(12), dp(20), dp(24))
             addView(page)
         }
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         nav = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            setPadding(8, 10, 8, 12)
+            setPadding(dp(8), dp(8), dp(8), dp(8))
+            minimumHeight = dp(64)
             background = rounded(panel, 22f)
         }
         val navWrap = LinearLayout(this).apply {
-            setPadding(12, 6, 12, 10)
+            setPadding(dp(12), dp(6), dp(12), dp(10))
             setBackgroundColor(bg)
-            addView(nav, LinearLayout.LayoutParams(-1, 64))
+            addView(nav, LinearLayout.LayoutParams(-1, dp(64)))
         }
         root.addView(navWrap)
         setContentView(root)
@@ -109,7 +116,7 @@ class MainActivity : Activity() {
                 textSize = if (active) 11f else 10f
                 setTextColor(if (active) lime else muted)
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-                setPadding(4, 2, 4, 2)
+                setPadding(dp(4), dp(2), dp(4), dp(2))
                 setOnClickListener { showTab(item) }
             }
             nav.addView(label, LinearLayout.LayoutParams(0, -1, 1f))
@@ -369,6 +376,8 @@ class MainActivity : Activity() {
         setOnClickListener { click() }
     }
     private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_SHORT).show()
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density + 0.5f).toInt()
 
     private fun pickButton(title: String, kind: String): TextView = action(title, panel2, white) {
         pickingKind = kind

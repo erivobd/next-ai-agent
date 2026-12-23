@@ -2,352 +2,274 @@ package com.erivo.nextai
 
 import android.app.Activity
 import android.os.Bundle
-import android.os.Handler
-import android.os.Looper
 import android.graphics.Color
+import android.graphics.Typeface
 import android.view.Gravity
-import android.view.ViewGroup
+import android.view.View
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
+import android.content.Context
 import android.widget.*
-import android.text.InputType
-import android.content.Intent
-import android.net.Uri
+import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
-import java.net.URLEncoder
 import java.util.concurrent.Executors
 
 class MainActivity : Activity() {
-    private val apiBase = "https://delicate-resonance-b996next-ai-render-gateway.rdridoybd.workers.dev"
+    private val gateway = "https://billowing-king-9f47next-ai-public-chat.rdridoybd.workers.dev/v1/chat/completions"
     private val executor = Executors.newSingleThreadExecutor()
-    private val handler = Handler(Looper.getMainLooper())
-    private val selectedFiles = mutableMapOf<String, Uri>()
-    private var pickingKind = ""
-    private var activeJobId: String? = null
+    private var messages = JSONArray()
+    private lateinit var chat: LinearLayout
+    private lateinit var scroll: ScrollView
+    private lateinit var composer: EditText
+    private lateinit var send: ImageButton
+    private lateinit var welcome: LinearLayout
+    private var waiting = false
 
-    private lateinit var topic: EditText
-    private lateinit var script: EditText
-    private lateinit var channel: EditText
-    private lateinit var token: EditText
-    private lateinit var voice: EditText
-    private lateinit var music: EditText
-    private lateinit var footage: EditText
-    private lateinit var image: EditText
-    private lateinit var prompts: EditText
-    private lateinit var status: TextView
-    private lateinit var stock: CheckBox
-    private lateinit var renderButton: Button
-    private lateinit var statusButton: Button
+    private val bg = Color.rgb(250, 248, 244)
+    private val ink = Color.rgb(38, 37, 34)
+    private val muted = Color.rgb(125, 121, 113)
+    private val accent = Color.rgb(190, 91, 55)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = Color.rgb(10, 18, 32)
-        window.navigationBarColor = Color.rgb(10, 18, 32)
+        window.statusBarColor = bg
+        window.navigationBarColor = bg
+        window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.rgb(10, 18, 32))
-            setPadding(22, 24, 22, 24)
+            setBackgroundColor(bg)
         }
-        val scroll = ScrollView(this)
-        val content = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        content.addView(label("NEXT AI AGENT", 25f, Color.WHITE))
-        content.addView(label("Documentary Studio • Full HD cloud render"))
-
-        content.addView(label("App Access Token"))
-        token = field("Cloudflare APP_ACCESS_TOKEN", false)
-        token.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-        content.addView(token)
-        content.addView(label("Token শুধু এই ফোনে সেভ থাকবে। APK-তে রাখা নেই।"))
-
-        topic = field("ডকুমেন্টারির Topic")
-        script = field("সম্পূর্ণ বাংলা Script", true)
-        channel = field("Channel Name", false, "তথ্য দিগন্ত")
-        voice = field("Voice-over HTTPS URL (optional)")
-        music = field("Background music HTTPS URL (optional)")
-        footage = field("Footage HTTPS URL (optional)")
-        image = field("Image HTTPS URL (optional)")
-        prompts = field("AI Image Prompts (প্রতি লাইনে একটি)", true)
-        listOf(topic, script, channel, voice, music, footage, image, prompts).forEach { content.addView(it) }
-
-        content.addView(label("ফোন থেকে মিডিয়া আপলোড (প্রতি ফাইল সর্বোচ্চ 25 MB)"))
-        content.addView(pickButton("Voice-over ফাইল বাছাই", "voiceover"))
-        content.addView(pickButton("Background music বাছাই", "music"))
-        content.addView(pickButton("Footage ভিডিও বাছাই", "footage"))
-        content.addView(pickButton("Image বাছাই", "image"))
-
-        stock = CheckBox(this).apply {
-            text = "Automatically find free stock footage"
-            setTextColor(Color.WHITE)
-            isChecked = true
+        val top = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(20, 12, 16, 12)
         }
-        content.addView(stock)
-
-        renderButton = Button(this).apply {
-            text = "START CLOUD RENDER"
-            setOnClickListener { startRender() }
+        val brand = TextView(this).apply {
+            text = "next ai"
+            textSize = 23f
+            setTextColor(ink)
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
         }
-        content.addView(renderButton)
-
-        statusButton = Button(this).apply {
-            text = "CHECK RENDER STATUS"
-            setOnClickListener { checkStatus() }
+        top.addView(brand, LinearLayout.LayoutParams(0, -2, 1f))
+        val newChat = TextView(this).apply {
+            text = "＋  New chat"
+            textSize = 14f
+            setTextColor(ink)
+            setPadding(14, 10, 14, 10)
+            setBackground(round(Color.rgb(239, 235, 228), 22))
+            setOnClickListener { resetChat() }
         }
-        content.addView(statusButton)
+        top.addView(newChat)
+        root.addView(top)
 
-        status = label("Gateway সংযুক্ত। Topic ও Script দিয়ে Render শুরু করো।")
-        content.addView(status)
-        content.addView(label("Render GitHub Actions-এ চলবে। MP4 Preview/Download পরবর্তী ধাপে যুক্ত হবে।"))
+        val line = View(this).apply { setBackgroundColor(Color.rgb(232, 228, 220)) }
+        root.addView(line, LinearLayout.LayoutParams(-1, 1))
 
-        scroll.addView(content)
-        root.addView(scroll, ViewGroup.LayoutParams(-1, -1))
+        scroll = ScrollView(this).apply { isFillViewport = true }
+        chat = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(20, 22, 20, 18)
+        }
+        welcome = welcomeView()
+        chat.addView(welcome)
+        scroll.addView(chat)
+        root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+
+        val composerWrap = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(14, 10, 14, 10)
+            setBackgroundColor(bg)
+        }
+        val composerCard = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.BOTTOM
+            setPadding(14, 8, 8, 8)
+            background = round(Color.WHITE, 22)
+            elevation = dp(2).toFloat()
+        }
+        composer = EditText(this).apply {
+            hint = "Message Next AI..."
+            textSize = 16f
+            setTextColor(ink)
+            setHintTextColor(Color.rgb(158, 153, 144))
+            setBackgroundColor(Color.TRANSPARENT)
+            minLines = 1
+            maxLines = 5
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE
+            imeOptions = EditorInfo.IME_ACTION_SEND
+            setPadding(2, 10, 8, 10)
+            setOnEditorActionListener { _, action, _ ->
+                if (action == EditorInfo.IME_ACTION_SEND) { sendMessage(); true } else false
+            }
+        }
+        composerCard.addView(composer, LinearLayout.LayoutParams(0, -2, 1f))
+        send = ImageButton(this).apply {
+            setImageResource(android.R.drawable.ic_menu_send)
+            imageTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
+            background = round(accent, 18)
+            contentDescription = "Send message"
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+            setOnClickListener { sendMessage() }
+        }
+        composerCard.addView(send, LinearLayout.LayoutParams(dp(46), dp(46)))
+        composerWrap.addView(composerCard)
+        val foot = TextView(this).apply {
+            text = "Next AI can make mistakes. Check important information."
+            textSize = 11f
+            setTextColor(muted)
+            gravity = Gravity.CENTER
+            setPadding(4, 8, 4, 2)
+        }
+        composerWrap.addView(foot)
+        root.addView(composerWrap)
         setContentView(root)
-        restore()
     }
 
-    private fun pickButton(title: String, kind: String): Button {
-        return Button(this).apply {
-            text = title
-            setOnClickListener {
-                pickingKind = kind
-                val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
-                    addCategory(Intent.CATEGORY_OPENABLE)
-                    type = when (kind) {
-                        "voiceover", "music" -> "audio/*"
-                        "footage" -> "video/*"
-                        else -> "image/*"
-                    }
+    private fun welcomeView(): LinearLayout {
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(4, dp(78), 4, 0)
+            val mark = TextView(this@MainActivity).apply {
+                text = "✳"
+                textSize = 38f
+                setTextColor(accent)
+                gravity = Gravity.CENTER
+            }
+            addView(mark)
+            addView(TextView(this@MainActivity).apply {
+                text = "What can I help you with?"
+                textSize = 25f
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                setTextColor(ink)
+                gravity = Gravity.CENTER
+                setPadding(0, 12, 0, 8)
+            })
+            addView(TextView(this@MainActivity).apply {
+                text = "Ask anything, explore an idea, or create something great."
+                textSize = 14f
+                setTextColor(muted)
+                gravity = Gravity.CENTER
+            })
+            val suggestions = listOf("একটি নতুন আইডিয়া খুঁজে দাও", "আমার জন্য একটি ডকুমেন্টারি স্ক্রিপ্ট লেখো", "কঠিন বিষয় সহজভাবে বুঝিয়ে দাও")
+            suggestions.forEach { prompt ->
+                val item = TextView(this@MainActivity).apply {
+                    text = prompt + "   ↗"
+                    textSize = 14f
+                    setTextColor(ink)
+                    setPadding(dp(16), dp(14), dp(16), dp(14))
+                    background = round(Color.WHITE, 14)
+                    setOnClickListener { composer.setText(prompt); composer.setSelection(composer.text.length); sendMessage() }
                 }
-                startActivityForResult(intent, 4101)
+                val lp = LinearLayout.LayoutParams(-1, -2)
+                lp.topMargin = dp(12)
+                addView(item, lp)
             }
         }
     }
 
-    @Deprecated("Deprecated by Android, retained for broad device compatibility")
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode == 4101 && resultCode == RESULT_OK) {
-            data?.data?.let { uri ->
-                selectedFiles[pickingKind] = uri
-                status.text = "$pickingKind ফাইল নির্বাচন করা হয়েছে।"
-            }
-        }
-    }
-
-    private fun startRender() {
-        val accessToken = token.text.toString().trim()
-        if (accessToken.isBlank()) {
-            status.text = "APP_ACCESS_TOKEN বসাও।"
-            return
-        }
-        if (topic.text.isNullOrBlank() || script.text.isNullOrBlank()) {
-            status.text = "Topic এবং Script দিতে হবে।"
-            return
-        }
-
-        save()
-        renderButton.isEnabled = false
-        status.text = "মিডিয়া আপলোড ও Render request পাঠানো হচ্ছে..."
+    private fun sendMessage() {
+        val prompt = composer.text.toString().trim()
+        if (prompt.isEmpty() || waiting) return
+        if (messages.length() == 0) chat.removeView(welcome)
+        messages.put(JSONObject().put("role", "user").put("content", prompt))
+        addBubble(prompt, true)
+        composer.setText("")
+        hideKeyboard()
+        waiting = true
+        send.isEnabled = false
+        val loading = addBubble("Thinking…", false)
         executor.execute {
             try {
-                val mediaUrls = mutableMapOf(
-                    "voiceover_url" to voice.text.toString().trim(),
-                    "music_url" to music.text.toString().trim(),
-                    "footage_url" to footage.text.toString().trim(),
-                    "image_url" to image.text.toString().trim()
-                )
-                for (kind in listOf("voiceover", "music", "footage", "image")) {
-                    val uri = selectedFiles[kind] ?: continue
-                    val uploaded = uploadMedia(kind, uri, accessToken)
-                    mediaUrls["${kind}_url"] = uploaded
+                val body = JSONObject()
+                    .put("model", "openrouter/free")
+                    .put("messages", messages)
+                    .put("temperature", 0.7)
+                    .put("stream", false)
+                val connection = (URL(gateway).openConnection() as HttpURLConnection).apply {
+                    requestMethod = "POST"
+                    connectTimeout = 20000
+                    readTimeout = 120000
+                    doOutput = true
+                    setRequestProperty("Content-Type", "application/json")
                 }
-
-                val payload = JSONObject()
-                    .put("topic", topic.text.toString().trim())
-                    .put("script", script.text.toString().trim())
-                    .put("channel_name", channel.text.toString().trim())
-                    .put("voiceover_url", mediaUrls["voiceover_url"])
-                    .put("music_url", mediaUrls["music_url"])
-                    .put("footage_url", mediaUrls["footage_url"])
-                    .put("image_url", mediaUrls["image_url"])
-                    .put("subtitle_language", "bn")
-                    .put("auto_stock_footage", stock.isChecked)
-                    .put("ai_image_prompts", prompts.text.toString())
-
-                val result = apiRequest("/render", "POST", accessToken, payload.toString())
-                val jobId = result.optString("job_id")
-                if (jobId.isBlank()) throw Exception(result.optString("error", "Render request failed"))
-                activeJobId = jobId
-                getPreferences(MODE_PRIVATE).edit().putString("job_id", jobId).apply()
+                val response: String
+                try {
+                    connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+                    val code = connection.responseCode
+                    val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+                    response = stream?.bufferedReader()?.use { it.readText() } ?: "{}"
+                    if (code !in 200..299) {
+                        val error = JSONObject(response).optJSONObject("error")?.optString("message")
+                        throw Exception(error ?: "Server returned HTTP $code")
+                    }
+                } finally { connection.disconnect() }
+                val answer = JSONObject(response).optJSONArray("choices")
+                    ?.optJSONObject(0)?.optJSONObject("message")?.optString("content")
+                    ?.takeIf { it.isNotBlank() } ?: throw Exception("AI returned an empty response")
+                messages.put(JSONObject().put("role", "assistant").put("content", answer))
                 runOnUiThread {
-                    status.text = "Render request সফল! Job ID: $jobId\nStatus দেখা হচ্ছে..."
-                    renderButton.isEnabled = true
-                    checkStatus()
+                    chat.removeView(loading)
+                    addBubble(answer, false)
+                    waiting = false
+                    send.isEnabled = true
                 }
             } catch (e: Exception) {
                 runOnUiThread {
-                    status.text = "সমস্যা: ${e.message ?: "Request failed"}"
-                    renderButton.isEnabled = true
+                    chat.removeView(loading)
+                    addBubble("সংযোগে সমস্যা হয়েছে: ${e.message ?: "Unknown error"}\n\nPublic Chat Worker বা Gateway সংযোগ পরীক্ষা করো।", false)
+                    waiting = false
+                    send.isEnabled = true
                 }
             }
         }
     }
 
-    private fun uploadMedia(kind: String, uri: Uri, accessToken: String): String {
-        val bytes = contentResolver.openInputStream(uri)?.use { it.readBytes() }
-            ?: throw Exception("ফাইল পড়া যায়নি: $kind")
-        if (bytes.isEmpty() || bytes.size > 25 * 1024 * 1024) {
-            throw Exception("$kind ফাইল 25 MB-এর মধ্যে হতে হবে। বড় ফাইলের জন্য HTTPS URL ব্যবহার করো।")
+    private fun addBubble(text: String, user: Boolean): View {
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = if (user) Gravity.END else Gravity.START
+            setPadding(0, dp(8), 0, dp(8))
         }
-        val mime = contentResolver.getType(uri) ?: when (kind) {
-            "voiceover", "music" -> "audio/mpeg"
-            "footage" -> "video/mp4"
-            else -> "image/jpeg"
+        val bubble = TextView(this).apply {
+            this.text = text
+            textSize = 15.5f
+            setTextColor(ink)
+            setPadding(dp(15), dp(12), dp(15), dp(12))
+            background = round(if (user) Color.rgb(239, 231, 222) else Color.WHITE, 16)
         }
-        val encodedKind = URLEncoder.encode(kind, "UTF-8")
-        val result = apiRequest("/upload?kind=$encodedKind", "POST", accessToken, bytes, mime)
-        val mediaUrl = result.optString("media_url")
-        if (mediaUrl.isBlank()) throw Exception(result.optString("error", "Upload failed"))
-        return mediaUrl
+        val lp = LinearLayout.LayoutParams(if (user) -2 else -1, -2)
+        lp.width = if (user) (resources.displayMetrics.widthPixels * 0.78).toInt() else -1
+        row.addView(bubble, lp)
+        chat.addView(row)
+        scroll.post { scroll.fullScroll(View.FOCUS_DOWN) }
+        return row
     }
 
-    private fun apiRequest(
-        path: String,
-        method: String,
-        accessToken: String,
-        body: String
-    ): JSONObject = apiRequest(path, method, accessToken, body.toByteArray(Charsets.UTF_8), "application/json")
-
-    private fun apiRequest(
-        path: String,
-        method: String,
-        accessToken: String,
-        body: ByteArray,
-        contentType: String
-    ): JSONObject {
-        val connection = (URL(apiBase + path).openConnection() as HttpURLConnection).apply {
-            requestMethod = method
-            connectTimeout = 30000
-            readTimeout = 120000
-            doInput = true
-            doOutput = method != "GET"
-            setRequestProperty("Authorization", "Bearer $accessToken")
-            setRequestProperty("Content-Type", contentType)
-        }
-        try {
-            if (method != "GET") connection.outputStream.use { it.write(body) }
-            val code = connection.responseCode
-            val stream = if (code in 200..299) connection.inputStream else connection.errorStream
-            val responseText = stream?.bufferedReader()?.use { it.readText() } ?: "{}"
-            val json = JSONObject(responseText)
-            if (code !in 200..299) {
-                throw Exception(json.optString("error", "HTTP $code"))
-            }
-            return json
-        } finally {
-            connection.disconnect()
-        }
+    private fun resetChat() {
+        messages = JSONArray()
+        chat.removeAllViews()
+        welcome = welcomeView()
+        chat.addView(welcome)
     }
 
-    private fun checkStatus() {
-        val jobId = activeJobId ?: getPreferences(MODE_PRIVATE).getString("job_id", null)
-        val accessToken = token.text.toString().trim()
-        if (jobId.isNullOrBlank()) {
-            status.text = "এখনও কোনো Render Job নেই।"
-            return
-        }
-        if (accessToken.isBlank()) {
-            status.text = "APP_ACCESS_TOKEN বসাও।"
-            return
-        }
-        activeJobId = jobId
-        statusButton.isEnabled = false
-        executor.execute {
-            try {
-                val encoded = URLEncoder.encode(jobId, "UTF-8")
-                val result = apiRequest("/status?id=$encoded", "GET", accessToken, ByteArray(0), "application/json")
-                val state = result.optString("status", "unknown")
-                val conclusion = result.optString("conclusion", "")
-                val runUrl = result.optString("progress_url", "")
-                runOnUiThread {
-                    status.text = "Render Status: $state" +
-                        (if (conclusion.isNotBlank() && conclusion != "null") "\nResult: $conclusion" else "") +
-                        (if (runUrl.isNotBlank()) "\nGitHub: $runUrl" else "")
-                    statusButton.isEnabled = true
-                    if (state == "queued" || state == "in_progress") {
-                        handler.postDelayed({ checkStatus() }, 15000)
-                    }
-                }
-            } catch (e: Exception) {
-                runOnUiThread {
-                    status.text = "Status check সমস্যা: ${e.message}"
-                    statusButton.isEnabled = true
-                }
-            }
-        }
+    private fun hideKeyboard() {
+        (getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager)
+            .hideSoftInputFromWindow(composer.windowToken, 0)
     }
 
-    private fun save() {
-        getPreferences(MODE_PRIVATE).edit()
-            .putString("token", token.text.toString())
-            .putString("topic", topic.text.toString())
-            .putString("script", script.text.toString())
-            .putString("channel", channel.text.toString())
-            .putString("voice", voice.text.toString())
-            .putString("music", music.text.toString())
-            .putString("footage", footage.text.toString())
-            .putString("image", image.text.toString())
-            .putString("prompts", prompts.text.toString())
-            .putBoolean("stock", stock.isChecked)
-            .apply()
+    private fun round(color: Int, radius: Int) = android.graphics.drawable.GradientDrawable().apply {
+        setColor(color)
+        cornerRadius = dp(radius).toFloat()
     }
 
-    private fun restore() {
-        val p = getPreferences(MODE_PRIVATE)
-        token.setText(p.getString("token", ""))
-        topic.setText(p.getString("topic", ""))
-        script.setText(p.getString("script", ""))
-        channel.setText(p.getString("channel", "তথ্য দিগন্ত"))
-        voice.setText(p.getString("voice", ""))
-        music.setText(p.getString("music", ""))
-        footage.setText(p.getString("footage", ""))
-        image.setText(p.getString("image", ""))
-        prompts.setText(p.getString("prompts", ""))
-        stock.isChecked = p.getBoolean("stock", true)
-        activeJobId = p.getString("job_id", null)
-    }
-
-    private fun label(value: String, size: Float = 14f, color: Int = Color.rgb(178, 195, 220)) =
-        TextView(this).apply {
-            text = value
-            textSize = size
-            setTextColor(color)
-            setPadding(2, 12, 2, 12)
-        }
-
-    private fun field(hintText: String, multiline: Boolean = false, default: String = "") =
-        EditText(this).apply {
-            hint = hintText
-            setText(default)
-            textSize = 15f
-            setTextColor(Color.WHITE)
-            setHintTextColor(Color.rgb(130, 148, 174))
-            setPadding(16, 12, 16, 12)
-            setBackgroundColor(Color.rgb(25, 38, 58))
-            inputType = if (multiline)
-                InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE
-            else InputType.TYPE_CLASS_TEXT
-            if (multiline) {
-                minLines = 4
-                gravity = Gravity.TOP
-            }
-            val params = LinearLayout.LayoutParams(-1, if (multiline) 150 else 58)
-            params.bottomMargin = 12
-            layoutParams = params
-        }
+    private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
 
     override fun onDestroy() {
-        super.onDestroy()
         executor.shutdown()
+        super.onDestroy()
     }
 }

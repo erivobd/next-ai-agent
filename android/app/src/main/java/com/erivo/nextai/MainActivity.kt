@@ -20,6 +20,8 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 import java.util.concurrent.Executors
+import com.google.firebase.auth.FirebaseAuth
+import com.google.android.gms.tasks.Tasks
 
 class MainActivity : Activity() {
     private val bg = Color.rgb(8, 13, 25)
@@ -41,7 +43,6 @@ class MainActivity : Activity() {
     private lateinit var topic: EditText
     private lateinit var script: EditText
     private lateinit var channel: EditText
-    private lateinit var token: EditText
     private lateinit var voice: EditText
     private lateinit var music: EditText
     private lateinit var footage: EditText
@@ -55,6 +56,7 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (FirebaseAuth.getInstance().currentUser == null) { showAuthScreen(); return }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) window.setDecorFitsSystemWindows(true)
         window.statusBarColor = bg
         window.navigationBarColor = bg
@@ -268,30 +270,97 @@ class MainActivity : Activity() {
         page.addView(quickAction("✎", "Script workspace", "স্ক্রিপ্ট লিখে Create-এ পাঠাও") { showTab("Create") })
     }
 
+    private fun firebaseIdToken(): String {
+        val user = FirebaseAuth.getInstance().currentUser ?: throw Exception("Not signed in")
+        return Tasks.await(user.getIdToken(false)).token ?: throw Exception("Firebase ID token পাওয়া যায়নি")
+    }
+
+    private fun showAuthScreen() {
+        val shell = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(24), dp(28), dp(24), dp(28))
+            setBackgroundColor(bg)
+        }
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(22), dp(20), dp(22))
+            background = rounded(panel, 22f)
+        }
+        content.addView(kicker("NEXT AI  /  SECURE ACCESS", cyan))
+        content.addView(space(10))
+        content.addView(text("Welcome back.", 28f, white, true))
+        content.addView(text("তোমার অ্যাকাউন্টে Login করো অথবা নতুন অ্যাকাউন্ট তৈরি করো।", 13f, muted))
+        content.addView(space(18))
+        val email = input("Email address", false).apply {
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
+        }
+        val password = input("Password (কমপক্ষে ৬ অক্ষর)", false).apply {
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        }
+        content.addView(email)
+        content.addView(space(10))
+        content.addView(password)
+        content.addView(space(14))
+        val message = text("Firebase Authentication দিয়ে নিরাপদ সংযোগ।", 12f, muted)
+        content.addView(message)
+        content.addView(space(12))
+        val login = action("LOGIN  ↗", lime, bg) {
+            val mail = email.text.toString().trim()
+            val pass = password.text.toString()
+            if (mail.isBlank() || pass.isBlank()) { message.text = "Email ও Password দুটোই দিতে হবে।"; return@action }
+            login.isEnabled = false
+            executor.execute {
+                try {
+                    Tasks.await(FirebaseAuth.getInstance().signInWithEmailAndPassword(mail, pass))
+                    runOnUiThread { recreate() }
+                } catch (e: Exception) {
+                    runOnUiThread { message.text = "Login হয়নি: ${e.cause?.message ?: e.message}"; login.isEnabled = true }
+                }
+            }
+        }
+        content.addView(login)
+        content.addView(space(8))
+        val register = action("CREATE ACCOUNT", panel2, white) {
+            val mail = email.text.toString().trim()
+            val pass = password.text.toString()
+            if (mail.isBlank() || pass.length < 6) { message.text = "সঠিক Email এবং কমপক্ষে ৬ অক্ষরের Password দাও।"; return@action }
+            register.isEnabled = false
+            executor.execute {
+                try {
+                    Tasks.await(FirebaseAuth.getInstance().createUserWithEmailAndPassword(mail, pass))
+                    runOnUiThread { recreate() }
+                } catch (e: Exception) {
+                    runOnUiThread { message.text = "Account তৈরি হয়নি: ${e.cause?.message ?: e.message}"; register.isEnabled = true }
+                }
+            }
+        }
+        content.addView(register)
+        shell.addView(content, LinearLayout.LayoutParams(-1, -2))
+        setContentView(shell)
+    }
+
     private fun settingsPage() {
         page.addView(pageHeading("Settings", "অ্যাপ ও সংযোগ নিয়ন্ত্রণ"))
         page.addView(space(16))
-        val access = card()
-        access.addView(kicker("SECURE CONNECTION", cyan))
-        access.addView(text("App access", 19f, white, true))
-        access.addView(space(8))
-        access.addView(text("Backend access token এই ফোনে লোকালি রাখা হয়। APK-তে কোনো secret embed করা হয়নি।", 12f, muted))
-        token = input("APP_ACCESS_TOKEN", false)
-        token.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-        token.setText(getPreferences(MODE_PRIVATE).getString("token", ""))
-        access.addView(space(10))
-        access.addView(token)
-        access.addView(space(8))
-        access.addView(action("Save secure token", lime, bg) {
-            getPreferences(MODE_PRIVATE).edit().putString("token", token.text.toString().trim()).apply()
-            toast("Token এই ফোনে সেভ হয়েছে")
+        val account = card()
+        account.addView(kicker("SECURE ACCOUNT", cyan))
+        account.addView(text("Firebase account", 19f, white, true))
+        account.addView(space(8))
+        account.addView(text(FirebaseAuth.getInstance().currentUser?.email ?: "Signed in", 13f, muted))
+        account.addView(space(12))
+        account.addView(action("Sign out", panel2, white) {
+            FirebaseAuth.getInstance().signOut()
+            getPreferences(MODE_PRIVATE).edit().remove("job_id").apply()
+            activeJobId = null
+            showAuthScreen()
         })
-        page.addView(access)
+        page.addView(account)
         page.addView(space(12))
         val about = card()
         about.addView(text("Next AI Studio", 18f, white, true))
         about.addView(space(6))
-        about.addView(text("Fresh interface • Dark creative workspace\nBuild: UI foundation 0.2", 13f, muted))
+        about.addView(text("Firebase Authentication • Dark creative workspace\nBuild: 0.3.0", 13f, muted))
         page.addView(about)
     }
 
@@ -398,8 +467,7 @@ class MainActivity : Activity() {
     }
 
     private fun startRender() {
-        val accessToken = getPreferences(MODE_PRIVATE).getString("token", token.text.toString().trim()) ?: ""
-        if (accessToken.isBlank()) { toast("Settings থেকে App access token যোগ করো"); showTab("Settings"); return }
+        val accessToken = try { firebaseIdToken() } catch (e: Exception) { toast("আবার Login করো"); showAuthScreen(); return }
         if (topic.text.isNullOrBlank() || script.text.isNullOrBlank()) { toast("Topic এবং Script দিতে হবে"); return }
         save()
         renderButton.isEnabled = false
@@ -460,9 +528,8 @@ class MainActivity : Activity() {
 
     private fun checkStatus() {
         val jobId = activeJobId ?: getPreferences(MODE_PRIVATE).getString("job_id", null)
-        val accessToken = getPreferences(MODE_PRIVATE).getString("token", "") ?: ""
+        val accessToken = try { firebaseIdToken() } catch (e: Exception) { toast("আবার Login করো"); showAuthScreen(); return }
         if (jobId.isNullOrBlank()) { toast("এখনও কোনো Render job নেই"); return }
-        if (accessToken.isBlank()) { toast("Settings থেকে App access token যোগ করো"); showTab("Settings"); return }
         executor.execute {
             try {
                 val result = apiRequest("/status?id=${URLEncoder.encode(jobId, "UTF-8")}", "GET", accessToken, ByteArray(0), "application/json")

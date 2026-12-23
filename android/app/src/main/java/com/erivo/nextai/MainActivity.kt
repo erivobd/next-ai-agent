@@ -17,7 +17,7 @@ import java.net.URL
 import java.util.concurrent.Executors
 
 class MainActivity : Activity() {
-    private val gateway = "https://royal-bread-467enext-ai-gateway.rdridoybd.workers.dev/v1/chat/completions"
+    private val gateway = "https://billowing-king-9f47next-ai-public-chat.rdridoybd.workers.dev/v1/chat/completions"
     private val executor = Executors.newSingleThreadExecutor()
     private var messages = JSONArray()
     private lateinit var chat: LinearLayout
@@ -220,7 +220,7 @@ class MainActivity : Activity() {
             } catch (e: Exception) {
                 runOnUiThread {
                     chat.removeView(loading)
-                    addBubble("সংযোগে সমস্যা হয়েছে: ${e.message ?: "Unknown error"}\n\nসার্ভারের public chat access এখনো চালু করা হয়নি।", false)
+                    addBubble("সংযোগে সমস্যা হয়েছে: ${e.message ?: "Unknown error"}\n\nPublic Chat Worker বা Gateway সংযোগ পরীক্ষা করো।", false)
                     waiting = false
                     send.isEnabled = true
                 }

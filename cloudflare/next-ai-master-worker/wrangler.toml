@@ -8,6 +8,7 @@ bucket_name = "next-ai-media"
 
 
 [vars]
+FIREBASE_PROJECT_ID = "next-cut-b1d21"
 GITHUB_OWNER = "erivobd"
 GITHUB_REPO = "next-ai-agent"
 GITHUB_REF = "feature/android-companion-app"

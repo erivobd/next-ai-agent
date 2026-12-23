@@ -305,7 +305,8 @@ class MainActivity : Activity() {
         val message = text("Firebase Authentication দিয়ে নিরাপদ সংযোগ।", 12f, muted)
         content.addView(message)
         content.addView(space(12))
-        val login = action("LOGIN  ↗", lime, bg) {
+        lateinit var login: TextView
+        login = action("LOGIN  ↗", lime, bg) {
             val mail = email.text.toString().trim()
             val pass = password.text.toString()
             if (mail.isBlank() || pass.isBlank()) { message.text = "Email ও Password দুটোই দিতে হবে।"; return@action }
@@ -321,7 +322,8 @@ class MainActivity : Activity() {
         }
         content.addView(login)
         content.addView(space(8))
-        val register = action("CREATE ACCOUNT", panel2, white) {
+        lateinit var register: TextView
+        register = action("CREATE ACCOUNT", panel2, white) {
             val mail = email.text.toString().trim()
             val pass = password.text.toString()
             if (mail.isBlank() || pass.length < 6) { message.text = "সঠিক Email এবং কমপক্ষে ৬ অক্ষরের Password দাও।"; return@action }

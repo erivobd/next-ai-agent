@@ -1,5 +1,5 @@
 export interface Env {
-  APP_ACCESS_TOKEN: string;
+  FIREBASE_PROJECT_ID: string;
   GITHUB_TOKEN: string;
   GITHUB_OWNER: string;
   GITHUB_REPO: string;
@@ -20,8 +20,53 @@ function json(data: unknown, status = 200) {
   return new Response(JSON.stringify(data), { status, headers: { ...cors, "content-type": "application/json; charset=utf-8" } });
 }
 function safeId(value: string) { return /^[a-z0-9]{8,16}_[a-f0-9]{16}$/.test(value); }
-function authorized(request: Request, env: Env) {
-  return request.headers.get("authorization") === `Bearer ${env.APP_ACCESS_TOKEN}`;
+let firebaseJwksCache: { expiresAt: number; keys: JsonWebKey[] } | null = null;
+
+function decodeBase64Url(value: string): Uint8Array {
+  const normalized = value.replace(/-/g, "+").replace(/_/g, "/");
+  const padded = normalized + "=".repeat((4 - normalized.length % 4) % 4);
+  const raw = atob(padded);
+  return Uint8Array.from(raw, (char) => char.charCodeAt(0));
+}
+
+async function firebaseSigningKey(kid: string): Promise<JsonWebKey | null> {
+  if (!firebaseJwksCache || firebaseJwksCache.expiresAt <= Date.now()) {
+    const response = await fetch("https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com");
+    if (!response.ok) throw new Error("Firebase signing keys are temporarily unavailable");
+    const data = await response.json<{ keys?: JsonWebKey[] }>();
+    firebaseJwksCache = { keys: data.keys || [], expiresAt: Date.now() + 60 * 60 * 1000 };
+  }
+  return firebaseJwksCache.keys.find((key: any) => key.kid === kid) || null;
+}
+
+async function authorized(request: Request, env: Env): Promise<boolean> {
+  const header = request.headers.get("authorization") || "";
+  const match = /^Bearer ([A-Za-z0-9._-]+)$/.exec(header);
+  if (!match || !env.FIREBASE_PROJECT_ID) return false;
+  try {
+    const parts = match[1].split(".");
+    if (parts.length !== 3) return false;
+    const headerData = JSON.parse(new TextDecoder().decode(decodeBase64Url(parts[0])));
+    const claims = JSON.parse(new TextDecoder().decode(decodeBase64Url(parts[1])));
+    if (headerData.alg !== "RS256" || typeof headerData.kid !== "string") return false;
+    const now = Math.floor(Date.now() / 1000);
+    if (claims.aud !== env.FIREBASE_PROJECT_ID ||
+        claims.iss !== `https://securetoken.google.com/${env.FIREBASE_PROJECT_ID}` ||
+        typeof claims.sub !== "string" || claims.sub.length < 1 || claims.sub.length > 128 ||
+        typeof claims.exp !== "number" || claims.exp <= now ||
+        typeof claims.iat !== "number" || claims.iat > now + 60) return false;
+    const jwk = await firebaseSigningKey(headerData.kid);
+    if (!jwk) return false;
+    const publicKey = await crypto.subtle.importKey(
+      "jwk", jwk, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]
+    );
+    return await crypto.subtle.verify(
+      "RSASSA-PKCS1-v1_5", publicKey, decodeBase64Url(parts[2]),
+      new TextEncoder().encode(`${parts[0]}.${parts[1]}`)
+    );
+  } catch {
+    return false;
+  }
 }
 async function github(env: Env, path: string, init: RequestInit = {}) {
   const response = await fetch(`https://api.github.com/repos/${env.GITHUB_OWNER}/${env.GITHUB_REPO}/${path}`, {
@@ -44,7 +89,7 @@ export default {
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
     const url = new URL(request.url);
     if (url.pathname === "/health" && request.method === "GET") return json({ ok: true, service: "next-ai-master-worker" });
-    if (!authorized(request, env)) return json({ error: "Unauthorized" }, 401);
+    if (!(await authorized(request, env))) return json({ error: "Unauthorized" }, 401);
 
     try {
       if (url.pathname === "/upload" && request.method === "POST") {

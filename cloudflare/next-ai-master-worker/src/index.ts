@@ -54,12 +54,12 @@ export default {
         const allowed = kind === "voiceover" || kind === "music" ? type.startsWith("audio/") :
           kind === "footage" ? type.startsWith("video/") : type.startsWith("image/");
         if (!allowed) return json({ error: "Unsupported media type" }, 415);
-        const body = await request.arrayBuffer();
-        const max = kind === "footage" ? 500 : kind === "voiceover" ? 150 : kind === "music" ? 100 : 25;
-        if (!body.byteLength || body.byteLength > max * 1024 * 1024) return json({ error: `File must be 1-${max} MB` }, 413);
-        const key = `uploads/${crypto.randomUUID()}/${kind}`;
-        await env.MEDIA.put(key, body, { httpMetadata: { contentType: type } });
         if (!env.R2_PUBLIC_BASE_URL) return json({ error: "R2_PUBLIC_BASE_URL is not configured" }, 503);
+        const size = Number(request.headers.get("content-length") || 0);
+        const max = kind === "footage" ? 500 : kind === "voiceover" ? 150 : kind === "music" ? 100 : 25;
+        if (!request.body || !size || size > max * 1024 * 1024) return json({ error: `File must be 1-${max} MB and include Content-Length` }, 413);
+        const key = `uploads/${crypto.randomUUID()}/${kind}`;
+        await env.MEDIA.put(key, request.body, { httpMetadata: { contentType: type } });
         return json({ media_url: `${env.R2_PUBLIC_BASE_URL.replace(/\/$/, "")}/${key}` });
       }
 

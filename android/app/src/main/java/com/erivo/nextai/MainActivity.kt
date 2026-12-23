@@ -288,10 +288,13 @@ class MainActivity : Activity() {
         page.addView(about)
     }
 
-    private fun pageHeading(title: String, subtitle: String) {
-        page.addView(kicker("NEXT AI  /  WORKSPACE", cyan))
-        page.addView(text(title, 27f, white, true))
-        page.addView(text(subtitle, 13f, muted))
+    private fun pageHeading(title: String, subtitle: String): View {
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            addView(kicker("NEXT AI  /  WORKSPACE", cyan))
+            addView(text(title, 27f, white, true))
+            addView(text(subtitle, 13f, muted))
+        }
     }
 
     private fun sectionTitle(title: String, sub: String): View {

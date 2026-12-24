@@ -1,4 +1,4 @@
-import type React from 'react';
+import React from 'react';
 import type { ParamValue } from '../../parser/types';
 import { EditorialSceneRenderer } from '../templates/EditorialTemplates';
 import { PosterSceneRenderer } from '../templates/PosterTemplates';

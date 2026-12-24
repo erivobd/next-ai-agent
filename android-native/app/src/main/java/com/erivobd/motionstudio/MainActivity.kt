@@ -47,6 +47,7 @@ fun MotionStudioApp() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var tab by remember { mutableIntStateOf(0) }
+    var galleryRefreshKey by remember { mutableIntStateOf(0) }
     var styleId by remember { mutableStateOf(StudioCatalog.styles.first().id) }
     var ratio by remember { mutableStateOf("9:16") }
     var loom by remember { mutableStateOf(StudioCatalog.demoLoom) }
@@ -65,6 +66,7 @@ fun MotionStudioApp() {
         update = AppUpdater.checkForUpdate()
         runCatching { CloudRenderer.resumeActiveRender(context) }.onSuccess { video ->
             if (video != null) {
+                galleryRefreshKey++
                 Toast.makeText(context, "ক্লাউড রেন্ডার সম্পন্ন! MP4 গ্যালারিতে পাওয়া যাবে।", Toast.LENGTH_LONG).show()
             }
         }
@@ -168,7 +170,7 @@ fun MotionStudioApp() {
                     0 -> HomeScreen(audioName, duration, ratio, selectedStyle, script, { script = it }, { picker.launch("audio/*") }, { zipPicker.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) }, { ratio = if (ratio == "9:16") "16:9" else "9:16"; sourceZipFile = null }, { tab = 1 }, { tab = 2 }, { tab = 3 })
                     1 -> StylesScreen(styleId) { styleId = it; sourceZipFile = null }
                     2 -> CreateScreen(duration, selectedStyle, ratio, script, loom, parsed, { loom = it; sourceZipFile = null }) { tab = 3 }
-                    else -> EditorScreen(project, selectedStyle, ratio, loom, audioUri, mediaFiles, sourceZipFile, bgmFile, { styleId = it }) { id -> altMap = altMap.toMutableMap().apply { put(id, !(this[id] ?: false)) } }
+                    else -> EditorScreen(project, selectedStyle, ratio, loom, audioUri, mediaFiles, sourceZipFile, bgmFile, galleryRefreshKey, { styleId = it }) { id -> altMap = altMap.toMutableMap().apply { put(id, !(this[id] ?: false)) } }
                 }
             }
         }

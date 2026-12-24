@@ -183,7 +183,7 @@ object CloudRenderer {
 
         onStatus("GitHub-এ ZIP আপলোড হচ্ছে...")
         val releaseUrl = "$API/releases/tags/render-queue"
-        var releaseCode: Int
+        var releaseCode: Int = 0
         var releaseJson: JSONObject
         releaseJson = withNetworkRetry {
             val releaseConnection = connection(releaseUrl, "GET")

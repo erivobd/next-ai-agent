@@ -4,41 +4,38 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
-val appVersionName = project.findProperty("APP_VERSION_NAME")?.toString() ?: "1.4.0"
-val appVersionCode = project.findProperty("APP_VERSION_CODE")?.toString()?.toIntOrNull() ?: 3
+val appVersionName = project.findProperty("versionName")?.toString()
+    ?: project.findProperty("APP_VERSION_NAME")?.toString()
+    ?: "1.5.0"
+val appVersionCode = (project.findProperty("versionCode")?.toString()
+    ?: project.findProperty("APP_VERSION_CODE")?.toString())?.toIntOrNull() ?: 150
+val renderToken = System.getenv("MOTIONSTUDIO_RENDER_TOKEN") ?: ""
+val encodedRenderToken = java.util.Base64.getEncoder().encodeToString(renderToken.toByteArray(Charsets.UTF_8))
 
 android {
     namespace = "com.erivobd.motionstudio"
     compileSdk = 35
-
     defaultConfig {
         applicationId = "com.erivobd.motionstudio"
         minSdk = 24
         targetSdk = 35
         versionCode = appVersionCode
         versionName = appVersionName
-
         buildConfigField("String", "GITHUB_OWNER", "\"erivobd\"")
         buildConfigField("String", "GITHUB_REPO", "\"next-ai-agent\"")
+        buildConfigField("String", "RENDER_TOKEN_B64", "\"$encodedRenderToken\"")
     }
-
     buildTypes {
         release {
             isMinifyEnabled = false
-            proguardFiles(
-                getDefaultProguardFile("proguard-android-optimize.txt"),
-                "proguard-rules.pro"
-            )
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
-
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlinOptions {
-        jvmTarget = "17"
-    }
+    kotlinOptions { jvmTarget = "17" }
     buildFeatures {
         compose = true
         buildConfig = true

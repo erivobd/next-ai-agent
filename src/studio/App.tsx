@@ -100,7 +100,8 @@ export const App: React.FC = () => {
   };
 
   const handleCopyPrompt = async () => {
-    const prompt = buildDirectorPrompt(audioDuration, parsed.projectId || 'MS01');
+    const selectedStyleName = EDITING_STYLES.find((s) => s.id === styleId)?.name || 'Poster Collage';
+    const prompt = buildDirectorPrompt(audioDuration, parsed.projectId || 'MS01', selectedStyleName);
     await navigator.clipboard.writeText(prompt);
     setCopiedPrompt(true);
     setTimeout(() => setCopiedPrompt(false), 2000);

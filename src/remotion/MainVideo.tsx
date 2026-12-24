@@ -77,6 +77,15 @@ export const MainVideo: React.FC<MainVideoProps> = ({
             ? { templateId: scene.alt.templateId, params: scene.alt.params }
             : { templateId: scene.templateId, params: scene.params };
 
+        const rawMediaPath = typeof active.params?.mediaPath === 'string'
+          ? active.params.mediaPath
+          : scene.mediaPath;
+        const mappedMedia = mediaManifest[scene.id]?.file;
+        const mediaSrc = rawMediaPath
+          ? rawMediaPath.replace(/^media\\//i, 'job-media/').replace(/^\\//, '')
+          : mappedMedia;
+        const isEditorialMedia = styleId === 'documentary-pro' || styleId === 'editorial-vox';
+
         const requestedSfx = scene.params?.sfx ?? active.params?.sfx;
         const sfxName = typeof requestedSfx === 'string' && ALLOWED_SFX.has(requestedSfx)
           ? requestedSfx
@@ -84,8 +93,8 @@ export const MainVideo: React.FC<MainVideoProps> = ({
 
         return (
           <Sequence key={scene.id} from={from} durationInFrames={durationInFrames}>
-            <SceneComp templateId={active.templateId} params={active.params} />
-            {mediaManifest[scene.id] && (
+            <SceneComp templateId={active.templateId} params={active.params} mediaSrc={isEditorialMedia ? mediaSrc : undefined} />
+            {!isEditorialMedia && mediaManifest[scene.id] && (
               <AbsoluteFill style={{ opacity: 0.58 }}>
                 {mediaManifest[scene.id].type === 'video'
                   ? <OffthreadVideo src={staticFile(mediaManifest[scene.id].file)} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />

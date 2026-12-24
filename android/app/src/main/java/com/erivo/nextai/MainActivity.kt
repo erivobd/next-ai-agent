@@ -513,7 +513,7 @@ class MainActivity : Activity() {
                     .put("voiceover_url", mediaUrls["voiceover_url"]).put("music_url", mediaUrls["music_url"])
                     .put("footage_url", mediaUrls["footage_url"]).put("image_url", mediaUrls["image_url"])
                     .put("subtitle_language", "bn").put("auto_stock_footage", stock.isChecked)
-                    .put("ai_image_prompts", prompts.text.toString())
+                    .put("ai_image_prompts", prompts.text.toString()).put("visual_style", selectedStyle)
                 val result = apiRequest("/render", "POST", accessToken, payload.toString())
                 val jobId = result.optString("job_id")
                 if (jobId.isBlank()) throw Exception(result.optString("error", "Render request failed"))

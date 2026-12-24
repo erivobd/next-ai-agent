@@ -233,10 +233,10 @@ fun EditorScreen(project: ParsedLoomProject, selectedStyle: EditingStyle, aspect
                     val localMedia = scene?.let { current ->
                         mediaFiles.entries.firstOrNull { (key, file) ->
                             key.equals(current.id, ignoreCase = true) ||
-                                key.replace('\\\\', '/').substringAfterLast('/').substringBeforeLast('.').equals(current.id, ignoreCase = true) ||
+                                key.substringAfterLast('/').substringBeforeLast('.').equals(current.id, ignoreCase = true) ||
                                 file.nameWithoutExtension.equals(current.id, ignoreCase = true) ||
-                                file.path.replace('\\\\', '/').endsWith("/media/${current.id}.jpg", ignoreCase = true) ||
-                                file.path.replace('\\\\', '/').substringAfterLast('/').substringBeforeLast('.').equals(current.id, ignoreCase = true)
+                                file.path.endsWith("/media/${current.id}.jpg", ignoreCase = true) ||
+                                file.path.substringAfterLast('/').substringBeforeLast('.').equals(current.id, ignoreCase = true)
                         }?.value
                     }
                     val localBitmap = remember(localMedia?.path) {

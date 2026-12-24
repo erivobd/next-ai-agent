@@ -54,11 +54,18 @@ fun MotionStudioApp() {
     var tab by remember { mutableIntStateOf(0) }
     var settingsOpen by remember { mutableStateOf(false) }
     var galleryRefreshKey by remember { mutableIntStateOf(0) }
-    var styleId by remember { mutableStateOf(StudioCatalog.styles.first().id) }
-    val settingsPrefs = remember { context.getSharedPreferences("motionstudio_settings", android.content.Context.MODE_PRIVATE) }
-    var showCaptions by remember { mutableStateOf(settingsPrefs.getBoolean("show_captions", true)) }
-    var ratio by remember { mutableStateOf(settingsPrefs.getString("aspect_ratio", "16:9") ?: "16:9") }
-    LaunchedEffect(ratio, showCaptions) { settingsPrefs.edit().putString("aspect_ratio", ratio).putBoolean("show_captions", showCaptions).apply() }
+    var styleId by remember { mutableStateOf(StudioCatalog.styles.firstOrNull()?.id ?: "second-look-classic") }
+    val settingsPrefs = remember { runCatching { context.getSharedPreferences("motionstudio_settings", android.content.Context.MODE_PRIVATE) }.getOrNull() }
+    var showCaptions by remember(settingsPrefs) {
+        mutableStateOf(runCatching { settingsPrefs?.getBoolean("show_captions", true) ?: true }.getOrDefault(true))
+    }
+    var ratio by remember(settingsPrefs) {
+        mutableStateOf(runCatching { settingsPrefs?.getString("aspect_ratio", "16:9") ?: "16:9" }
+            .getOrDefault("16:9").let { if (it == "9:16") "9:16" else "16:9" })
+    }
+    LaunchedEffect(ratio, showCaptions, settingsPrefs) {
+        runCatching { settingsPrefs?.edit()?.putString("aspect_ratio", ratio)?.putBoolean("show_captions", showCaptions)?.apply() }
+    }
     var loom by remember { mutableStateOf(StudioCatalog.demoLoom) }
     var script by remember { mutableStateOf("") }
     var altMap by remember { mutableStateOf(emptyMap<String, Boolean>()) }
@@ -138,17 +145,24 @@ fun MotionStudioApp() {
         if (uri != null) {
             audioUri = uri
             sourceZipFile = null
-            context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
-                val column = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-                if (column >= 0 && cursor.moveToFirst()) audioName = cursor.getString(column) ?: "audio.mp3"
+            runCatching {
+                context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
+                    val column = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                    if (column >= 0 && cursor.moveToFirst()) audioName = cursor.getString(column) ?: "audio.mp3"
+                }
             }
-            val retriever = MediaMetadataRetriever()
-            try {
-                retriever.setDataSource(context, uri)
-                retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()?.let { if (it > 0) duration = it / 1000.0 }
-            } catch (_: Exception) {
+            runCatching {
+                val retriever = MediaMetadataRetriever()
+                try {
+                    retriever.setDataSource(context, uri)
+                    retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()
+                        ?.let { if (it > 0) duration = it / 1000.0 }
+                } finally {
+                    retriever.release()
+                }
+            }.onFailure {
                 Toast.makeText(context, "অডিওর দৈর্ঘ্য পড়া যায়নি", Toast.LENGTH_SHORT).show()
-            } finally { runCatching { retriever.release() } }
+            }
         }
     }
     val zipPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -215,7 +229,7 @@ fun MotionStudioApp() {
         ModalBottomSheet(onDismissRequest = { settingsOpen = false }, containerColor = ForestSurface) {
             Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("সেটিংস", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black)
-                Text("অ্যাপ ভার্সন: v2.0.0", color = MutedMint)
+                Text("অ্যাপ ভার্সন: v${BuildConfig.VERSION_NAME}", color = MutedMint)
                 Text("ডিফল্ট ভিডিও অনুপাত", color = MutedMint)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf("16:9", "9:16").forEach { value -> FilterChip(selected = ratio == value, onClick = { ratio = value }, label = { Text(value) }) }

@@ -71,7 +71,7 @@ fun HomeScreen(audioName: String, audioDuration: Double, aspectRatio: String, se
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Button(onClick = onGoCreate, colors = ButtonDefaults.buttonColors(containerColor = NeonLime, contentColor = ForestBg)) { Text("শুরু করো", fontWeight = FontWeight.Black); Icon(Icons.Rounded.ArrowForward, null) }
-                    OutlinedButton(onClick = onGoEditor, border = BorderStroke(1.dp, ForestBorder)) { Icon(Icons.Rounded.PlayCircle, null, tint = NeonLime); Text("লাইভ ডেমো") }
+                    OutlinedButton(onClick = onGoEditor, border = BorderStroke(1.dp, ForestBorder)) { Icon(Icons.Rounded.VideoLibrary, null, tint = NeonLime); Text("MP4 গ্যালারি") }
                 }
             }
         }
@@ -186,7 +186,7 @@ fun CreateScreen(audioDuration: Double, selectedStyle: EditingStyle, aspectRatio
 }
 
 @Composable
-fun EditorScreen(project: ParsedLoomProject, selectedStyle: EditingStyle, aspectRatio: String, loomText: String, audioUri: Uri?, mediaFiles: Map<String, File>, onSelectStyle: (String) -> Unit, onToggleAlt: (String) -> Unit) {
+fun EditorScreen(project: ParsedLoomProject, selectedStyle: EditingStyle, aspectRatio: String, loomText: String, audioUri: Uri?, mediaFiles: Map<String, File>, sourceZipFile: File?, onSelectStyle: (String) -> Unit, onToggleAlt: (String) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var playing by remember { mutableStateOf(false) }
@@ -284,17 +284,38 @@ fun EditorScreen(project: ParsedLoomProject, selectedStyle: EditingStyle, aspect
                         else Icon(Icons.Rounded.Refresh, contentDescription = "রিফ্রেশ", tint = NeonLime)
                     }
                 }
-                Text("রেন্ডার ও MP4 ডাউনলোড", color = MutedMint, fontSize = 11.sp)
+                Text("এক ট্যাপে ফোনের প্রজেক্ট ZIP GitHub-এ পাঠিয়ে MP4 রেন্ডার করো।", color = MutedMint, fontSize = 11.sp)
+                if (message.isNotBlank()) {
+                    Column(Modifier.fillMaxWidth().background(ForestBg, RoundedCornerShape(12.dp)).padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(message, color = NeonLime, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        if (busy) LinearProgressIndicator(Modifier.fillMaxWidth(), color = NeonLime)
+                    }
+                }
                 Button(
                     onClick = {
-                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(CloudRenderer.defaultWorkflowUrl)))
+                        scope.launch {
+                            busy = true
+                            message = "প্রজেক্ট ZIP প্রস্তুত হচ্ছে..."
+                            try {
+                                val job = CloudRenderer.uploadAndTriggerRender(
+                                    context, loomText, selectedStyle.id, aspectRatio, audioUri, sourceZipFile, mediaFiles
+                                ) { status -> scope.launch { message = status } }
+                                message = "কিউতে আছে..."
+                                val rendered = CloudRenderer.pollRenderJob(job.jobId) { status -> scope.launch { message = status } }
+                                renderedVideos = CloudRenderer.fetchRenderedVideos()
+                                message = if (rendered != null) "সম্পন্ন! MP4 গ্যালারিতে যোগ হয়েছে।" else "রেন্ডার এখনো শেষ হয়নি। পরে রিফ্রেশ করো।"
+                            } catch (error: Exception) {
+                                message = error.message ?: "ক্লাউড রেন্ডার ব্যর্থ হয়েছে"
+                            } finally { busy = false }
+                        }
                     },
+                    enabled = !busy,
                     modifier = Modifier.fillMaxWidth(),
                     colors = ButtonDefaults.buttonColors(containerColor = NeonLime, contentColor = ForestBg)
                 ) {
                     Icon(Icons.Rounded.CloudUpload, null)
                     Spacer(Modifier.width(8.dp))
-                    Text("GitHub-এ নতুন MP4 রেন্ডার চালাও", fontWeight = FontWeight.Bold)
+                    Text(if (busy) "ক্লাউডে কাজ চলছে..." else "☁️ ক্লাউড MP4 বানাও", fontWeight = FontWeight.Bold)
                 }
                 if (renderedVideos.isEmpty()) {
                     Text(
@@ -315,7 +336,7 @@ fun EditorScreen(project: ParsedLoomProject, selectedStyle: EditingStyle, aspect
                             }
                             Button(
                                 onClick = {
-                                    val started = CloudRenderer.downloadMp4(context, video)
+                                    val started = CloudRenderer.downloadMp4ToDevice(context, video.downloadUrl, video.name)
                                     Toast.makeText(
                                         context,
                                         if (started) "ডাউনলোড শুরু হয়েছে (Downloads ফোল্ডারে সেভ হবে)" else "ডাউনলোড শুরু করা যায়নি",

@@ -74,12 +74,12 @@ export const MainVideo: React.FC<MainVideoProps> = ({
         const durationInFrames = Math.max(1, end - from);
         const active =
           scene.useAlt && scene.alt
-            ? { templateId: scene.alt.templateId, params: scene.alt.params }
-            : { templateId: scene.templateId, params: scene.params };
+            ? { templateId: scene.alt.templateId, params: scene.alt.params, mediaPath: scene.alt.mediaPath }
+            : { templateId: scene.templateId, params: scene.params, mediaPath: scene.mediaPath };
 
         const rawMediaPath = typeof active.params?.mediaPath === 'string'
           ? active.params.mediaPath
-          : scene.mediaPath;
+          : active.mediaPath ?? scene.mediaPath;
         const mappedMedia = mediaManifest[scene.id]?.file;
         const mediaSrc = rawMediaPath
           ? rawMediaPath.replace(/^media\//i, 'job-media/').replace(/^\//, '')

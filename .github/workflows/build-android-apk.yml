@@ -95,10 +95,10 @@ jobs:
           files: out-apk/*.apk
           generate_release_notes: true
       - name: Auto-delete APK asset after expiry window
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish_release == true }}
+        if: ${{ github.event_name == 'push' || inputs.publish_release == true }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          AUTO_EXPIRE_MINUTES: ${{ inputs.auto_expire_minutes }}
+          AUTO_EXPIRE_MINUTES: ${{ inputs.auto_expire_minutes || '15' }}
           VERSION: ${{ steps.ver.outputs.version }}
           APK_FILENAME: MotionStudio-v${{ steps.ver.outputs.version }}.apk
         run: |

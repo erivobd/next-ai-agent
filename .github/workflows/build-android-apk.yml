@@ -86,24 +86,6 @@ jobs:
         env:
           APP_VERSION: ${{ steps.ver.outputs.version }}
 
-      - name: Verify permanent signing secrets
-        env:
-          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: |
-          if [[ -z "$KEYSTORE_B64" || -z "$KEYSTORE_PASS" || -z "$KEY_ALIAS" || -z "$KEY_PASS" ]]; then
-            echo "::error::Set ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS and ANDROID_KEY_PASSWORD repository secrets. A permanent signing key is required so future in-app APK updates install over the existing app."
-            exit 1
-          fi
-
-      - name: Build release APK
-        run: |
-          cd android
-          chmod +x gradlew
-          ./gradlew assembleRelease
-
       - name: Align and Sign APK
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -112,24 +94,57 @@ jobs:
           KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
           APP_VERSION: ${{ steps.ver.outputs.version }}
         run: |
+          set -euo pipefail
           BUILD_TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
           UNSIGNED="android/app/build/outputs/apk/release/app-release-unsigned.apk"
           mkdir -p out-apk
           "$BUILD_TOOLS/zipalign" -v -p 4 "$UNSIGNED" out-apk/aligned.apk
 
-          echo "$KEYSTORE_B64" | base64 -d > release.keystore
           OUT_APK="out-apk/MotionStudio-v${APP_VERSION}.apk"
+          if [[ -n "${KEYSTORE_B64:-}" ]]; then
+            if [[ -z "${KEYSTORE_PASS:-}" || -z "${KEY_ALIAS:-}" || -z "${KEY_PASS:-}" ]]; then
+              echo "::error::ANDROID_KEYSTORE_BASE64 is set, so ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS and ANDROID_KEY_PASSWORD must also be configured."
+              exit 1
+            fi
+            echo "$KEYSTORE_B64" | base64 -d > release.keystore
+            SIGNING_KEYSTORE="release.keystore"
+            SIGNING_ALIAS="$KEY_ALIAS"
+            SIGNING_STORE_PASS="$KEYSTORE_PASS"
+            SIGNING_KEY_PASS="$KEY_PASS"
+            echo "### Android APK signing: permanent keystore" >> "$GITHUB_STEP_SUMMARY"
+            echo "The configured permanent keystore was used. Future APKs signed with the same key can update this installation." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::notice::ANDROID_KEYSTORE_BASE64 is not configured. Generating a temporary signing key for this test build. This APK cannot be updated in-place by a future build signed with a different key."
+            TEMP_PASS="$(openssl rand -hex 24)"
+            SIGNING_KEYSTORE="temporary-release.keystore"
+            SIGNING_ALIAS="motionstudio-temp"
+            SIGNING_STORE_PASS="$TEMP_PASS"
+            SIGNING_KEY_PASS="$TEMP_PASS"
+            keytool -genkeypair -v \
+              -keystore "$SIGNING_KEYSTORE" \
+              -storepass "$SIGNING_STORE_PASS" \
+              -keypass "$SIGNING_KEY_PASS" \
+              -alias "$SIGNING_ALIAS" \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Motion Studio Temporary Test, OU=Build, O=Erivo, L=Chattogram, ST=Chattogram, C=BD"
+            {
+              echo "### ⚠️ Android APK signing: temporary test key"
+              echo "No ANDROID_KEYSTORE_BASE64 secret was found. This build uses a temporary key so you can install and test MotionStudio-v${APP_VERSION}.apk immediately."
+              echo "**Important:** Keep this APK for testing only. A later APK signed with a different key cannot install as an in-place update over it. Configure a permanent keystore before production releases and seamless in-app updates.
+            }" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
           "$BUILD_TOOLS/apksigner" sign \
-            --ks release.keystore \
-            --ks-key-alias "$KEY_ALIAS" \
-            --ks-pass "pass:$KEYSTORE_PASS" \
-            --key-pass "pass:$KEY_PASS" \
+            --ks "$SIGNING_KEYSTORE" \
+            --ks-key-alias "$SIGNING_ALIAS" \
+            --ks-pass "pass:$SIGNING_STORE_PASS" \
+            --key-pass "pass:$SIGNING_KEY_PASS" \
             --out "$OUT_APK" \
             out-apk/aligned.apk
 
           "$BUILD_TOOLS/apksigner" verify "$OUT_APK"
-          rm -f release.keystore out-apk/aligned.apk
-
+          rm -f release.keystore temporary-release.keystore out-apk/aligned.apk
+          
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:

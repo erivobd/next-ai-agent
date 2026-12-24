@@ -8,9 +8,9 @@ plugins {
 
 val appVersionName = project.findProperty("versionName")?.toString()
     ?: project.findProperty("APP_VERSION_NAME")?.toString()
-    ?: "1.5.1"
+    ?: "1.5.2"
 val appVersionCode = (project.findProperty("versionCode")?.toString()
-    ?: project.findProperty("APP_VERSION_CODE")?.toString())?.toIntOrNull() ?: 151
+    ?: project.findProperty("APP_VERSION_CODE")?.toString())?.toIntOrNull() ?: 152
 val renderToken = System.getenv("MOTIONSTUDIO_RENDER_TOKEN") ?: ""
 val encodedRenderToken = Base64.getEncoder().encodeToString(renderToken.toByteArray(Charsets.UTF_8))
 

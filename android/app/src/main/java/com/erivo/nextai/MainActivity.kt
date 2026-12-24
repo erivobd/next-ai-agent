@@ -24,13 +24,13 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.android.gms.tasks.Tasks
 
 class MainActivity : Activity() {
-    private val bg = Color.rgb(8, 13, 25)
-    private val panel = Color.rgb(17, 25, 43)
-    private val panel2 = Color.rgb(23, 34, 55)
-    private val lime = Color.rgb(190, 255, 75)
-    private val cyan = Color.rgb(73, 218, 229)
-    private val muted = Color.rgb(145, 160, 184)
-    private val white = Color.rgb(241, 246, 255)
+    private val bg = Color.rgb(0, 31, 24)
+    private val panel = Color.rgb(7, 48, 38)
+    private val panel2 = Color.rgb(12, 61, 49)
+    private val lime = Color.rgb(218, 242, 0)
+    private val cyan = Color.rgb(169, 198, 176)
+    private val muted = Color.rgb(151, 178, 166)
+    private val white = Color.rgb(240, 247, 237)
     private val apiBase = "https://delicate-resonance-b996next-ai-render-gateway.rdridoybd.workers.dev"
     private val executor = Executors.newSingleThreadExecutor()
     private val handler = Handler(Looper.getMainLooper())
@@ -129,12 +129,12 @@ class MainActivity : Activity() {
         page.addView(rowHeader())
         page.addView(space(18))
         val hero = card()
-        hero.addView(kicker("YOUR CREATIVE WORKSPACE", lime))
+        hero.addView(kicker("NEXT AI  /  CREATIVE STUDIO", lime))
         hero.addView(text("Make something\nextraordinary.", 30f, white, true))
         hero.addView(space(8))
-        hero.addView(text("তোমার আইডিয়া থেকে তৈরি হবে সম্পূর্ণ ভিডিও।", 14f, muted))
+        hero.addView(text("অডিও বা স্ক্রিপ্ট দাও, স্টাইল বেছে নাও। বাকিটা AI সামলাবে।", 14f, muted))
         hero.addView(space(18))
-        val cta = action("＋   নতুন ভিডিও তৈরি করো", lime, bg) { showTab("Create") }
+        val cta = action("＋   অ্যানিমেশন বানাও", lime, bg) { showTab("Create") }
         hero.addView(cta)
         page.addView(hero)
         page.addView(space(14))
@@ -144,18 +144,18 @@ class MainActivity : Activity() {
         stats.addView(statCard("AI", "AI Studio", "Ideas to video"), LinearLayout.LayoutParams(0, -2, 1f))
         page.addView(stats)
         page.addView(space(22))
-        page.addView(sectionTitle("Quick actions", "তোমার কাজ শুরু করো"))
+        page.addView(sectionTitle("তৈরি শুরু করো", "তোমার পরের ভিডিওর জন্য একটি পথ বেছে নাও"))
         page.addView(space(10))
-        page.addView(quickAction("✦", "AI দিয়ে আইডিয়া তৈরি", "নতুন ভিডিওর বিষয় খুঁজে নাও") { showTab("AI Chat") })
+        page.addView(quickAction("✦", "AI Studio", "অডিও, স্ক্রিপ্ট ও স্টাইল দিয়ে ভিডিও বানাও") { showTab("AI Chat") })
         page.addView(space(8))
-        page.addView(quickAction("▣", "আমার Projects", "তৈরি হওয়া কাজ ও Render status") { showTab("Projects") })
+        page.addView(quickAction("▣", "Template Library", "তোমার পছন্দের ভিডিও ডিজাইন বেছে নাও") { showTab("Projects") })
         page.addView(space(20))
-        page.addView(sectionTitle("Workspace status", "Backend connection"))
+        page.addView(sectionTitle("Cloud workspace", "তোমার মিডিয়া ও রেন্ডার সার্ভিস"))
         page.addView(space(10))
         val info = card()
         info.addView(rowText("Render engine", "GitHub Actions", lime))
         info.addView(space(10))
-        info.addView(rowText("Cloud storage", "Setup verification pending", muted))
+        info.addView(rowText("Cloudflare", "Connection setup", lime))
         info.addView(space(10))
         info.addView(text("নোট: সার্ভার সংযোগ যাচাই না হওয়া পর্যন্ত কোনো Render-কে সম্পন্ন দেখানো হবে না।", 12f, muted))
         page.addView(info)
@@ -179,10 +179,10 @@ class MainActivity : Activity() {
     }
 
     private fun createPage() {
-        page.addView(pageHeading("Create project", "তোমার পরের ভিডিওটি তৈরি করো"))
+        page.addView(pageHeading("অ্যানিমেশন বানাও", "দুইভাবে শুরু করা যায়। যেটা সহজ লাগে সেটাই বেছে নাও।"))
         page.addView(space(16))
         val form = card()
-        form.addView(kicker("01  /  PROJECT DETAILS", cyan))
+        form.addView(kicker("01  /  PROJECT DETAILS", lime))
         topic = input("ভিডিওর বিষয় বা Topic", false)
         script = input("সম্পূর্ণ Script এখানে পেস্ট করো", true)
         channel = input("Channel name", false)
@@ -198,7 +198,7 @@ class MainActivity : Activity() {
         page.addView(form)
         page.addView(space(12))
         val media = card()
-        media.addView(kicker("02  /  MEDIA INPUTS", cyan))
+        media.addView(kicker("02  /  MEDIA INPUTS", lime))
         media.addView(text("Voice, music ও footage যোগ করো", 17f, white, true))
         media.addView(space(6))
         voice = input("Voice-over URL (optional)", false)
@@ -216,7 +216,7 @@ class MainActivity : Activity() {
         page.addView(media)
         page.addView(space(12))
         val render = card()
-        render.addView(kicker("03  /  RENDER", lime))
+        render.addView(kicker("03  /  GENERATE", lime))
         render.addView(text("Ready to create?", 20f, white, true))
         render.addView(space(8))
         status = text("Topic ও Script দিলে Render request পাঠাতে পারবে।", 13f, muted)
@@ -232,7 +232,7 @@ class MainActivity : Activity() {
     }
 
     private fun projectsPage() {
-        page.addView(pageHeading("My projects", "তোমার কাজের লাইব্রেরি"))
+        page.addView(pageHeading("আমার Projects", "তোমার সব ভিডিও ও Render-এর অবস্থা"))
         page.addView(space(16))
         val active = card()
         active.addView(kicker("LATEST RENDER", cyan))
@@ -254,7 +254,7 @@ class MainActivity : Activity() {
     }
 
     private fun chatPage() {
-        page.addView(pageHeading("AI creative assistant", "আইডিয়া, স্ক্রিপ্ট ও পরিকল্পনা"))
+        page.addView(pageHeading("AI Director", "তোমার ভিডিওর পরিকল্পনা তৈরি করো"))
         page.addView(space(16))
         val box = card()
         box.addView(kicker("NEXT AI  /  ASSISTANT", cyan))
@@ -343,10 +343,10 @@ class MainActivity : Activity() {
     }
 
     private fun settingsPage() {
-        page.addView(pageHeading("Settings", "অ্যাপ ও সংযোগ নিয়ন্ত্রণ"))
+        page.addView(pageHeading("Cloudflare Setup", "একবার সংযোগ করো, এরপর স্বয়ংক্রিয়ভাবে ব্যবহার করো"))
         page.addView(space(16))
         val account = card()
-        account.addView(kicker("SECURE ACCOUNT", cyan))
+        account.addView(kicker("ACCOUNT  /  SECURITY", lime))
         account.addView(text("Firebase account", 19f, white, true))
         account.addView(space(8))
         account.addView(text(FirebaseAuth.getInstance().currentUser?.email ?: "Signed in", 13f, muted))
@@ -360,7 +360,7 @@ class MainActivity : Activity() {
         page.addView(account)
         page.addView(space(12))
         val about = card()
-        about.addView(text("Next AI Studio", 18f, white, true))
+        about.addView(text("Cloudflare connection", 18f, white, true))
         about.addView(space(6))
         about.addView(text("Firebase Authentication • Dark creative workspace\nBuild: 0.3.0", 13f, muted))
         page.addView(about)

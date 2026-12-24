@@ -23,7 +23,7 @@ const EditorialBackdrop: React.FC<{ children: React.ReactNode }> = ({ children }
     <AbsoluteFill
       style={{
         background: 'radial-gradient(circle at 50% 35%, #1E293B 0%, #0F172A 60%, #020617 100%)',
-        fontFamily: '"Hind Siliguri", "Noto Sans Bengali", sans-serif',
+        fontFamily: '"Hind Siliguri", "Noto Sans Bengali", "Noto Sans", sans-serif',
         color: '#F8FAFC',
         overflow: 'hidden',
       }}

@@ -57,7 +57,7 @@ private val AI_OPTIONS = listOf(
 )
 
 @Composable
-fun HomeScreen(audioName: String, audioDuration: Double, aspectRatio: String, selectedStyle: EditingStyle, scriptHint: String, onScriptChange: (String) -> Unit, onPickAudio: () -> Unit, onPickZip: () -> Unit, onToggleAspect: () -> Unit, onGoStyles: () -> Unit, onGoCreate: () -> Unit, onGoEditor: () -> Unit, onSelectStyle: (String) -> Unit) {
+fun HomeScreen(audioName: String, audioDuration: Double, aspectRatio: String, selectedStyle: EditingStyle, scriptHint: String, onScriptChange: (String) -> Unit, onPickAudio: () -> Unit, onPickZip: () -> Unit, onToggleAspect: () -> Unit, onGoStyles: () -> Unit, onGoCreate: () -> Unit, onGoEditor: () -> Unit, onSelectStyle: (String) -> Unit, project: ParsedLoomProject, loomText: String, audioUri: Uri?, mediaFiles: Map<String, File>, sourceZipFile: File?, bgmFile: File?, galleryRefreshKey: Int, onToggleAlt: (String) -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Card(shape = RoundedCornerShape(24.dp), border = BorderStroke(1.dp, ForestBorder), colors = CardDefaults.cardColors(containerColor = ForestCard)) {
             Column(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(Color(0xFF10382B), ForestSurface))).padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -95,17 +95,7 @@ fun HomeScreen(audioName: String, audioDuration: Double, aspectRatio: String, se
                 StylePreviewCard(style, style.id == selectedStyle.id, { onSelectStyle(style.id) }, Modifier.width(142.dp), true)
             }
         }
-        Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = ForestSurface), border = BorderStroke(1.dp, ForestBorder)) {
-            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("রেন্ডার করা ভিডিও (MP4)", color = NeonLime, fontWeight = FontWeight.Bold)
-                Text("তোমার ক্লাউডে তৈরি ভিডিওগুলো এখানে দেখা ও ডাউনলোড করা যাবে।", color = MutedMint, fontSize = 12.sp)
-                OutlinedButton(onClick = onGoEditor, modifier = Modifier.fillMaxWidth(), border = BorderStroke(1.dp, NeonLime)) {
-                    Icon(Icons.Rounded.VideoLibrary, null, tint = NeonLime)
-                    Spacer(Modifier.width(8.dp))
-                    Text("MP4 গ্যালারি খুলুন", color = NeonLime)
-                }
-            }
-        }
+        EditorScreen(project, selectedStyle, aspectRatio, loomText, audioUri, mediaFiles, sourceZipFile, bgmFile, galleryRefreshKey, onSelectStyle, onToggleAlt)
         Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = ForestSurface), border = BorderStroke(1.dp, ForestBorder)) {
             Column(Modifier.padding(16.dp)) { Text("স্ক্রিপ্ট (ঐচ্ছিক)", fontWeight = FontWeight.Bold); Spacer(Modifier.height(8.dp)); OutlinedTextField(scriptHint, onScriptChange, modifier = Modifier.fillMaxWidth(), minLines = 3, maxLines = 5, placeholder = { Text("স্ক্রিপ্ট এখানে পেস্ট করো...", color = MutedMint) }) }
         }
@@ -142,6 +132,107 @@ fun StylePreviewCard(style: EditingStyle, selected: Boolean, onClick: () -> Unit
                 if (selected) Icon(Icons.Rounded.CheckCircle, null, tint = NeonLime, modifier = Modifier.align(Alignment.TopEnd).size(20.dp))
             }
             Column(Modifier.padding(9.dp)) { Text(style.bnName, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1); if (!compact) Text(style.badge, color = MutedMint, fontSize = 10.sp) }
+        }
+    }
+}
+
+@Composable
+fun LibraryScreen(refreshKey: Int) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var videos by remember { mutableStateOf<List<RenderedVideo>>(emptyList()) }
+    var loading by remember { mutableStateOf(false) }
+    var pendingDelete by remember { mutableStateOf<RenderedVideo?>(null) }
+    var confirmDeleteAll by remember { mutableStateOf(false) }
+    var deleting by remember { mutableStateOf(false) }
+    fun localFile(video: RenderedVideo) = File(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS), "MotionStudio/${video.name}")
+    suspend fun refresh() { loading = true; videos = runCatching { CloudRenderer.fetchRenderedVideos() }.getOrDefault(emptyList()); loading = false }
+    LaunchedEffect(refreshKey) { refresh() }
+
+    if (pendingDelete != null) AlertDialog(
+        onDismissRequest = { if (!deleting) pendingDelete = null }, containerColor = ForestSurface,
+        title = { Text("ভিডিও মুছে ফেলবে?", color = Color.White) },
+        text = { Text("এই ভিডিওটি রিলিজ থেকে মুছবে?", color = MutedMint) },
+        confirmButton = { TextButton(enabled = !deleting, onClick = {
+            val item = pendingDelete ?: return@TextButton
+            scope.launch {
+                deleting = true
+                runCatching { CloudRenderer.deleteRenderedVideo(item.assetId) }.onSuccess {
+                    localFile(item).delete(); videos = videos.filterNot { it.assetId == item.assetId }
+                    Toast.makeText(context, "ভিডিও মুছে ফেলা হয়েছে", Toast.LENGTH_SHORT).show()
+                }.onFailure { Toast.makeText(context, it.message ?: "মুছতে ব্যর্থ", Toast.LENGTH_LONG).show() }
+                deleting = false; pendingDelete = null
+            }
+        }) { Text(if (deleting) "মুছছে..." else "মুছে ফেলো", color = Color(0xFFFF7777)) } },
+        dismissButton = { TextButton(enabled = !deleting, onClick = { pendingDelete = null }) { Text("বাতিল", color = MutedMint) } }
+    )
+    if (confirmDeleteAll) AlertDialog(
+        onDismissRequest = { if (!deleting) confirmDeleteAll = false }, containerColor = ForestSurface,
+        title = { Text("সব ভিডিও মুছে ফেলবে?", color = Color.White) },
+        text = { Text("রিলিজ থেকে সব ভিডিও মুছে ফেলতে চাও?", color = MutedMint) },
+        confirmButton = { TextButton(enabled = !deleting, onClick = {
+            scope.launch {
+                deleting = true
+                val snapshot = videos
+                runCatching { CloudRenderer.deleteAllRenderedVideos(snapshot.map { it.assetId }) }.onSuccess { count ->
+                    snapshot.forEach { localFile(it).delete() }; videos = emptyList()
+                    Toast.makeText(context, "$countটি ভিডিও মুছে ফেলা হয়েছে", Toast.LENGTH_LONG).show()
+                }.onFailure { Toast.makeText(context, it.message ?: "সব ভিডিও মুছতে ব্যর্থ", Toast.LENGTH_LONG).show() }
+                deleting = false; confirmDeleteAll = false; refresh()
+            }
+        }) { Text(if (deleting) "মুছছে..." else "সব মুছে ফেলো", color = Color(0xFFFF7777)) } },
+        dismissButton = { TextButton(enabled = !deleting, onClick = { confirmDeleteAll = false }) { Text("বাতিল", color = MutedMint) } }
+    )
+
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("লাইব্রেরি", Modifier.weight(1f), color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black)
+            IconButton(onClick = { scope.launch { refresh() } }, enabled = !loading) {
+                if (loading) CircularProgressIndicator(Modifier.size(18.dp), color = NeonLime, strokeWidth = 2.dp)
+                else Icon(Icons.Rounded.Refresh, "রিফ্রেশ", tint = NeonLime)
+            }
+            OutlinedButton(onClick = { confirmDeleteAll = true }, enabled = videos.isNotEmpty() && !deleting,
+                border = BorderStroke(1.dp, Color(0xFFFF7777)), contentPadding = PaddingValues(horizontal = 9.dp, vertical = 5.dp),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFFF7777))) { Text("সব মুছুন", fontSize = 11.sp) }
+        }
+        if (videos.isEmpty()) Text(if (loading) "GitHub Release থেকে ভিডিও আনা হচ্ছে..." else "এখনো কোনো MP4 নেই। Home থেকে ক্লাউড রেন্ডার শুরু করো।", color = MutedMint)
+        videos.forEach { video ->
+            val file = localFile(video)
+            Card(colors = CardDefaults.cardColors(containerColor = ForestSurface), border = BorderStroke(1.dp, ForestBorder), shape = RoundedCornerShape(18.dp)) {
+                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(video.name, color = Color.White, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis, fontSize = 13.sp)
+                            Text(String.format(Locale.US, "%.2f MB • %s", video.sizeMb, video.updatedAt.replace("T", " ").substringBefore(".")), color = MutedMint, fontSize = 11.sp)
+                        }
+                        IconButton(onClick = { pendingDelete = video }, enabled = !deleting) { Icon(Icons.Rounded.Delete, "মুছুন", tint = Color(0xFFFF7777)) }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Button(onClick = {
+                            val ok = CloudRenderer.downloadMp4ToDevice(context, video.downloadUrl, video.name)
+                            Toast.makeText(context, if (ok) "ডাউনলোড শুরু হয়েছে" else "ডাউনলোড শুরু করা যায়নি", Toast.LENGTH_LONG).show()
+                        }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = NeonLime, contentColor = ForestBg)) {
+                            Icon(Icons.Rounded.Download, null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text("ডাউনলোড", fontSize = 11.sp)
+                        }
+                        if (file.exists()) {
+                            OutlinedButton(onClick = {
+                                runCatching {
+                                    val uri = androidx.core.content.FileProvider.getUriForFile(context, context.packageName + ".fileprovider", file)
+                                    context.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, "video/mp4").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION))
+                                }.onFailure { Toast.makeText(context, "প্লেয়ার খোলা যায়নি", Toast.LENGTH_SHORT).show() }
+                            }, contentPadding = PaddingValues(horizontal = 9.dp, vertical = 8.dp)) { Text("প্লে", fontSize = 11.sp) }
+                            OutlinedButton(onClick = {
+                                runCatching {
+                                    val uri = androidx.core.content.FileProvider.getUriForFile(context, context.packageName + ".fileprovider", file)
+                                    val send = Intent(Intent.ACTION_SEND).setType("video/mp4").putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                    context.startActivity(Intent.createChooser(send, "ভিডিও শেয়ার"))
+                                }.onFailure { Toast.makeText(context, "শেয়ার করা যায়নি", Toast.LENGTH_SHORT).show() }
+                            }, contentPadding = PaddingValues(horizontal = 9.dp, vertical = 8.dp)) { Text("শেয়ার", fontSize = 11.sp) }
+                        }
+                    }
+                }
+            }
         }
     }
 }

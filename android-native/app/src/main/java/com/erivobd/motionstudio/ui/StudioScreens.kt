@@ -422,7 +422,7 @@ fun EditorScreen(project: ParsedLoomProject, selectedStyle: EditingStyle, aspect
                             message = "প্রজেক্ট ZIP প্রস্তুত হচ্ছে..."
                             try {
                                 val job = CloudRenderer.uploadAndTriggerRender(
-                                    context, loomText, selectedStyle.id, aspectRatio, context.getSharedPreferences("motionstudio_settings", Context.MODE_PRIVATE).getBoolean("show_captions", true), audioUri, sourceZipFile, bgmFile, mediaFiles
+                                    context, loomText, selectedStyle.id, aspectRatio, runCatching { context.getSharedPreferences("motionstudio_settings", Context.MODE_PRIVATE).getBoolean("show_captions", true) }.getOrDefault(true), audioUri, sourceZipFile, bgmFile, mediaFiles
                                 ) { status -> scope.launch { message = status } }
                                 message = "কিউতে আছে..."
                                 val rendered = CloudRenderer.pollRenderJob(context, job.jobId) { status -> scope.launch { message = status } }

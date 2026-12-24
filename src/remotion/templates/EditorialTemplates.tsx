@@ -8,6 +8,7 @@ interface EditorialProps {
   templateId: string;
   params: Record<string, ParamValue>;
   mediaSrc?: string;
+  styleId?: string;
 }
 
 const str = (v: ParamValue | undefined, fallback = ''): string =>
@@ -145,7 +146,7 @@ const EditorialCard: React.FC<{
   );
 };
 
-export const EditorialSceneRenderer: React.FC<EditorialProps> = ({ templateId, params, mediaSrc }) => {
+export const EditorialSceneRenderer: React.FC<EditorialProps> = ({ templateId, params, mediaSrc, styleId = 'second-look-classic' }) => {
   const frame = useCurrentFrame();
   const { fps, width, height } = useVideoConfig();
   const isVertical = height > width;

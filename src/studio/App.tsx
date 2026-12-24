@@ -13,6 +13,7 @@ import { parseLoomBundle } from '../parser/loomParser';
 import { buildDirectorPrompt } from '../prompt/directorPrompt';
 import { MainVideo } from '../remotion/MainVideo';
 import { EDITING_STYLES } from '../remotion/styles/registry';
+import { RenderPanel } from './RenderPanel';
 
 const INITIAL_DEMO_LOOM = \`@SRT
 0.000 0.450 সকালে
@@ -58,6 +59,7 @@ export const App: React.FC = () => {
   const [aspect, setAspect] = useState<'9:16' | '16:9'>('9:16');
   const [altMap, setAltMap] = useState<Record<string, boolean>>({});
   const [audioUrl, setAudioUrl] = useState<string>('');
+  const [audioFile, setAudioFile] = useState<File | null>(null);
   const [audioName, setAudioName] = useState<string>('');
   const [audioDuration, setAudioDuration] = useState<number>(15.0);
   const [copiedPrompt, setCopiedPrompt] = useState<boolean>(false);
@@ -83,6 +85,7 @@ export const App: React.FC = () => {
   const handleAudioUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    setAudioFile(file);
     if (audioUrl) URL.revokeObjectURL(audioUrl);
     const url = URL.createObjectURL(file);
     setAudioUrl(url);
@@ -293,6 +296,13 @@ export const App: React.FC = () => {
               );
             })}
           </div>
+          <RenderPanel
+            projectId={activeProject.projectId}
+            styleId={styleId}
+            aspectRatio={aspect}
+            loomText={loomText}
+            audioFile={audioFile}
+          />
         </section>
       </main>
     </div>

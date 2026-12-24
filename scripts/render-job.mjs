@@ -35,11 +35,13 @@ const lines = rawLoom.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
 let inSrt = false;
 let srtWords = 0;
 const scenes = [];
-let styleId = requestedStyleId || 'poster-collage';
+let styleId = requestedStyleId || 'second-look-classic';
+let showCaptions = true;
 if (fs.existsSync(metaPath)) {
   try {
     const meta = JSON.parse(fs.readFileSync(metaPath, 'utf8'));
     if (meta.styleId && !requestedStyleId) styleId = meta.styleId;
+    if (typeof meta.showCaptions === 'boolean') showCaptions = meta.showCaptions;
   } catch {
     // Ignore malformed meta.json and continue with the requested/default style.
   }
@@ -151,7 +153,7 @@ const enableSfx = fs.existsSync(path.join(publicDir, 'sfx', 'whoosh.wav'));
 console.log(`Bundling Remotion project for job="${jobId}" (${compositionId}, style="${styleId}", sfx=${enableSfx})...`);
 
 const bundleLocation = await bundle({ entryPoint: path.resolve('src/remotion/index.ts') });
-const inputProps = { rawLoom, styleId, audioSrc, bgmSrc, mediaManifest, enableSfx };
+const inputProps = { rawLoom, styleId, audioSrc, bgmSrc, mediaManifest, enableSfx, showCaptions };
 const composition = await selectComposition({ serveUrl: bundleLocation, id: compositionId, inputProps });
 const renderComposition = { ...composition, durationInFrames };
 console.log(`Rendering ${durationInFrames} frames (${realDurationSec.toFixed(2)}s) to ${outputLocation}...`);

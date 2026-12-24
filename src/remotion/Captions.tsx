@@ -21,6 +21,7 @@ export const Captions: React.FC<{ words: SrtWord[] }> = ({ words }) => {
     <div
       style={{
         position: 'absolute',
+        fontFamily: 'Hind Siliguri, Noto Sans Bengali, Noto Sans, sans-serif',
         bottom: isVertical ? 110 : 48,
         left: 0,
         right: 0,
@@ -48,6 +49,7 @@ export const Captions: React.FC<{ words: SrtWord[] }> = ({ words }) => {
             <span
               key={w.index}
               style={{
+                fontFamily: 'Hind Siliguri, Noto Sans Bengali, Noto Sans, sans-serif',
                 fontSize: isVertical ? 44 : 38,
                 fontWeight: 900,
                 color: isActive ? '#FACC15' : '#FFFFFF',

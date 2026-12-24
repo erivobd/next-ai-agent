@@ -9,7 +9,7 @@ export interface EditingStyleDefinition {
   id: string; name: string; badge: string; description: string; codexSummary: string;
   SceneRenderer: React.FC<StyleRendererProps>;
 }
-const editorial = (id: string): React.FC<StyleRendererProps> => (props) => <EditorialSceneRenderer {...props} styleId={id} />;
+const editorial = (id: string): React.FC<StyleRendererProps> => (props) => React.createElement(EditorialSceneRenderer, { ...props, styleId: id });
 export const EDITING_STYLES: EditingStyleDefinition[] = [
  {id:'vox-editorial',name:'ভক্স এডিটোরিয়াল',badge:'Editorial',description:'Warm dark editorial scrim, animated yellow highlighter and restrained lower-third.',codexSummary:'Vox / Johnny Harris inspired editorial documentary language',SceneRenderer:editorial('vox-editorial')},
  {id:'lemmino-noir',name:'লেমিনো নোয়ার',badge:'Cinematic Noir',description:'2.39:1 letterbox, thin tracked typography, hypnotic drift and 35mm grain.',codexSummary:'LEMMiNO / ColdFusion inspired cinematic documentary language',SceneRenderer:editorial('lemmino-noir')},

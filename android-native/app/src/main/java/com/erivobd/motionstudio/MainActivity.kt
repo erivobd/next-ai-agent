@@ -240,10 +240,14 @@ fun MotionStudioApp() {
                 }
                 OutlinedButton(onClick = { checkForUpdates(force = true); Toast.makeText(context, "আপডেট চেক করা হচ্ছে", Toast.LENGTH_SHORT).show() }, modifier = Modifier.fillMaxWidth()) { Text("আপডেট চেক করো") }
                 OutlinedButton(onClick = {
-                    val before = context.cacheDir.walkTopDown().filter { it.isFile }.sumOf { it.length() }
-                    context.cacheDir.listFiles()?.filter { it.name.startsWith("motionstudio-project-") }?.forEach { it.deleteRecursively() }
-                    val after = context.cacheDir.walkTopDown().filter { it.isFile }.sumOf { it.length() }
-                    Toast.makeText(context, "ক্যাশ পরিষ্কার: " + ((before-after).coerceAtLeast(0L) / 1048576L) + " MB", Toast.LENGTH_LONG).show()
+                    val clearedMb = runCatching {
+                        val before = context.cacheDir.walkTopDown().filter { it.isFile }.sumOf { it.length() }
+                        context.cacheDir.listFiles()?.filter { it.name.startsWith("motionstudio-project-") }
+                            ?.forEach { file -> runCatching { file.deleteRecursively() } }
+                        val after = context.cacheDir.walkTopDown().filter { it.isFile }.sumOf { it.length() }
+                        (before - after).coerceAtLeast(0L) / 1048576L
+                    }.getOrDefault(0L)
+                    Toast.makeText(context, "ক্যাশ পরিষ্কার: " + clearedMb + " MB", Toast.LENGTH_LONG).show()
                 }, modifier = Modifier.fillMaxWidth()) { Text("ক্যাশ ক্লিয়ার করো") }
                 Spacer(Modifier.height(20.dp))
             }

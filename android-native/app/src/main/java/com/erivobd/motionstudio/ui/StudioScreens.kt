@@ -176,7 +176,7 @@ fun LibraryScreen(refreshKey: Int) {
                 val snapshot = videos
                 runCatching { CloudRenderer.deleteAllRenderedVideos(snapshot.map { it.assetId }) }.onSuccess { count ->
                     snapshot.forEach { localFile(it).delete() }; videos = emptyList()
-                    Toast.makeText(context, "$countটি ভিডিও মুছে ফেলা হয়েছে", Toast.LENGTH_LONG).show()
+                    Toast.makeText(context, "${count}টি ভিডিও মুছে ফেলা হয়েছে", Toast.LENGTH_LONG).show()
                 }.onFailure { Toast.makeText(context, it.message ?: "সব ভিডিও মুছতে ব্যর্থ", Toast.LENGTH_LONG).show() }
                 deleting = false; confirmDeleteAll = false; refresh()
             }

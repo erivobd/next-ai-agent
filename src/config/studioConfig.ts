@@ -1,5 +1,5 @@
 export const STUDIO_CONFIG = {
-  appVersion: '1.0.0',
+  appVersion: import.meta.env.VITE_APP_VERSION || '1.0.0',
   repoOwner: 'erivobd',
   repoName: 'next-ai-agent',
   renderWorkflowUrl:

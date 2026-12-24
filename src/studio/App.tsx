@@ -6,6 +6,7 @@ import {buildDirectorPrompt} from '../prompt/directorPrompt';
 import {MainVideo} from '../remotion/MainVideo';
 import {EDITING_STYLES} from '../remotion/styles/registry';
 import {RenderPanel} from './RenderPanel';
+import {UpdateBanner} from './UpdateBanner';
 import {StyleGallery} from './StyleGallery';
 
 const INITIAL_DEMO_LOOM = `@SRT
@@ -82,6 +83,7 @@ const button='glow-lime inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-[
 const panel='rounded-2xl bg-[#0A241C] border border-[#163D31] p-5';
 return <div className="min-h-screen bg-[#061A14] text-white flex flex-col">
 <header className="sticky top-0 z-30 border-b border-[#14392E] bg-[#061A14]/95 backdrop-blur px-4 py-3"><div className="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-3"><button type="button" onClick={()=>setStep(1)} className="flex items-center gap-2"><span className="w-8 h-8 rounded-lg bg-[#D9F91A] text-[#061A14] flex items-center justify-center"><Film className="w-4 h-4"/></span><span className="font-black">Motion<span className="text-[#D9F91A]">Studio</span></span></button><nav className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">{steps.map(s=><button key={s.id} type="button" onClick={()=>setStep(s.id)} className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold whitespace-nowrap shrink-0 ${step===s.id?'bg-white text-[#061A14]':step>s.id?'bg-[#0E3126] text-[#D9F91A] border border-[#1E5342]':'bg-[#09221B] text-[#7DA094] border border-[#14392E]'}`}><span className="w-4 h-4 rounded-full bg-[#14392E] flex items-center justify-center text-[10px]">{step>s.id?'✓':s.id}</span>{s.label}</button>)}</nav></div></header>
+<UpdateBanner />
 <main className="flex-1 w-full max-w-5xl mx-auto px-4 py-6">
 {step===1&&<div key={step} className="space-y-5 animate-step"><div className="flex flex-wrap items-end justify-between"><div><h1 className="text-2xl font-black">নতুন ভিডিও</h1><p className="text-sm text-[#8BA89E]">ভয়েস দাও, সাইজ আর স্টাইল বাছো। বাকিটা AI সাজিয়ে দেবে।</p></div><button onClick={()=>setStep(4)} className="text-xs font-bold text-[#D9F91A]">ডেমো দিয়ে সরাসরি এডিটর দেখো →</button></div>
 <section className={panel}><div className="flex justify-between"><div><h2 className="font-bold">ভয়েস-ওভার</h2><p className="text-xs text-[#8BA89E]">MP3, WAV, M4A</p></div><span className="text-xs text-[#D9F91A]">{audioDuration.toFixed(1)} সেকেন্ড</span></div><label className="mt-4 cursor-pointer flex flex-col items-center gap-2 rounded-xl border border-dashed border-[#245A49] bg-[#071D16] py-7"><Upload/><b className="text-sm">{audioName||'অডিও ফাইল আপলোড করো'}</b><span className="text-xs text-[#8BA89E]">ফাইল বাছাই করতে ট্যাপ করো</span><input type="file" accept="audio/*" onChange={handleAudioUpload} className="hidden"/></label></section>

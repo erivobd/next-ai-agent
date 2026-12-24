@@ -1,0 +1,147 @@
+name: Build Signed Android APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release version (e.g. 1.0.0)'
+        required: true
+        default: '1.0.0'
+      publish_release:
+        description: 'Publish APK to GitHub Releases for In-App Updater'
+        required: true
+        default: true
+        type: boolean
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Resolve version
+        id: ver
+        shell: bash
+        run: |
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            VER="${GITHUB_REF_NAME#v}"
+          else
+            VER="${{ inputs.version || '1.0.0' }}"
+          fi
+          if [[ ! "$VER" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Version must use semantic format X.Y.Z (received: $VER)" >&2
+            exit 1
+          fi
+          echo "version=$VER" >> "$GITHUB_OUTPUT"
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Build web assets
+        env:
+          VITE_RENDER_BRIDGE_URL: ${{ vars.VITE_RENDER_BRIDGE_URL }}
+          VITE_APP_VERSION: ${{ steps.ver.outputs.version }}
+        run: npm run build
+
+      - name: Generate Android project and icons
+        run: |
+          sudo apt-get update && sudo apt-get install -y librsvg2-bin
+          rsvg-convert -w 1024 -h 1024 assets/icon.svg -o assets/icon-only.png
+          cp assets/icon-only.png assets/icon-foreground.png
+          rsvg-convert -w 2732 -h 2732 assets/icon.svg -o assets/splash.png
+          if [ ! -d "android" ]; then
+            npx cap add android
+          fi
+          npx cap sync android
+          python3 - <<'PY'
+          import os, re
+          from pathlib import Path
+          version = os.environ["APP_VERSION"]
+          major, minor, patch = (int(part) for part in version.split("."))
+          version_code = major * 10000 + minor * 100 + patch
+          gradle = Path("android/app/build.gradle")
+          source = gradle.read_text()
+          source, count_code = re.subn(r"versionCode\s+\d+", f"versionCode {version_code}", source, count=1)
+          source, count_name = re.subn(r"versionName\s+['\"][^'\"]+['\"]", f'versionName "{version}"', source, count=1)
+          if not count_code or not count_name:
+              raise SystemExit("Could not set Android versionCode/versionName in app/build.gradle")
+          gradle.write_text(source)
+          PY
+          npx @capacitor/assets generate --android --iconBackgroundColor '#061A14' --splashBackgroundColor '#061A14'
+        env:
+          APP_VERSION: ${{ steps.ver.outputs.version }}
+
+      - name: Verify permanent signing secrets
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [[ -z "$KEYSTORE_B64" || -z "$KEYSTORE_PASS" || -z "$KEY_ALIAS" || -z "$KEY_PASS" ]]; then
+            echo "::error::Set ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS and ANDROID_KEY_PASSWORD repository secrets. A permanent signing key is required so future in-app APK updates install over the existing app."
+            exit 1
+          fi
+
+      - name: Build release APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleRelease
+
+      - name: Align and Sign APK
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          APP_VERSION: ${{ steps.ver.outputs.version }}
+        run: |
+          BUILD_TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
+          UNSIGNED="android/app/build/outputs/apk/release/app-release-unsigned.apk"
+          mkdir -p out-apk
+          "$BUILD_TOOLS/zipalign" -v -p 4 "$UNSIGNED" out-apk/aligned.apk
+
+          echo "$KEYSTORE_B64" | base64 -d > release.keystore
+          OUT_APK="out-apk/MotionStudio-v${APP_VERSION}.apk"
+          "$BUILD_TOOLS/apksigner" sign \
+            --ks release.keystore \
+            --ks-key-alias "$KEY_ALIAS" \
+            --ks-pass "pass:$KEYSTORE_PASS" \
+            --key-pass "pass:$KEY_PASS" \
+            --out "$OUT_APK" \
+            out-apk/aligned.apk
+
+          "$BUILD_TOOLS/apksigner" verify "$OUT_APK"
+          rm -f release.keystore out-apk/aligned.apk
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MotionStudio-v${{ steps.ver.outputs.version }}-apk
+          path: out-apk/*.apk
+          retention-days: 14
+
+      - name: Publish GitHub Release
+        if: ${{ github.event_name == 'push' || inputs.publish_release == true }}
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.ver.outputs.version }}
+          name: Motion Studio v${{ steps.ver.outputs.version }}
+          files: out-apk/*.apk
+          generate_release_notes: true

@@ -11,6 +11,8 @@
     "render": "node scripts/render-job.mjs"
   },
   "dependencies": {
+    "@capacitor/android": "^6.2.0",
+    "@capacitor/core": "^6.2.0",
     "@remotion/cli": "4.0.220",
     "@remotion/player": "4.0.220",
     "lucide-react": "^0.460.0",
@@ -19,6 +21,8 @@
     "remotion": "4.0.220"
   },
   "devDependencies": {
+    "@capacitor/assets": "^3.0.5",
+    "@capacitor/cli": "^6.2.0",
     "@remotion/bundler": "4.0.220",
     "@remotion/renderer": "4.0.220",
     "@types/react": "18.3.12",

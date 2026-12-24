@@ -90,6 +90,17 @@ fun HomeScreen(audioName: String, audioDuration: Double, aspectRatio: String, se
             QuickCard(Modifier.weight(1f), selectedStyle.bnName, "১০টি স্টাইল", Icons.Rounded.Palette, onGoStyles)
         }
         Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = ForestSurface), border = BorderStroke(1.dp, ForestBorder)) {
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("রেন্ডার করা ভিডিও (MP4)", color = NeonLime, fontWeight = FontWeight.Bold)
+                Text("তোমার ক্লাউডে তৈরি ভিডিওগুলো এখানে দেখা ও ডাউনলোড করা যাবে।", color = MutedMint, fontSize = 12.sp)
+                OutlinedButton(onClick = onGoEditor, modifier = Modifier.fillMaxWidth(), border = BorderStroke(1.dp, NeonLime)) {
+                    Icon(Icons.Rounded.VideoLibrary, null, tint = NeonLime)
+                    Spacer(Modifier.width(8.dp))
+                    Text("MP4 গ্যালারি খুলুন", color = NeonLime)
+                }
+            }
+        }
+        Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = ForestSurface), border = BorderStroke(1.dp, ForestBorder)) {
             Column(Modifier.padding(16.dp)) { Text("স্ক্রিপ্ট (ঐচ্ছিক)", fontWeight = FontWeight.Bold); Spacer(Modifier.height(8.dp)); OutlinedTextField(scriptHint, onScriptChange, modifier = Modifier.fillMaxWidth(), minLines = 3, maxLines = 5, placeholder = { Text("স্ক্রিপ্ট এখানে পেস্ট করো...", color = MutedMint) }) }
         }
     }
@@ -269,7 +280,7 @@ fun EditorScreen(project: ParsedLoomProject, selectedStyle: EditingStyle, aspect
         Card(colors = CardDefaults.cardColors(containerColor = ForestSurface), border = BorderStroke(1.dp, ForestBorder), shape = RoundedCornerShape(20.dp)) {
             Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text("ক্লাউড MP4 রেন্ডার ও ডাউনলোড", color = NeonLime, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    Text("রেন্ডার করা ভিডিও (MP4)", color = NeonLime, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                     IconButton(
                         onClick = {
                             scope.launch {

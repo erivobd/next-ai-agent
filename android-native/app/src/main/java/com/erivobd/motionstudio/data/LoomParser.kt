@@ -204,7 +204,10 @@ Create a complete downloadable ZIP named project.zip, ready for MotionStudio v2.
 - Include loom.txt, meta.json, audio.mp3, optional bgm.mp3 and media/.
 - Transcribe every spoken word in order with millisecond-accurate start/end times in @SRT ... @ENDSRT using start|end|word.
 - Create continuous @LOOM v1 scenes with sceneId|start|end|templateId|headline|subtext|extra|mediaPath and an @ALT backup for every scene.
-- Use authentic or clearly illustrative high-resolution media/S<n>.jpg or media/S<n>.mp4. No watermarks, repeated assets, blank media, raw template IDs, channel labels, chapter labels, or production notes on the rendered canvas.
+- Media mix is mandatory: use copyright-free HD stock/archival VIDEO clips for 30–50% of scenes, sourced from Pexels, Pixabay, Wikimedia Commons, NASA, Internet Archive or equivalent public-domain/CC sources. Download and include these clips inside project.zip as media/S1.mp4, media/S2.mp4, etc., matching the scene IDs.
+- For the remaining 50–70% of scenes, create distinct high-resolution AI-generated still images and include them as media/S<n>.jpg (or .png). Do not use a still image in place of an available relevant stock video for the required 30–50% video share.
+- Include a copyright-free background music file named bgm.mp3 at the ZIP root. Keep the narration as audio.mp3. Ensure project.zip physically contains loom.txt, meta.json, audio.mp3, bgm.mp3, and the media/ folder with the referenced MP4/JPG assets. Never provide only URLs or instructions instead of the actual media files.
+- No watermarks, repeated assets, blank media, raw template IDs, channel labels, chapter labels, or production notes on the rendered canvas.
 - Choose visual direction: "$styleName". Supported styles: vox-editorial (warm editorial highlighter), lemmino-noir (2.39:1 cinematic noir), magnates-cinema (dark gold/crimson stats), kurz-motion (midnight indigo glass), fern-investigative (teal/amber dossier), second-look-classic (clean Bengali documentary).
 - Render aspect ratio: "$aspectRatio". Captions preference: ${if (showCaptions) "ON" else "OFF"}.
 - meta.json must include exactly these keys: {"styleId":"$styleName","aspectRatio":"$aspectRatio","showCaptions":$showCaptions}.

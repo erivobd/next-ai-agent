@@ -55,11 +55,18 @@ object ZipProjectImporter {
             val loomText = loomFile.readText(Charsets.UTF_8)
             var styleId: String? = null
             var aspectRatio: String? = null
+            var metaDurationSec: Double? = null
             allFiles.firstOrNull { it.name.equals("meta.json", ignoreCase = true) }?.let { metaFile ->
                 runCatching {
                     val json = JSONObject(metaFile.readText(Charsets.UTF_8))
                     styleId = json.optString("styleId").takeIf { it.isNotBlank() }
                     aspectRatio = json.optString("aspectRatio").takeIf { it.isNotBlank() }
+                    val rawDuration = json.opt("duration") ?: json.opt("durationSec")
+                    metaDurationSec = when (rawDuration) {
+                        is Number -> rawDuration.toDouble()
+                        is String -> rawDuration.toDoubleOrNull()
+                        else -> null
+                    }?.takeIf { it > 0.0 }
                 }
             }
             val audioFile = allFiles.firstOrNull { f ->
@@ -78,6 +85,15 @@ object ZipProjectImporter {
                 } catch (_: Exception) {
                 } finally { runCatching { mmr.release() } }
             }
+            val parsedLoom = LoomParser.parse(loomText)
+            val lastSceneEnd = parsedLoom.scenes.maxOfOrNull { it.endSec }?.takeIf { it > 0.0 }
+            if (audioDurationSec == null || audioDurationSec!! <= 0.0) {
+                audioDurationSec = metaDurationSec ?: lastSceneEnd
+            }
+            if ((audioFile != null || parsedLoom.scenes.isNotEmpty()) && (audioDurationSec == null || audioDurationSec!! <= 0.0)) {
+                audioDurationSec = lastSceneEnd ?: 5.0
+            }
+
             val mediaFiles = linkedMapOf<String, File>()
             val mediaExts = setOf("jpg", "jpeg", "png", "webp", "mp4")
             for (f in allFiles) {

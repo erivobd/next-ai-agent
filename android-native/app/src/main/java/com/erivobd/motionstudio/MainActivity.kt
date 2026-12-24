@@ -53,7 +53,6 @@ fun MotionStudioApp() {
     val scope = rememberCoroutineScope()
     var tab by remember { mutableIntStateOf(0) }
     var settingsOpen by remember { mutableStateOf(false) }
-    var settingsOpen by remember { mutableStateOf(false) }
     var galleryRefreshKey by remember { mutableIntStateOf(0) }
     var styleId by remember { mutableStateOf(StudioCatalog.styles.first().id) }
     val settingsPrefs = remember { context.getSharedPreferences("motionstudio_settings", android.content.Context.MODE_PRIVATE) }
@@ -210,31 +209,6 @@ fun MotionStudioApp() {
                 ) { Text("পরে করব", color = Color(0xFFD5E7DE)) }
             }
         )
-    }
-
-    if (settingsOpen) {
-        ModalBottomSheet(onDismissRequest = { settingsOpen = false }, containerColor = ForestSurface) {
-            Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("সেটিংস", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black)
-                Text("অ্যাপ ভার্সন: v2.0.0", color = MutedMint)
-                Text("ডিফল্ট ভিডিও অনুপাত", color = MutedMint)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("16:9", "9:16").forEach { value -> FilterChip(selected = ratio == value, onClick = { ratio = value }, label = { Text(value) }) }
-                }
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text("ক্যাপশন দেখাও", color = Color.White, modifier = Modifier.weight(1f))
-                    Switch(checked = showCaptions, onCheckedChange = { showCaptions = it })
-                }
-                OutlinedButton(onClick = { checkForUpdates(force = true); Toast.makeText(context, "আপডেট চেক করা হচ্ছে", Toast.LENGTH_SHORT).show() }, modifier = Modifier.fillMaxWidth()) { Text("আপডেট চেক করো") }
-                OutlinedButton(onClick = {
-                    val before = context.cacheDir.walkTopDown().filter { it.isFile }.sumOf { it.length() }
-                    context.cacheDir.listFiles()?.filter { it.name.startsWith("motionstudio-project-") }?.forEach { it.deleteRecursively() }
-                    val after = context.cacheDir.walkTopDown().filter { it.isFile }.sumOf { it.length() }
-                    Toast.makeText(context, "ক্যাশ পরিষ্কার: " + ((before-after).coerceAtLeast(0L) / 1048576L) + " MB", Toast.LENGTH_LONG).show()
-                }, modifier = Modifier.fillMaxWidth()) { Text("ক্যাশ ক্লিয়ার করো") }
-                Spacer(Modifier.height(20.dp))
-            }
-        }
     }
 
     if (settingsOpen) {

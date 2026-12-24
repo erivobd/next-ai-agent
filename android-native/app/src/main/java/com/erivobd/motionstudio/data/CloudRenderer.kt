@@ -59,6 +59,7 @@ object CloudRenderer {
         aspectRatio: String,
         audioUri: Uri?,
         sourceZipFile: File?,
+        bgmFile: File?,
         mediaFiles: Map<String, File>
     ): File {
         if (sourceZipFile?.exists() == true && sourceZipFile.length() > 0L) return sourceZipFile
@@ -86,6 +87,11 @@ object CloudRenderer {
                     zip.closeEntry()
                 } ?: throw IllegalStateException("অডিও ফাইল পড়া যায়নি")
             }
+            if (bgmFile?.exists() == true) {
+                zip.putNextEntry(ZipEntry("bgm.${bgmFile.extension.lowercase()}"))
+                FileInputStream(bgmFile).use { it.copyTo(zip, 8192) }
+                zip.closeEntry()
+            }
             mediaFiles.forEach { (sceneId, file) ->
                 if (file.exists() && file.isFile) {
                     zip.putNextEntry(ZipEntry("media/$sceneId.${file.extension.lowercase()}"))
@@ -104,12 +110,13 @@ object CloudRenderer {
         aspectRatio: String,
         audioUri: Uri?,
         sourceZipFile: File?,
+        bgmFile: File?,
         mediaFiles: Map<String, File>,
         onStatus: (String) -> Unit
     ): RenderQueueJob = withContext(Dispatchers.IO) {
         token()
         onStatus("প্রজেক্ট ZIP প্রস্তুত হচ্ছে...")
-        val zipFile = prepareProjectZip(context, loomText, styleId, aspectRatio, audioUri, sourceZipFile, mediaFiles)
+        val zipFile = prepareProjectZip(context, loomText, styleId, aspectRatio, audioUri, sourceZipFile, bgmFile, mediaFiles)
         val jobId = "job-${System.currentTimeMillis()}"
         val assetName = "$jobId.zip"
 

@@ -186,7 +186,7 @@ fun CreateScreen(audioDuration: Double, selectedStyle: EditingStyle, aspectRatio
 }
 
 @Composable
-fun EditorScreen(project: ParsedLoomProject, selectedStyle: EditingStyle, aspectRatio: String, loomText: String, audioUri: Uri?, mediaFiles: Map<String, File>, sourceZipFile: File?, onSelectStyle: (String) -> Unit, onToggleAlt: (String) -> Unit) {
+fun EditorScreen(project: ParsedLoomProject, selectedStyle: EditingStyle, aspectRatio: String, loomText: String, audioUri: Uri?, mediaFiles: Map<String, File>, sourceZipFile: File?, bgmFile: File?, onSelectStyle: (String) -> Unit, onToggleAlt: (String) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var playing by remember { mutableStateOf(false) }
@@ -298,7 +298,7 @@ fun EditorScreen(project: ParsedLoomProject, selectedStyle: EditingStyle, aspect
                             message = "প্রজেক্ট ZIP প্রস্তুত হচ্ছে..."
                             try {
                                 val job = CloudRenderer.uploadAndTriggerRender(
-                                    context, loomText, selectedStyle.id, aspectRatio, audioUri, sourceZipFile, mediaFiles
+                                    context, loomText, selectedStyle.id, aspectRatio, audioUri, sourceZipFile, bgmFile, mediaFiles
                                 ) { status -> scope.launch { message = status } }
                                 message = "কিউতে আছে..."
                                 val rendered = CloudRenderer.pollRenderJob(job.jobId) { status -> scope.launch { message = status } }

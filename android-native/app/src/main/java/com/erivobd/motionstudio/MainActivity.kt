@@ -57,6 +57,7 @@ fun MotionStudioApp() {
     var duration by remember { mutableDoubleStateOf(15.0) }
     var mediaFiles by remember { mutableStateOf<Map<String, File>>(emptyMap()) }
     var sourceZipFile by remember { mutableStateOf<File?>(null) }
+    var bgmFile by remember { mutableStateOf<File?>(null) }
     var update by remember { mutableStateOf<ReleaseUpdate?>(null) }
     var downloadProgress by remember { mutableStateOf<Float?>(null) }
 
@@ -88,6 +89,7 @@ fun MotionStudioApp() {
                 imported.audioDurationSec?.let { duration = it }
                 mediaFiles = imported.mediaFiles
                 sourceZipFile = imported.sourceZipFile
+                bgmFile = imported.bgmFile
                 altMap = emptyMap()
                 tab = 3
                 Toast.makeText(context, "ZIP লোড হয়েছে! (${imported.mediaFiles.size}টি মিডিয়া ফাইল)", Toast.LENGTH_LONG).show()
@@ -159,7 +161,7 @@ fun MotionStudioApp() {
                     0 -> HomeScreen(audioName, duration, ratio, selectedStyle, script, { script = it }, { picker.launch("audio/*") }, { zipPicker.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) }, { ratio = if (ratio == "9:16") "16:9" else "9:16"; sourceZipFile = null }, { tab = 1 }, { tab = 2 }, { tab = 3 })
                     1 -> StylesScreen(styleId) { styleId = it; sourceZipFile = null }
                     2 -> CreateScreen(duration, selectedStyle, ratio, script, loom, parsed, { loom = it; sourceZipFile = null }) { tab = 3 }
-                    else -> EditorScreen(project, selectedStyle, ratio, loom, audioUri, mediaFiles, sourceZipFile, { styleId = it }) { id -> altMap = altMap.toMutableMap().apply { put(id, !(this[id] ?: false)) } }
+                    else -> EditorScreen(project, selectedStyle, ratio, loom, audioUri, mediaFiles, sourceZipFile, bgmFile, { styleId = it }) { id -> altMap = altMap.toMutableMap().apply { put(id, !(this[id] ?: false)) } }
                 }
             }
         }

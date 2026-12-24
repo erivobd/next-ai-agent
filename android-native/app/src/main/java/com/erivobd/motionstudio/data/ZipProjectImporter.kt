@@ -16,6 +16,7 @@ data class ImportedZipProject(
     val styleId: String?,
     val aspectRatio: String?,
     val audioFile: File?,
+    val bgmFile: File? = null,
     val audioDurationSec: Double?,
     val mediaFiles: Map<String, File>,
     val sourceZipFile: File? = null
@@ -66,6 +67,7 @@ object ZipProjectImporter {
                 (lower.startsWith("audio.") || lower.startsWith("voice.")) &&
                     (lower.endsWith(".mp3") || lower.endsWith(".wav") || lower.endsWith(".m4a") || lower.endsWith(".ogg"))
             }
+            val bgmFile = allFiles.firstOrNull { it.name.equals("bgm.mp3", true) || it.name.equals("bgm.wav", true) }
             var audioDurationSec: Double? = null
             if (audioFile != null) {
                 val mmr = MediaMetadataRetriever()
@@ -85,7 +87,7 @@ object ZipProjectImporter {
                     if (base.matches(Regex("""S\d+"""))) mediaFiles[base] = f
                 }
             }
-            ImportedZipProject(loomText, styleId, aspectRatio, audioFile, audioDurationSec, mediaFiles, sourceZip)
+            ImportedZipProject(loomText, styleId, aspectRatio, audioFile, bgmFile, audioDurationSec, mediaFiles, sourceZip)
         }
     }
 }

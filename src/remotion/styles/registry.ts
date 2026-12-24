@@ -4,7 +4,7 @@ import { EditorialSceneRenderer } from '../templates/EditorialTemplates';
 import { PosterSceneRenderer } from '../templates/PosterTemplates';
 import { createProThemeRenderer } from '../templates/ProThemeTemplates';
 
-export interface StyleRendererProps { templateId: string; params: Record<string, ParamValue>; }
+export interface StyleRendererProps { templateId: string; params: Record<string, ParamValue>; mediaSrc?: string; }
 export interface EditingStyleDefinition {
   id: string; name: string; badge: string; description: string; codexSummary: string;
   SceneRenderer: React.FC<StyleRendererProps>;

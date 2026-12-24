@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<paths>
-    <cache-path name="updates" path="updates/" />
-    <external-files-path name="exports" path="." />
-    <external-path name="motionstudio-downloads" path="Download/MotionStudio/" />
+<paths xmlns:android="http://schemas.android.com/apk/res/android">
+    <cache-path name="cache" path="." />
+    <files-path name="files" path="." />
+    <external-files-path name="external_files" path="." />
+    <external-path name="external_downloads" path="Download/MotionStudio/" />
 </paths>

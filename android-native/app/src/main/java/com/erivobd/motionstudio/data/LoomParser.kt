@@ -164,4 +164,22 @@ object LoomParser {
             base
         }
     }
+
+    fun buildDocumentaryZipPrompt(styleName: String, aspectRatio: String, scriptHint: String = ""): String {
+        val scriptSection = if (scriptHint.isBlank()) "" else "\n\nDOCUMENTARY SCRIPT / REFERENCE:\n${scriptHint.trim()}"
+        return """
+You are a senior Bangla documentary film director and motion-graphics editor. The user will attach their Bangla voice-over audio directly in Gemini. Treat the attached audio as the single source of truth.
+
+Return a complete downloadable ZIP named exactly project.zip, not just a storyboard or code.
+- Transcribe EVERY spoken Bangla word in exact order with millisecond-accurate start/end times, three decimals, one word per line, inside @SRT ... @ENDSRT. Do not omit, translate, normalize, or invent words.
+- Direct the full documentary in @LOOM v1 #prj:DOC01 ... @END. Match scenes to narration and use D01 (B-roll video), D02 (AI/archival photo), D03 (Vox/newspaper highlighter), D05 (word-lock flash), D06 (dark map pin), and X401–X500 motion cards where appropriate.
+- Add an @ALT backup line to EVERY scene. Keep Bangla headlines concise and scene timings continuous without gaps or overlaps.
+- Generate or collect unique high-resolution media named media/S1.mp4, media/S2.jpg, etc., matching each scene ID. Zero duplicate assets and zero watermarks. Prefer authentic public-domain archival imagery or clearly illustrative generated visuals.
+- Include loom.txt, meta.json, audio.mp3 (the attached voice-over audio, converted if needed), optional bgm.mp3, and media/ in project.zip.
+- meta.json must contain exactly {"styleId":"documentary-pro","aspectRatio":"$aspectRatio"}.
+- Use the "$styleName" visual direction and "$aspectRatio" output ratio. Preserve the attached narration and prepare the ZIP for direct Motion Studio import and Remotion MP4 rendering.
+${scriptSection}
+""".trimIndent()
+    }
+
 }

@@ -1,0 +1,86 @@
+package com.erivobd.motionstudio.data
+
+import android.content.Context
+import android.media.MediaMetadataRetriever
+import android.net.Uri
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.io.File
+import java.io.FileOutputStream
+import java.util.zip.ZipInputStream
+
+data class ImportedZipProject(
+    val loomText: String,
+    val styleId: String?,
+    val aspectRatio: String?,
+    val audioFile: File?,
+    val audioDurationSec: Double?,
+    val mediaFiles: Map<String, File>
+)
+
+object ZipProjectImporter {
+    suspend fun importZip(context: Context, uri: Uri): Result<ImportedZipProject> = withContext(Dispatchers.IO) {
+        runCatching {
+            val workDir = File(context.cacheDir, "imported_project")
+            if (workDir.exists()) workDir.deleteRecursively()
+            workDir.mkdirs()
+            val canonicalRoot = workDir.canonicalPath + File.separator
+            context.contentResolver.openInputStream(uri)?.use { rawIn ->
+                ZipInputStream(rawIn).use { zis ->
+                    var entry = zis.nextEntry
+                    while (entry != null) {
+                        val outFile = File(workDir, entry.name)
+                        if (!outFile.canonicalPath.startsWith(canonicalRoot)) {
+                            throw SecurityException("Invalid ZIP entry path: ${entry.name}")
+                        }
+                        if (entry.isDirectory) outFile.mkdirs() else {
+                            outFile.parentFile?.mkdirs()
+                            FileOutputStream(outFile).use { fos -> zis.copyTo(fos) }
+                        }
+                        zis.closeEntry()
+                        entry = zis.nextEntry
+                    }
+                }
+            } ?: error("ZIP ফাইল খোলা যায়নি")
+            val allFiles = workDir.walkTopDown().filter { it.isFile }.toList()
+            val loomFile = allFiles.firstOrNull { it.name.equals("loom.txt", ignoreCase = true) }
+                ?: error("ZIP-এর ভেতর loom.txt পাওয়া যায়নি")
+            val loomText = loomFile.readText(Charsets.UTF_8)
+            var styleId: String? = null
+            var aspectRatio: String? = null
+            allFiles.firstOrNull { it.name.equals("meta.json", ignoreCase = true) }?.let { metaFile ->
+                runCatching {
+                    val json = JSONObject(metaFile.readText(Charsets.UTF_8))
+                    styleId = json.optString("styleId").takeIf { it.isNotBlank() }
+                    aspectRatio = json.optString("aspectRatio").takeIf { it.isNotBlank() }
+                }
+            }
+            val audioFile = allFiles.firstOrNull { f ->
+                val lower = f.name.lowercase()
+                (lower.startsWith("audio.") || lower.startsWith("voice.")) &&
+                    (lower.endsWith(".mp3") || lower.endsWith(".wav") || lower.endsWith(".m4a") || lower.endsWith(".ogg"))
+            }
+            var audioDurationSec: Double? = null
+            if (audioFile != null) {
+                val mmr = MediaMetadataRetriever()
+                try {
+                    mmr.setDataSource(audioFile.absolutePath)
+                    val ms = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()
+                    if (ms != null && ms > 0) audioDurationSec = ms / 1000.0
+                } catch (_: Exception) {
+                } finally { runCatching { mmr.release() } }
+            }
+            val mediaFiles = linkedMapOf<String, File>()
+            val mediaExts = setOf("jpg", "jpeg", "png", "webp", "mp4")
+            for (f in allFiles) {
+                val ext = f.extension.lowercase()
+                if (ext in mediaExts) {
+                    val base = f.nameWithoutExtension.uppercase()
+                    if (base.matches(Regex("""S\d+"""))) mediaFiles[base] = f
+                }
+            }
+            ImportedZipProject(loomText, styleId, aspectRatio, audioFile, audioDurationSec, mediaFiles)
+        }
+    }
+}

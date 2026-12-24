@@ -52,6 +52,7 @@ data class EditingStyle(
 
 object StudioCatalog {
     val styles: List<EditingStyle> = listOf(
+        EditingStyle("documentary-pro", "Documentary Pro", "ডকুমেন্টারি প্রো", "Video + AI + Motion", "তথ্যের আড়ালে আসল গল্প", Color(0xFF2A1014), Color(0xFF09090B), Color(0xFF171114), Color(0xFFF8F4F1), Color(0xFFDC2626)),
         EditingStyle("poster-collage", "Poster Collage", "পোস্টার কোলাজ", "X401–X500", "৩০ দিনে বই পড়ার অভ্যাস", Color(0xFF991B1B), Color(0xFF560909), Color(0xFFF6F0DF), Color(0xFF111111), Color(0xFFDC2626)),
         EditingStyle("editorial-vox", "Second Look Editorial", "সেকেন্ড লুক এডিটোরিয়াল", "Vox / Archival", "আসল সত্যটা কী?", Color(0xFF1E293B), Color(0xFF020617), Color(0xFFFAF8F2), Color(0xFF0F172A), Color(0xFFFACC15)),
         EditingStyle("dark-tech", "Dark Tech / AI", "ডার্ক টেক / AI", "Cyber Grid", "AI কীভাবে কাজ করে?", Color(0xFF0F2942), Color(0xFF02040A), Color(0xFF0F172A), Color(0xFFF8FAFC), Color(0xFF06B6D4)),

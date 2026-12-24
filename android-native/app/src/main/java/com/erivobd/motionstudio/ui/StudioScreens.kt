@@ -158,7 +158,7 @@ fun LibraryScreen(refreshKey: Int) {
             scope.launch {
                 deleting = true
                 runCatching { CloudRenderer.deleteRenderedVideo(item.assetId) }.onSuccess {
-                    localFile(item).delete(); videos = videos.filterNot { it.assetId == item.assetId }
+                    runCatching { localFile(item).delete() }; videos = videos.filterNot { it.assetId == item.assetId }
                     Toast.makeText(context, "ভিডিও মুছে ফেলা হয়েছে", Toast.LENGTH_SHORT).show()
                 }.onFailure { Toast.makeText(context, it.message ?: "মুছতে ব্যর্থ", Toast.LENGTH_LONG).show() }
                 deleting = false; pendingDelete = null
@@ -175,7 +175,7 @@ fun LibraryScreen(refreshKey: Int) {
                 deleting = true
                 val snapshot = videos
                 runCatching { CloudRenderer.deleteAllRenderedVideos(snapshot.map { it.assetId }) }.onSuccess { count ->
-                    snapshot.forEach { localFile(it).delete() }; videos = emptyList()
+                    snapshot.forEach { video -> runCatching { localFile(video).delete() } }; videos = emptyList()
                     Toast.makeText(context, "${count}টি ভিডিও মুছে ফেলা হয়েছে", Toast.LENGTH_LONG).show()
                 }.onFailure { Toast.makeText(context, it.message ?: "সব ভিডিও মুছতে ব্যর্থ", Toast.LENGTH_LONG).show() }
                 deleting = false; confirmDeleteAll = false; refresh()
@@ -197,7 +197,8 @@ fun LibraryScreen(refreshKey: Int) {
         }
         if (videos.isEmpty()) Text(if (loading) "GitHub Release থেকে ভিডিও আনা হচ্ছে..." else "এখনো কোনো MP4 নেই। Home থেকে ক্লাউড রেন্ডার শুরু করো।", color = MutedMint)
         videos.forEach { video ->
-            val file = localFile(video)
+            val file = runCatching { localFile(video) }.getOrElse { File(context.cacheDir, "unavailable-${video.assetId}") }
+            val localFileExists = runCatching { file.isFile }.getOrDefault(false)
             Card(colors = CardDefaults.cardColors(containerColor = ForestSurface), border = BorderStroke(1.dp, ForestBorder), shape = RoundedCornerShape(18.dp)) {
                 Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -215,7 +216,7 @@ fun LibraryScreen(refreshKey: Int) {
                             colors = ButtonDefaults.buttonColors(containerColor = NeonLime, contentColor = ForestBg)) {
                             Icon(Icons.Rounded.Download, null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text("ডাউনলোড", fontSize = 11.sp)
                         }
-                        if (file.exists()) {
+                        if (localFileExists) {
                             OutlinedButton(onClick = {
                                 runCatching {
                                     val uri = androidx.core.content.FileProvider.getUriForFile(context, context.packageName + ".fileprovider", file)
@@ -246,7 +247,7 @@ fun CreateScreen(audioDuration: Double, selectedStyle: EditingStyle, aspectRatio
         val prompt = LoomParser.buildDirectorPrompt(audioDuration, selectedStyle.name, parsed.projectId, scriptHint)
         (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("MotionStudioPrompt", prompt))
         Toast.makeText(context, "AI ডিরেক্টর প্রম্পট কপি হয়েছে!", Toast.LENGTH_SHORT).show()
-        if (open) context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(AI_OPTIONS.first { it.id == aiId }.url)))
+        if (open) {\n            val targetUrl = AI_OPTIONS.firstOrNull { it.id == aiId }?.url ?: "https://gemini.google.com/"\n            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(targetUrl))) }\n        }
     }
     fun pasteClipboard() {
         val clip = (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).primaryClip
@@ -270,7 +271,7 @@ fun CreateScreen(audioDuration: Double, selectedStyle: EditingStyle, aspectRatio
                 }
             }
             Button(onClick = {
-                val prompt = LoomParser.buildDocumentaryZipPrompt(selectedStyle.id, aspectRatio, scriptHint, context.getSharedPreferences("motionstudio_settings", Context.MODE_PRIVATE).getBoolean("show_captions", true))
+                val prompt = LoomParser.buildDocumentaryZipPrompt(selectedStyle.id, aspectRatio, scriptHint, runCatching { context.getSharedPreferences("motionstudio_settings", Context.MODE_PRIVATE).getBoolean("show_captions", true) }.getOrDefault(true))
                 (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("MotionStudioDocumentaryZipPrompt", prompt))
                 Toast.makeText(context, "Documentary ZIP প্রম্পট কপি হয়েছে!", Toast.LENGTH_SHORT).show()
                 context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://gemini.google.com/")))

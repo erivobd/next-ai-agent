@@ -25,6 +25,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
+      - name: Validate render job syntax
+        run: node --check scripts/render-job.mjs
       - name: Install dependencies
         run: npm install
       - name: TypeScript and Vite production build

@@ -247,7 +247,10 @@ fun CreateScreen(audioDuration: Double, selectedStyle: EditingStyle, aspectRatio
         val prompt = LoomParser.buildDirectorPrompt(audioDuration, selectedStyle.name, parsed.projectId, scriptHint)
         (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("MotionStudioPrompt", prompt))
         Toast.makeText(context, "AI ডিরেক্টর প্রম্পট কপি হয়েছে!", Toast.LENGTH_SHORT).show()
-        if (open) {\n            val targetUrl = AI_OPTIONS.firstOrNull { it.id == aiId }?.url ?: "https://gemini.google.com/"\n            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(targetUrl))) }\n        }
+        if (open) {
+            val targetUrl = AI_OPTIONS.firstOrNull { it.id == aiId }?.url ?: "https://gemini.google.com/"
+            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(targetUrl))) }
+        }
     }
     fun pasteClipboard() {
         val clip = (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).primaryClip

@@ -1,5 +1,5 @@
 import React from 'react';
-import { AbsoluteFill, interpolate, spring, useCurrentFrame, useVideoConfig } from 'remotion';
+import { AbsoluteFill, Img, OffthreadVideo, interpolate, spring, staticFile, useCurrentFrame, useVideoConfig } from 'remotion';
 import type { ParamValue } from '../../parser/types';
 import { parseListItem, parseRichText } from '../../parser/loomParser';
 import { DynamicIcon } from './IconResolver';
@@ -7,6 +7,7 @@ import { DynamicIcon } from './IconResolver';
 interface EditorialProps {
   templateId: string;
   params: Record<string, ParamValue>;
+  mediaSrc?: string;
 }
 
 const str = (v: ParamValue | undefined, fallback = ''): string =>
@@ -144,7 +145,7 @@ const EditorialCard: React.FC<{
   );
 };
 
-export const EditorialSceneRenderer: React.FC<EditorialProps> = ({ templateId, params }) => {
+export const EditorialSceneRenderer: React.FC<EditorialProps> = ({ templateId, params, mediaSrc }) => {
   const frame = useCurrentFrame();
   const { fps, width, height } = useVideoConfig();
   const isVertical = height > width;
@@ -513,6 +514,42 @@ export const EditorialSceneRenderer: React.FC<EditorialProps> = ({ templateId, p
       }
     }
   };
+
+  if (mediaSrc) {
+    const extension = mediaSrc.split('?')[0].toLowerCase().split('.').pop() || '';
+    const isVideo = extension === 'mp4' || extension === 'webm';
+    const zoom = interpolate(frame, [0, Math.max(1, fps * 8)], [1, 1.08], {
+      extrapolateLeft: 'clamp',
+      extrapolateRight: 'clamp',
+    });
+    const headline = str(params.title, str(params.headline, str(params.word, 'ডকুমেন্টারি')));
+    const subtext = str(params.sub, str(params.subtext, str(params.description, '')));
+    const badge = str(params.badge, `${templateId} • DOCUMENTARY`);
+    const extra = str(params.extra, str(params.place, str(params.label, '')));
+    return (
+      <AbsoluteFill style={{ backgroundColor: '#050807', overflow: 'hidden', fontFamily: '"Hind Siliguri", "Noto Sans Bengali", sans-serif' }}>
+        {isVideo ? (
+          <OffthreadVideo
+            src={staticFile(mediaSrc)}
+            muted
+            style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+          />
+        ) : (
+          <Img
+            src={staticFile(mediaSrc)}
+            style={{ width: '100%', height: '100%', objectFit: 'cover', transform: `scale(${zoom})` }}
+          />
+        )}
+        <AbsoluteFill style={{ background: 'linear-gradient(180deg, rgba(0,0,0,0.08) 0%, rgba(0,0,0,0.12) 34%, rgba(0,0,0,0.84) 100%)' }} />
+        <div style={{ position: 'absolute', left: isVertical ? 46 : 76, right: isVertical ? 46 : 76, bottom: isVertical ? 190 : 100, display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 16 }}>
+          <div style={{ display: 'inline-block', backgroundColor: '#D92323', color: '#FFFFFF', padding: '8px 18px', fontSize: isVertical ? 23 : 20, fontWeight: 900, letterSpacing: 1, borderRadius: 4, boxShadow: '0 4px 18px rgba(0,0,0,.4)' }}>{badge}</div>
+          <div style={{ color: '#FFFFFF', fontSize: isVertical ? 64 : 68, lineHeight: 1.2, fontWeight: 900, textShadow: '0 4px 18px rgba(0,0,0,.85)', maxWidth: '100%', wordBreak: 'break-word' }}>{headline}</div>
+          {subtext && <div style={{ color: '#F1F5F9', fontSize: isVertical ? 34 : 32, lineHeight: 1.35, fontWeight: 700, textShadow: '0 3px 12px rgba(0,0,0,.9)' }}>{subtext}</div>}
+          {extra && <div style={{ display: 'inline-block', marginTop: 4, backgroundColor: 'rgba(217,249,26,.96)', color: '#102017', padding: '8px 16px', fontSize: isVertical ? 25 : 22, fontWeight: 900, borderRadius: 3 }}>{extra}</div>}
+        </div>
+      </AbsoluteFill>
+    );
+  }
 
   return (
     <EditorialBackdrop>

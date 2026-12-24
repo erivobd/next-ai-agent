@@ -54,20 +54,15 @@ data class EditingStyle(
 
 object StudioCatalog {
     val styles: List<EditingStyle> = listOf(
-        EditingStyle("documentary-pro", "Documentary Pro", "ডকুমেন্টারি প্রো", "Video + AI + Motion", "তথ্যের আড়ালে আসল গল্প", Color(0xFF2A1014), Color(0xFF09090B), Color(0xFF171114), Color(0xFFF8F4F1), Color(0xFFDC2626)),
-        EditingStyle("poster-collage", "Poster Collage", "পোস্টার কোলাজ", "X401–X500", "৩০ দিনে বই পড়ার অভ্যাস", Color(0xFF991B1B), Color(0xFF560909), Color(0xFFF6F0DF), Color(0xFF111111), Color(0xFFDC2626)),
-        EditingStyle("editorial-vox", "Second Look Editorial", "সেকেন্ড লুক এডিটোরিয়াল", "Vox / Archival", "আসল সত্যটা কী?", Color(0xFF1E293B), Color(0xFF020617), Color(0xFFFAF8F2), Color(0xFF0F172A), Color(0xFFFACC15)),
-        EditingStyle("dark-tech", "Dark Tech / AI", "ডার্ক টেক / AI", "Cyber Grid", "AI কীভাবে কাজ করে?", Color(0xFF0F2942), Color(0xFF02040A), Color(0xFF0F172A), Color(0xFFF8FAFC), Color(0xFF06B6D4)),
-        EditingStyle("minimal-swiss", "Minimal Swiss", "সুইস মিনিমাল", "Clean Grid", "কম জিনিস, বেশি জীবন", Color(0xFFF4F4F0), Color(0xFFE5E5DF), Color(0xFFFFFFFF), Color(0xFF111111), Color(0xFFE11D48)),
-        EditingStyle("neon-cyber", "Neon Cyber", "নিয়ন নাইট", "Electric Glow", "রাতের শহরে নতুন ক্যাফে", Color(0xFF3B0764), Color(0xFF05020A), Color(0xFF120824), Color(0xFFFAF5FF), Color(0xFFE879F9)),
-        EditingStyle("newspaper-archive", "Newspaper Archive", "খবরের কাগজ", "Broadsheet", "বিশেষ প্রতিবেদন ১৯৭১", Color(0xFFE7DCC6), Color(0xFFB8A482), Color(0xFFF6EFE0), Color(0xFF1C1917), Color(0xFF991B1B)),
-        EditingStyle("kinetic-gold", "Kinetic Gold", "ব্ল্যাক গোল্ড", "Luxury Dark", "সময়ের সেরা উপহার", Color(0xFF272219), Color(0xFF050504), Color(0xFF14120E), Color(0xFFFAF7F0), Color(0xFFD4AF37)),
-        EditingStyle("chalkboard-edu", "Chalkboard Explainer", "ব্ল্যাকবোর্ড", "Education", "আকাশ নীল কেন?", Color(0xFF1E4638), Color(0xFF0A1813), Color(0xFF0D1F19), Color(0xFFF8FAF8), Color(0xFFFACC15)),
-        EditingStyle("whiteboard-clean", "Whiteboard Studio", "হোয়াইটবোর্ড", "Marker Look", "ছোট ব্যবসা বড় করুন", Color(0xFFFFFFFF), Color(0xFFEEF2FF), Color(0xFFFFFFFF), Color(0xFF0F172A), Color(0xFF4F46E5)),
-        EditingStyle("kinetic-pop", "Creator Kinetic Pop", "ক্রিয়েটর পপ", "Shorts Viral", "ছুটির ঘণ্টা!", Color(0xFF312E81), Color(0xFF4C1D95), Color(0xFFFFFFFF), Color(0xFF0F172A), Color(0xFFF97316))
+        EditingStyle("vox-editorial", "Vox Editorial", "ভক্স এডিটোরিয়াল", "Editorial", "তথ্যের আড়ালে আসল গল্প", Color(0xFF24211A), Color(0xFF080A0B), Color(0xFF171A19), Color(0xFFF8F4E8), Color(0xFFF5D547)),
+        EditingStyle("lemmino-noir", "LEMMiNO Noir", "লেমিনো নোয়ার", "Cinematic Noir", "নীরবতার পেছনের রহস্য", Color(0xFF17191D), Color(0xFF020304), Color(0xFF101114), Color(0xFFFFFFFF), Color(0xFFE8E8E8)),
+        EditingStyle("magnates-cinema", "Magnates Cinema", "ম্যাগনেটস সিনেমা", "Dark Gold", "একটি সাম্রাজ্যের উত্থান", Color(0xFF302315), Color(0xFF090607), Color(0xFF1A1110), Color(0xFFFFF8E8), Color(0xFFF5B841)),
+        EditingStyle("kurz-motion", "Kurz Motion", "কুর্জ মোশন", "Motion Graphics", "বিজ্ঞানের অজানা জগৎ", Color(0xFF171B50), Color(0xFF050817), Color(0xFF111A3A), Color(0xFFF5F7FF), Color(0xFF8BE9FD)),
+        EditingStyle("fern-investigative", "Fern Thriller", "ফার্ন থ্রিলার", "Investigative", "একটি অমীমাংসিত ঘটনা", Color(0xFF123236), Color(0xFF031315), Color(0xFF0B2528), Color(0xFFF4F2E9), Color(0xFFD7A45B)),
+        EditingStyle("second-look-classic", "Clean Bangla Docu", "ক্লিন বাংলা ডকু", "Clean Documentary", "সত্যের খোঁজে", Color(0xFF252525), Color(0xFF080808), Color(0xFF151515), Color(0xFFFFFFFF), Color(0xFFE8B84B))
     )
 
-    fun styleById(id: String): EditingStyle = styles.firstOrNull { it.id == id } ?: styles.first()
+    fun styleById(id: String): EditingStyle = styles.firstOrNull { it.id == if (id == "documentary-pro") "second-look-classic" else id } ?: styles.first()
 
     val demoLoom: String = """
         @SRT

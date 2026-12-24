@@ -44,6 +44,7 @@ if (fs.existsSync(metaPath)) {
 const publicDir = path.resolve('public');
 fs.mkdirSync(publicDir, { recursive: true });
 const mediaManifest = {};
+fs.mkdirSync(path.join(publicDir, 'media'), { recursive: true });
 const mediaDir = path.join(jobDir, 'media');
 if (fs.existsSync(mediaDir)) {
   const targetMediaDir = path.join(publicDir, 'media');

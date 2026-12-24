@@ -57,7 +57,7 @@ private val AI_OPTIONS = listOf(
 )
 
 @Composable
-fun HomeScreen(audioName: String, audioDuration: Double, aspectRatio: String, selectedStyle: EditingStyle, scriptHint: String, onScriptChange: (String) -> Unit, onPickAudio: () -> Unit, onPickZip: () -> Unit, onToggleAspect: () -> Unit, onGoStyles: () -> Unit, onGoCreate: () -> Unit, onGoEditor: () -> Unit) {
+fun HomeScreen(audioName: String, audioDuration: Double, aspectRatio: String, selectedStyle: EditingStyle, scriptHint: String, onScriptChange: (String) -> Unit, onPickAudio: () -> Unit, onPickZip: () -> Unit, onToggleAspect: () -> Unit, onGoStyles: () -> Unit, onGoCreate: () -> Unit, onGoEditor: () -> Unit, onSelectStyle: (String) -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Card(shape = RoundedCornerShape(24.dp), border = BorderStroke(1.dp, ForestBorder), colors = CardDefaults.cardColors(containerColor = ForestCard)) {
             Column(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(Color(0xFF10382B), ForestSurface))).padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -88,6 +88,12 @@ fun HomeScreen(audioName: String, audioDuration: Double, aspectRatio: String, se
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             QuickCard(Modifier.weight(1f), if (aspectRatio == "9:16") "Reels / Shorts" else "YouTube", aspectRatio, Icons.Rounded.Smartphone, onToggleAspect)
             QuickCard(Modifier.weight(1f), selectedStyle.bnName, "১০টি স্টাইল", Icons.Rounded.Palette, onGoStyles)
+        }
+        Text("ডকুমেন্টারি এডিটিং স্টাইল", color = NeonLime, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+            items(StudioCatalog.styles) { style ->
+                StylePreviewCard(style, style.id == selectedStyle.id, { onSelectStyle(style.id) }, Modifier.width(142.dp), true)
+            }
         }
         Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = ForestSurface), border = BorderStroke(1.dp, ForestBorder)) {
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

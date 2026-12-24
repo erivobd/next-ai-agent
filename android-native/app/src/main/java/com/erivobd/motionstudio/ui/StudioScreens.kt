@@ -87,7 +87,7 @@ fun HomeScreen(audioName: String, audioDuration: Double, aspectRatio: String, se
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             QuickCard(Modifier.weight(1f), if (aspectRatio == "9:16") "Reels / Shorts" else "YouTube", aspectRatio, Icons.Rounded.Smartphone, onToggleAspect)
-            QuickCard(Modifier.weight(1f), selectedStyle.bnName, "১০টি স্টাইল", Icons.Rounded.Palette, onGoStyles)
+            QuickCard(Modifier.weight(1f), selectedStyle.bnName, "৬টি স্টাইল", Icons.Rounded.Palette, onGoStyles)
         }
         Text("ডকুমেন্টারি এডিটিং স্টাইল", color = NeonLime, fontWeight = FontWeight.Bold, fontSize = 14.sp)
         LazyRow(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
@@ -179,7 +179,7 @@ fun CreateScreen(audioDuration: Double, selectedStyle: EditingStyle, aspectRatio
                 }
             }
             Button(onClick = {
-                val prompt = LoomParser.buildDocumentaryZipPrompt(selectedStyle.name, aspectRatio, scriptHint)
+                val prompt = LoomParser.buildDocumentaryZipPrompt(selectedStyle.id, aspectRatio, scriptHint, context.getSharedPreferences("motionstudio_settings", Context.MODE_PRIVATE).getBoolean("show_captions", true))
                 (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("MotionStudioDocumentaryZipPrompt", prompt))
                 Toast.makeText(context, "Documentary ZIP প্রম্পট কপি হয়েছে!", Toast.LENGTH_SHORT).show()
                 context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://gemini.google.com/")))

@@ -23,7 +23,7 @@ data class ReleaseUpdate(
 )
 
 object AppUpdater {
-    private val semanticVersion = Regex("""^(\\d+)\\.(\\d+)\\.(\\d+)$""")
+    private val semanticVersion = Regex("""^(\d+)\.(\d+)\.(\d+)$""")
 
     private fun versionParts(value: String): List<Int>? {
         val match = semanticVersion.matchEntire(value.removePrefix("v").removePrefix("V")) ?: return null

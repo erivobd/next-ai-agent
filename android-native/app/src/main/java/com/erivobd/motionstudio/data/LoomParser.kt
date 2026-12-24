@@ -58,47 +58,76 @@ object LoomParser {
                 }
                 line == "@END" || line == "@MORE" -> mode = 0
                 mode == 1 -> {
-                    srtRegex.matchEntire(line)?.let { m ->
-                        words.add(
-                            SrtWord(
+                    val pipe = line.split('|', limit = 3)
+                    if (pipe.size == 3) {
+                        words.add(SrtWord(
+                            index = words.size,
+                            start = parseTimeToSec(pipe[0]),
+                            end = parseTimeToSec(pipe[1]),
+                            text = pipe[2].trim()
+                        ))
+                    } else {
+                        srtRegex.matchEntire(line)?.let { m ->
+                            words.add(SrtWord(
                                 index = words.size,
-                                start = m.groupValues[1].toDoubleOrNull() ?: 0.0,
-                                end = m.groupValues[2].toDoubleOrNull() ?: 0.0,
+                                start = parseTimeToSec(m.groupValues[1]),
+                                end = parseTimeToSec(m.groupValues[2]),
                                 text = m.groupValues[3].trim()
-                            )
-                        )
+                            ))
+                        }
                     }
                 }
                 mode == 2 -> {
                     if (line.startsWith("@STYLE") || line.startsWith("@NEED")) continue
                     if (line.startsWith("@ALT")) {
-                        altRegex.matchEntire(line)?.let { m ->
-                            val targetId = m.groupValues[1]
-                            val idx = scenes.indexOfFirst { it.id == targetId }
+                        val pipeLine = line.removePrefix("@ALT").trim().removePrefix("|")
+                        val pipe = pipeLine.split('|', limit = 6)
+                        if (pipe.size >= 6) {
+                            val targetId = pipe[0].trim()
+                            val idx = scenes.indexOfFirst { it.id.equals(targetId, ignoreCase = true) }
                             if (idx >= 0) {
-                                scenes[idx] = scenes[idx].copy(
-                                    alt = SceneVariant(
-                                        templateId = m.groupValues[2],
-                                        params = parseParams(m.groupValues[3])
-                                    )
+                                val mediaPath = pipe[5].trim().takeIf { it.isNotBlank() }
+                                scenes[idx] = scenes[idx].copy(alt = SceneVariant(
+                                    templateId = pipe[1].trim(),
+                                    params = mapOf("title" to pipe[2].trim(), "sub" to pipe[3].trim(), "extra" to pipe[4].trim()) +
+                                        (mediaPath?.let { mapOf("mediaPath" to it) } ?: emptyMap())
+                                ))
+                            }
+                        } else {
+                            altRegex.matchEntire(line)?.let { m ->
+                                val targetId = m.groupValues[1]
+                                val idx = scenes.indexOfFirst { it.id == targetId }
+                                if (idx >= 0) scenes[idx] = scenes[idx].copy(
+                                    alt = SceneVariant(templateId = m.groupValues[2], params = parseParams(m.groupValues[3]))
                                 )
                             }
                         }
                         continue
                     }
-                    sceneRegex.matchEntire(line)?.let { m ->
-                        val start = parseTimeToSec(m.groupValues[2])
-                        val end = parseTimeToSec(m.groupValues[3])
-                        if (end > start) {
-                            scenes.add(
-                                LoomScene(
-                                    id = m.groupValues[1],
-                                    startSec = start,
-                                    endSec = end,
-                                    templateId = m.groupValues[4],
-                                    params = parseParams(m.groupValues[5])
-                                )
-                            )
+                    val pipe = line.split('|', limit = 8)
+                    if (pipe.size >= 8) {
+                        val id = pipe[0].trim()
+                        val start = parseTimeToSec(pipe[1])
+                        val end = parseTimeToSec(pipe[2])
+                        val templateId = pipe[3].trim()
+                        val headline = pipe[4].trim()
+                        val subtext = pipe[5].trim()
+                        val extra = pipe[6].trim()
+                        val mediaPath = pipe[7].trim().takeIf { it.isNotBlank() }
+                        if (end > start) scenes.add(LoomScene(
+                            id = id, startSec = start, endSec = end, templateId = templateId,
+                            params = mapOf("title" to headline, "sub" to subtext, "extra" to extra) +
+                                (mediaPath?.let { mapOf("mediaPath" to it) } ?: emptyMap()),
+                            mediaPath = mediaPath
+                        ))
+                    } else {
+                        sceneRegex.matchEntire(line)?.let { m ->
+                            val start = parseTimeToSec(m.groupValues[2])
+                            val end = parseTimeToSec(m.groupValues[3])
+                            if (end > start) scenes.add(LoomScene(
+                                id = m.groupValues[1], startSec = start, endSec = end,
+                                templateId = m.groupValues[4], params = parseParams(m.groupValues[5])
+                            ))
                         }
                     }
                 }
@@ -171,9 +200,10 @@ object LoomParser {
 You are a senior Bangla documentary film director and motion-graphics editor. The user will attach their Bangla voice-over audio directly in Gemini. Treat the attached audio as the single source of truth.
 
 Return a complete downloadable ZIP named exactly project.zip, not just a storyboard or code.
-- Transcribe EVERY spoken Bangla word in exact order with millisecond-accurate start/end times, three decimals, one word per line, inside @SRT ... @ENDSRT. Do not omit, translate, normalize, or invent words.
+- Transcribe EVERY spoken Bangla word in exact order with millisecond-accurate start/end times, three decimals, one word per line, inside @SRT ... @ENDSRT. Use exact pipe-delimited lines: start|end|word (example: 0.00|0.76|প্রশান্ত). Do not omit, translate, normalize, or invent words.
 - Direct the full documentary in @LOOM v1 #prj:DOC01 ... @END. Match scenes to narration and use D01 (B-roll video), D02 (AI/archival photo), D03 (Vox/newspaper highlighter), D05 (word-lock flash), D06 (dark map pin), and X401–X500 motion cards where appropriate.
-- Add an @ALT backup line to EVERY scene. Keep Bangla headlines concise and scene timings continuous without gaps or overlaps.
+- Every scene MUST be one pipe-delimited line with exactly these fields: sceneId|start|end|templateId|headline|subtext|extra|mediaPath (example: S1|0.00|9.89|D01|মারিয়ানা ট্রেঞ্চ|পৃথিবীর গভীরতম স্থান|১১,০০০ মিটার গভীরতা|media/S1.jpg). Do not put spaces or hyphen separators between timing fields.
+- Add an @ALT backup line to EVERY scene using: @ALT|sceneId|templateId|headline|subtext|extra|mediaPath. Keep mediaPath exactly aligned with the asset inside media/, and keep scene timings continuous without gaps or overlaps.
 - Generate or collect unique high-resolution media named media/S1.mp4, media/S2.jpg, etc., matching each scene ID. Zero duplicate assets and zero watermarks. Prefer authentic public-domain archival imagery or clearly illustrative generated visuals.
 - Include loom.txt, meta.json, audio.mp3 (the attached voice-over audio, converted if needed), optional bgm.mp3, and media/ in project.zip.
 - meta.json must contain exactly {"styleId":"documentary-pro","aspectRatio":"$aspectRatio"}.

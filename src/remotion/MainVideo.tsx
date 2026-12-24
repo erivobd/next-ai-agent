@@ -95,7 +95,7 @@ export const MainVideo: React.FC<MainVideoProps> = ({
 
         return (
           <Sequence key={scene.id} from={from} durationInFrames={durationInFrames}>
-            <SceneComp templateId={active.templateId} params={active.params} mediaSrc={mediaSrc} styleId={styleId} />
+            <SceneComp templateId={active.templateId} params={active.params} mediaSrc={isEditorialMedia ? mediaSrc : undefined} styleId={styleId} />
             {!isEditorialMedia && mediaManifest[scene.id] && (
               <AbsoluteFill style={{ opacity: 0.58 }}>
                 {mediaManifest[scene.id].type === 'video'

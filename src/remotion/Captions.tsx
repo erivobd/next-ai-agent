@@ -33,14 +33,15 @@ export const Captions: React.FC<{ words: SrtWord[] }> = ({ words }) => {
     >
       <div
         style={{
-          backgroundColor: 'rgba(12, 12, 12, 0.9)',
-          border: '3px solid #FACC15',
-          padding: '12px 26px',
+          backgroundColor: 'rgba(5, 8, 12, 0.62)',
+          border: 'none',
+          borderRadius: 8,
+          padding: '8px 18px',
           display: 'flex',
           flexWrap: 'wrap',
           justifyContent: 'center',
           gap: 12,
-          boxShadow: '6px 6px 0 rgba(0,0,0,0.6)',
+          boxShadow: '0 3px 18px rgba(0,0,0,0.28)',
         }}
       >
         {chunk.map((w) => {
@@ -50,9 +51,9 @@ export const Captions: React.FC<{ words: SrtWord[] }> = ({ words }) => {
               key={w.index}
               style={{
                 fontFamily: '"Hind Siliguri", "Noto Sans Bengali", sans-serif',
-                fontSize: isVertical ? 44 : 38,
+                fontSize: isVertical ? 42 : 36,
                 lineHeight: 1.25,
-                fontWeight: 900,
+                fontWeight: 800,
                 color: isActive ? '#FACC15' : '#FFFFFF',
                 transform: isActive ? 'scale(1.08)' : 'scale(1)',
                 transition: 'transform 80ms ease',

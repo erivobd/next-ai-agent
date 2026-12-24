@@ -31,8 +31,6 @@ if (!fs.existsSync(loomPath)) {
 }
 
 const rawLoom = fs.readFileSync(loomPath, 'utf8');
-// An explicitly supplied workflow style always wins over project metadata.
-if (requestedStyleId) styleId = requestedStyleId;
 const lines = rawLoom.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
 let inSrt = false;
 let srtWords = 0;
@@ -42,7 +40,7 @@ let showCaptions = true;
 if (fs.existsSync(metaPath)) {
   try {
     const meta = JSON.parse(fs.readFileSync(metaPath, 'utf8'));
-    if (meta.styleId) styleId = meta.styleId;
+    if (meta.styleId && !requestedStyleId) styleId = meta.styleId;
     if (typeof meta.showCaptions === 'boolean') showCaptions = meta.showCaptions;
   } catch {
     // Ignore malformed meta.json and continue with the requested/default style.

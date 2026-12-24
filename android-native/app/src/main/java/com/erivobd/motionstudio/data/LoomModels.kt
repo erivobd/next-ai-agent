@@ -62,7 +62,16 @@ object StudioCatalog {
         EditingStyle("second-look-classic", "Clean Bangla Docu", "ক্লিন বাংলা ডকু", "Clean Documentary", "সত্যের খোঁজে", Color(0xFF252525), Color(0xFF080808), Color(0xFF151515), Color(0xFFFFFFFF), Color(0xFFE8B84B))
     )
 
-    fun styleById(id: String): EditingStyle = styles.firstOrNull { it.id == when (id) { "documentary-pro" -> "second-look-classic"; "editorial-vox" -> "vox-editorial"; else -> id } } ?: styles.first()
+    private val fallbackStyle = EditingStyle(
+        "second-look-classic", "Clean Bangla Docu", "ক্লিন বাংলা ডকু", "Clean Documentary",
+        "সত্যের খোঁজে", Color(0xFF252525), Color(0xFF080808), Color(0xFF151515),
+        Color(0xFFFFFFFF), Color(0xFFE8B84B)
+    )
+
+    fun styleById(id: String): EditingStyle =
+        styles.firstOrNull { it.id == when (id) { "documentary-pro" -> "second-look-classic"; "editorial-vox" -> "vox-editorial"; "creator-pop" -> "second-look-classic"; else -> id } }
+            ?: styles.firstOrNull()
+            ?: fallbackStyle
 
     val demoLoom: String = """
         @SRT

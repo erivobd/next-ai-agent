@@ -184,8 +184,7 @@ fun LibraryScreen(refreshKey: Int) {
         dismissButton = { TextButton(enabled = !deleting, onClick = { confirmDeleteAll = false }) { Text("বাতিল", color = MutedMint) } }
     )
 
-    val editorModifier = if (embedded) Modifier.fillMaxWidth().padding(16.dp) else Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)
-    Column(editorModifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("লাইব্রেরি", Modifier.weight(1f), color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black)
             IconButton(onClick = { scope.launch { refresh() } }, enabled = !loading) {
@@ -328,7 +327,8 @@ fun EditorScreen(project: ParsedLoomProject, selectedStyle: EditingStyle, aspect
     }
     val scene = project.scenes.firstOrNull { time >= it.startSec && time <= it.endSec } ?: project.scenes.firstOrNull()
     val wordIndex = project.words.indexOfFirst { time >= it.start && time <= it.end + 0.12 }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    val editorModifier = if (embedded) Modifier.fillMaxWidth().padding(16.dp) else Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)
+    Column(editorModifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Card(colors = CardDefaults.cardColors(containerColor = ForestSurface), border = BorderStroke(1.dp, ForestBorder), shape = RoundedCornerShape(22.dp)) {
             Column(Modifier.padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Box(Modifier.fillMaxWidth(if (aspectRatio == "9:16") 0.7f else 1f).aspectRatio(if (aspectRatio == "9:16") 9f / 16f else 16f / 9f).clip(RoundedCornerShape(14.dp)).background(Brush.linearGradient(listOf(selectedStyle.bgStart, selectedStyle.bgEnd))).padding(14.dp), contentAlignment = Alignment.Center) {

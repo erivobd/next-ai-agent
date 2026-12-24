@@ -159,7 +159,7 @@ fun MotionStudioApp() {
                 sourceZipFile = imported.sourceZipFile
                 bgmFile = imported.bgmFile
                 altMap = emptyMap()
-                tab = 3
+                tab = 0
                 Toast.makeText(context, "ZIP লোড হয়েছে! (${imported.mediaFiles.size}টি মিডিয়া ফাইল)", Toast.LENGTH_LONG).show()
             }.onFailure { error ->
                 Toast.makeText(context, "ZIP ইমপোর্ট ব্যর্থ: ${error.message ?: "অজানা সমস্যা"}", Toast.LENGTH_LONG).show()
@@ -238,7 +238,7 @@ fun MotionStudioApp() {
         },
         bottomBar = {
             NavigationBar(containerColor = ForestSurface, tonalElevation = 0.dp) {
-                val tabs = listOf(Triple("হোম", Icons.Rounded.Home, 0), Triple("স্টাইল", Icons.Rounded.Palette, 1), Triple("ক্রিয়েট", Icons.Rounded.AutoAwesome, 2), Triple("এডিটর", Icons.Rounded.PlayCircle, 3))
+                val tabs = listOf(Triple("হোম", Icons.Rounded.Home, 0), Triple("প্রম্পট", Icons.Rounded.AutoAwesome, 1), Triple("লাইব্রেরি", Icons.Rounded.VideoLibrary, 2))
                 tabs.forEach { (label, icon, index) ->
                     NavigationBarItem(selected = tab == index, onClick = { tab = index }, icon = { Icon(icon, label) }, label = { Text(label, fontSize = 11.sp) },
                         colors = NavigationBarItemDefaults.colors(selectedIconColor = NeonLime, selectedTextColor = NeonLime, indicatorColor = NeonLime.copy(alpha = .15f), unselectedIconColor = MutedMint, unselectedTextColor = MutedMint))
@@ -249,9 +249,8 @@ fun MotionStudioApp() {
         Box(Modifier.fillMaxSize().padding(padding)) {
             AnimatedContent(tab, label = "tab-transition") { selected ->
                 when (selected) {
-                    0 -> HomeScreen(audioName, duration, ratio, selectedStyle, script, { script = it }, { picker.launch("audio/*") }, { zipPicker.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) }, { ratio = if (ratio == "9:16") "16:9" else "9:16"; sourceZipFile = null }, { tab = 1 }, { tab = 2 }, { tab = 3 })
-                    1 -> StylesScreen(styleId) { styleId = it; sourceZipFile = null }
-                    2 -> CreateScreen(duration, selectedStyle, ratio, script, loom, parsed, { loom = it; sourceZipFile = null }) { tab = 3 }
+                    0 -> HomeScreen(audioName, duration, ratio, selectedStyle, script, { script = it }, { picker.launch("audio/*") }, { zipPicker.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) }, { ratio = if (ratio == "9:16") "16:9" else "9:16"; sourceZipFile = null }, { tab = 0 }, { tab = 1 }, { tab = 2 }, { styleId = it; sourceZipFile = null })
+                    1 -> CreateScreen(duration, selectedStyle, ratio, script, loom, parsed, { loom = it; sourceZipFile = null }) { tab = 2 }
                     else -> EditorScreen(project, selectedStyle, ratio, loom, audioUri, mediaFiles, sourceZipFile, bgmFile, galleryRefreshKey, { styleId = it }) { id -> altMap = altMap.toMutableMap().apply { put(id, !(this[id] ?: false)) } }
                 }
             }

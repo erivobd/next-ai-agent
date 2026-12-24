@@ -5,11 +5,14 @@ import type { ParsedLoomProject } from '../parser/types';
 import { Captions } from './Captions';
 import { getStyleById } from './styles/registry';
 
+const ALLOWED_SFX = new Set(['whoosh', 'pop', 'click', 'ding', 'impact']);
+
 export interface MainVideoProps {
   project?: ParsedLoomProject;
   rawLoom?: string;
   styleId?: string;
   audioSrc?: string;
+  enableSfx?: boolean;
 }
 
 export const MainVideo: React.FC<MainVideoProps> = ({
@@ -17,6 +20,7 @@ export const MainVideo: React.FC<MainVideoProps> = ({
   rawLoom,
   styleId = 'poster-collage',
   audioSrc,
+  enableSfx = false,
 }) => {
   const { fps } = useVideoConfig();
 
@@ -53,7 +57,7 @@ export const MainVideo: React.FC<MainVideoProps> = ({
     <AbsoluteFill style={{ backgroundColor: '#111111' }}>
       {resolvedAudio && <Audio src={resolvedAudio} />}
 
-      {project.scenes.map((scene) => {
+      {project.scenes.map((scene, index) => {
         const from = Math.max(0, Math.round(scene.startSec * fps));
         const end = Math.max(from + 1, Math.round(scene.endSec * fps));
         const durationInFrames = Math.max(1, end - from);
@@ -62,9 +66,17 @@ export const MainVideo: React.FC<MainVideoProps> = ({
             ? { templateId: scene.alt.templateId, params: scene.alt.params }
             : { templateId: scene.templateId, params: scene.params };
 
+        const requestedSfx = scene.params?.sfx ?? active.params?.sfx;
+        const sfxName = typeof requestedSfx === 'string' && ALLOWED_SFX.has(requestedSfx)
+          ? requestedSfx
+          : 'whoosh';
+
         return (
           <Sequence key={scene.id} from={from} durationInFrames={durationInFrames}>
             <SceneComp templateId={active.templateId} params={active.params} />
+            {enableSfx && (index > 0 || requestedSfx) && (
+              <Audio src={staticFile(`sfx/${sfxName}.wav`)} volume={0.45} />
+            )}
           </Sequence>
         );
       })}

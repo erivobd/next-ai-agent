@@ -32,7 +32,6 @@ if (fs.existsSync(metaPath)) {
   }
 }
 
-// Copy optional audio file into public/ so Remotion staticFile() can serve it
 let audioSrc;
 const publicDir = path.resolve('public');
 fs.mkdirSync(publicDir, { recursive: true });
@@ -50,13 +49,14 @@ const outDir = path.resolve('out');
 fs.mkdirSync(outDir, { recursive: true });
 const outputLocation = path.join(outDir, `${jobId}-${aspect.replace(':', 'x')}.mp4`);
 
-console.log(`Bundling Remotion project for job="${jobId}" (${compositionId}, style="${styleId}")...`);
+const enableSfx = fs.existsSync(path.join(publicDir, 'sfx', 'whoosh.wav'));
+console.log(`Bundling Remotion project for job="${jobId}" (${compositionId}, style="${styleId}", sfx=${enableSfx})...`);
 
 const bundleLocation = await bundle({
   entryPoint: path.resolve('src/remotion/index.ts'),
 });
 
-const inputProps = { rawLoom, styleId, audioSrc };
+const inputProps = { rawLoom, styleId, audioSrc, enableSfx };
 
 const composition = await selectComposition({
   serveUrl: bundleLocation,

@@ -16,6 +16,9 @@ on:
           - '9:16'
           - '16:9'
 
+permissions:
+  contents: write
+
 jobs:
   render:
     runs-on: ubuntu-latest
@@ -30,6 +33,14 @@ jobs:
         run: npm run build
       - name: Check render script syntax
         run: node --check scripts/render-job.mjs
+      - name: Install FFmpeg when missing
+        run: |
+          if ! command -v ffmpeg >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y ffmpeg
+          fi
+      - name: Generate royalty-free sound effects
+        run: node scripts/generate-sfx.mjs
       - name: Ensure Remotion headless browser
         run: npx remotion browser ensure
       - name: Render MP4
@@ -40,3 +51,13 @@ jobs:
           name: rendered-video-${{ inputs.job_id }}
           path: out/*.mp4
           retention-days: 7
+      - name: Publish MP4 to rolling GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: renders-latest
+          name: Latest Rendered Videos
+          files: out/*.mp4
+          overwrite_files: true
+          make_latest: false
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

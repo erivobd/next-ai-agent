@@ -92,7 +92,7 @@ for (const source of mediaFiles) {
 }
 for (const scene of scenes) {
   if (!scene.mediaPath) continue;
-  const normalized = scene.mediaPath.replace(/^media\\//i, '').replace(/^\\/+/, '');
+  const normalized = scene.mediaPath.replace(/^media\//i, '').replace(/^\/+/, '');
   const source = path.resolve(mediaDir, normalized);
   if (!source.startsWith(path.resolve(mediaDir) + path.sep) || !fs.existsSync(source)) continue;
   const relative = path.relative(mediaDir, source).split(path.sep).join('/');

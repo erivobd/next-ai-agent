@@ -168,7 +168,7 @@ export const EditorialSceneRenderer: React.FC<EditorialProps> = ({ templateId, p
         const sub = str(params.sub, 'FIELD FOOTAGE');
         return (
           <EditorialCard light={false} tilt={0}>
-            <div style={{ color: '#F87171', fontSize: 24, fontWeight: 900, letterSpacing: 3, marginBottom: 18 }}>D01 • B-ROLL</div>
+            <div style={{ color: '#F87171', fontSize: 24, fontWeight: 900, letterSpacing: 3, marginBottom: 18 }}>ফিল্ড ফুটেজ</div>
             <HighlighterText text={title} size={titleSize} align="left" />
             {sub && <div style={{ marginTop: 18, color: '#CBD5E1', fontSize: 28, fontWeight: 700 }}>{sub}</div>}
           </EditorialCard>
@@ -179,7 +179,7 @@ export const EditorialSceneRenderer: React.FC<EditorialProps> = ({ templateId, p
         const source = str(params.source, 'AI / ARCHIVAL PHOTO');
         return (
           <EditorialCard light={true} tilt={0.5}>
-            <div style={{ color: '#991B1B', fontSize: 22, fontWeight: 900, letterSpacing: 2, marginBottom: 16 }}>D02 • {source}</div>
+            <div style={{ color: '#991B1B', fontSize: 22, fontWeight: 900, letterSpacing: 2, marginBottom: 16 }}>{source}</div>
             <HighlighterText text={title} size={titleSize} dark align="left" />
           </EditorialCard>
         );
@@ -200,7 +200,7 @@ export const EditorialSceneRenderer: React.FC<EditorialProps> = ({ templateId, p
         const sub = str(params.sub);
         return (
           <EditorialCard light={false} tilt={0}>
-            <div style={{ color: '#F87171', fontSize: 22, fontWeight: 900, letterSpacing: 3, marginBottom: 18 }}>D05 • WORD LOCK</div>
+            <div style={{ color: '#F87171', fontSize: 22, fontWeight: 900, letterSpacing: 3, marginBottom: 18 }}></div>
             <div style={{ textAlign: 'center', fontSize: isVertical ? 104 : 126, lineHeight: 1.12, fontWeight: 900, color: '#FDE047', textShadow: '0 0 34px rgba(250,204,21,.4)' }}>{word}</div>
             {sub && <div style={{ marginTop: 18, color: '#F8FAFC', fontSize: 28, fontWeight: 700, textAlign: 'center' }}>{sub}</div>}
           </EditorialCard>
@@ -213,7 +213,7 @@ export const EditorialSceneRenderer: React.FC<EditorialProps> = ({ templateId, p
           <EditorialCard light={false} tilt={0}>
             <div style={{ textAlign: 'center' }}>
               <div style={{ fontSize: 96, lineHeight: 1.1, color: '#F87171' }}>📍</div>
-              <div style={{ color: '#F87171', fontSize: 22, fontWeight: 900, letterSpacing: 3, margin: '12px 0' }}>D06 • MAP PIN</div>
+              <div style={{ color: '#F87171', fontSize: 22, fontWeight: 900, letterSpacing: 3, margin: '12px 0' }}></div>
               <HighlighterText text={title} size={titleSize} align="center" />
               <div style={{ marginTop: 16, color: '#CBD5E1', fontSize: 28, fontWeight: 800 }}>{place}</div>
             </div>
@@ -229,7 +229,7 @@ export const EditorialSceneRenderer: React.FC<EditorialProps> = ({ templateId, p
         return (
           <EditorialCard light={false} tilt={0}>
             <div style={{ fontSize: 28, fontWeight: 800, color: '#FACC15', letterSpacing: 2, marginBottom: 12 }}>
-              CHAPTER {no}
+              {title}
             </div>
             <HighlighterText text={title} size={titleSize} align="left" />
             {sub && (
@@ -518,39 +518,37 @@ export const EditorialSceneRenderer: React.FC<EditorialProps> = ({ templateId, p
   if (mediaSrc) {
     const extension = mediaSrc.split('?')[0].toLowerCase().split('.').pop() || '';
     const isVideo = extension === 'mp4' || extension === 'webm';
-    const zoom = interpolate(frame, [0, Math.max(1, fps * 8)], [1, 1.08], {
-      extrapolateLeft: 'clamp',
-      extrapolateRight: 'clamp',
-    });
-    const headline = str(params.title, str(params.headline, str(params.word, 'ডকুমেন্টারি')));
+    const headline = str(params.title, str(params.headline, str(params.word, '')));
     const subtext = str(params.sub, str(params.subtext, str(params.description, '')));
-    const badge = str(params.badge, `${templateId} • DOCUMENTARY`);
     const extra = str(params.extra, str(params.place, str(params.label, '')));
+    const themes: Record<string, {accent:string;scrim:string;font:number;align:'left'|'center';letterbox:boolean;frame:string}> = {
+      'vox-editorial': {accent:'#F5D547',scrim:'linear-gradient(90deg,rgba(13,17,19,.72),rgba(13,17,19,.18) 72%)',font:68,align:'left',letterbox:false,frame:'none'},
+      'lemmino-noir': {accent:'#FFFFFF',scrim:'linear-gradient(180deg,rgba(0,0,0,.05),rgba(0,0,0,.18) 48%,rgba(0,0,0,.78))',font:58,align:'center',letterbox:true,frame:'none'},
+      'magnates-cinema': {accent:'#F5B841',scrim:'linear-gradient(180deg,rgba(5,5,7,.08),rgba(5,5,7,.28) 35%,rgba(5,5,7,.94))',font:74,align:'left',letterbox:false,frame:'2px solid rgba(245,184,65,.48)'},
+      'kurz-motion': {accent:'#8BE9FD',scrim:'linear-gradient(135deg,rgba(12,18,55,.48),rgba(4,8,25,.82))',font:64,align:'left',letterbox:false,frame:'1px solid rgba(139,233,253,.6)'},
+      'fern-investigative': {accent:'#D7A45B',scrim:'linear-gradient(180deg,rgba(2,22,25,.12),rgba(2,22,25,.86))',font:64,align:'left',letterbox:false,frame:'1px solid rgba(215,164,91,.55)'},
+      'second-look-classic': {accent:'#E8B84B',scrim:'linear-gradient(180deg,rgba(0,0,0,.02),rgba(0,0,0,.12) 42%,rgba(0,0,0,.82))',font:68,align:'left',letterbox:false,frame:'none'},
+    };
+    const theme = themes[styleId || 'second-look-classic'] || themes['second-look-classic'];
+    const zoom = interpolate(frame, [0, Math.max(1, fps * 8)], [1, styleId === 'magnates-cinema' ? 1.10 : 1.06], {extrapolateLeft:'clamp',extrapolateRight:'clamp'});
+    const tracking = styleId === 'lemmino-noir' ? '0.12em' : 'normal';
     return (
-      <AbsoluteFill style={{ backgroundColor: '#050807', overflow: 'hidden', fontFamily: '"Hind Siliguri", "Noto Sans Bengali", sans-serif' }}>
-        {isVideo ? (
-          <OffthreadVideo
-            src={staticFile(mediaSrc)}
-            muted
-            style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-          />
-        ) : (
-          <Img
-            src={staticFile(mediaSrc)}
-            style={{ width: '100%', height: '100%', objectFit: 'cover', transform: `scale(${zoom})` }}
-          />
-        )}
-        <AbsoluteFill style={{ background: 'linear-gradient(180deg, rgba(0,0,0,0.08) 0%, rgba(0,0,0,0.12) 34%, rgba(0,0,0,0.84) 100%)' }} />
-        <div style={{ position: 'absolute', left: isVertical ? 46 : 76, right: isVertical ? 46 : 76, bottom: isVertical ? 190 : 100, display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 16 }}>
-          <div style={{ display: 'inline-block', backgroundColor: '#D92323', color: '#FFFFFF', padding: '8px 18px', fontSize: isVertical ? 23 : 20, fontWeight: 900, letterSpacing: 1, borderRadius: 4, boxShadow: '0 4px 18px rgba(0,0,0,.4)' }}>{badge}</div>
-          <div style={{ color: '#FFFFFF', fontSize: isVertical ? 64 : 68, lineHeight: 1.2, fontWeight: 900, textShadow: '0 4px 18px rgba(0,0,0,.85)', maxWidth: '100%', wordBreak: 'break-word' }}>{headline}</div>
-          {subtext && <div style={{ color: '#F1F5F9', fontSize: isVertical ? 34 : 32, lineHeight: 1.35, fontWeight: 700, textShadow: '0 3px 12px rgba(0,0,0,.9)' }}>{subtext}</div>}
-          {extra && <div style={{ display: 'inline-block', marginTop: 4, backgroundColor: 'rgba(217,249,26,.96)', color: '#102017', padding: '8px 16px', fontSize: isVertical ? 25 : 22, fontWeight: 900, borderRadius: 3 }}>{extra}</div>}
+      <AbsoluteFill style={{backgroundColor:'#050807',overflow:'hidden',fontFamily:'"Hind Siliguri","Noto Sans Bengali",sans-serif'}}>
+        <AbsoluteFill style={{transform:isVideo ? undefined : 'scale(' + zoom + ')'}}>
+          {isVideo ? <OffthreadVideo src={staticFile(mediaSrc)} muted style={{width:'100%',height:'100%',objectFit:'cover'}}/> : <Img src={staticFile(mediaSrc)} style={{width:'100%',height:'100%',objectFit:'cover'}}/>}
+        </AbsoluteFill>
+        <AbsoluteFill style={{background:theme.scrim}}/>
+        {(styleId === 'vox-editorial' || styleId === 'fern-investigative') && <div style={{position:'absolute',inset:0,opacity:.11,backgroundImage:'repeating-linear-gradient(0deg,rgba(255,255,255,.12) 0px,transparent 1px,transparent 4px)'}}/>}
+        {styleId === 'lemmino-noir' && <><div style={{position:'absolute',top:0,left:0,right:0,height:'13%',background:'#000'}}/><div style={{position:'absolute',bottom:0,left:0,right:0,height:'13%',background:'#000'}}/><div style={{position:'absolute',inset:0,boxShadow:'inset 0 0 180px rgba(0,0,0,.65)'}}/></>}
+        {styleId === 'magnates-cinema' && <div style={{position:'absolute',inset:0,boxShadow:'inset 0 0 100px rgba(245,184,65,.16), inset 0 0 220px rgba(0,0,0,.72)'}}/>}
+        <div style={{position:'absolute',left:styleId==='lemmino-noir'?'12%':isVertical?42:76,right:styleId==='lemmino-noir'?'12%':isVertical?42:76,bottom:'14%',display:'flex',flexDirection:'column',alignItems:theme.align==='center'?'center':'flex-start',textAlign:theme.align,gap:14,border:theme.frame,padding:styleId==='kurz-motion'?'24px 28px':styleId==='fern-investigative'?'20px 24px':0,background:styleId==='kurz-motion'?'rgba(10,20,48,.28)':styleId==='fern-investigative'?'rgba(3,24,27,.22)':'transparent',backdropFilter:styleId==='kurz-motion'?'blur(12px)':'none'}}>
+          {headline && <div style={{color:'#fff',fontSize:theme.font,lineHeight:1.2,fontWeight:900,letterSpacing:tracking,textShadow:'0 4px 22px rgba(0,0,0,.9)',maxWidth:'100%',wordBreak:'break-word'}}>{styleId==='vox-editorial' ? <span style={{backgroundImage:'linear-gradient(transparent 58%,' + theme.accent + ' 58%,' + theme.accent + ' 90%,transparent 90%)',backgroundSize:interpolate(frame,[5,24],[0,100],{extrapolateLeft:'clamp',extrapolateRight:'clamp'}) + '% 100%',backgroundRepeat:'no-repeat'}}>{headline}</span> : headline}</div>}
+          {subtext && <div style={{color:styleId==='second-look-classic'?'#F4D28A':'#F1F5F9',fontSize:30,lineHeight:1.35,fontWeight:700,textShadow:'0 3px 14px rgba(0,0,0,.9)'}}>{subtext}</div>}
+          {extra && (styleId==='magnates-cinema' || styleId==='fern-investigative') && <div style={{marginTop:8,padding:'10px 18px',background:styleId==='magnates-cinema'?'linear-gradient(110deg,#F5B841,#8C2635)':'rgba(3,24,27,.7)',color:theme.accent,fontSize:25,fontWeight:900,borderLeft:'3px solid ' + theme.accent}}>{extra}</div>}
         </div>
       </AbsoluteFill>
     );
   }
-
   return (
     <EditorialBackdrop>
       <div style={wrapper}>{renderBody()}</div>

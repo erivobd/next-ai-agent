@@ -3,7 +3,7 @@ export function buildDirectorPrompt(durationSec: number, projectId = 'MS01', sty
  const targetScenes=Math.max(2,Math.round(durationSec/3.2));
  return `You are the DIRECTOR of a motion-graphics explainer video. The user has ATTACHED THE VOICE-OVER AUDIO (${dur} seconds, Bangla / বাংলা).
 Your reply is pasted into our Motion Studio, which reads it automatically and renders the video.
-- Reply with ONE code block (\x60\x60\x60text ... \x60\x60\x60) and nothing before or after it.
+- Reply with ONE fenced text code block and nothing before or after it.
 - Inside it: PART 1 (@SRT ... @ENDSRT), then PART 2 (@LOOM v1 #prj:${projectId} ... @END).
 
 PART 1 — EVERY SPOKEN WORD WITH ITS TIME:

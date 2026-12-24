@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Release version (e.g. 1.5.1)'
+        description: 'Release version (e.g. 1.5.2)'
         required: true
-        default: '1.5.1'
+        default: '1.5.2'
       publish_release:
         description: 'Publish APK to GitHub Releases for In-App Updater'
         required: true
@@ -42,7 +42,7 @@ jobs:
           if [[ "${{ github.ref }}" == refs/tags/v* ]]; then
             VER="${GITHUB_REF_NAME#v}"
           else
-            VER="${{ inputs.version || '1.5.1' }}"
+            VER="${{ inputs.version || '1.5.2' }}"
           fi
           echo "version=$VER" >> "$GITHUB_OUTPUT"
       - name: Build Native Kotlin Release APK

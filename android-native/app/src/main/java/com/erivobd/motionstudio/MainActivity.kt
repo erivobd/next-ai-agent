@@ -61,7 +61,14 @@ fun MotionStudioApp() {
     var update by remember { mutableStateOf<ReleaseUpdate?>(null) }
     var downloadProgress by remember { mutableStateOf<Float?>(null) }
 
-    LaunchedEffect(Unit) { update = AppUpdater.checkForUpdate() }
+    LaunchedEffect(Unit) {
+        update = AppUpdater.checkForUpdate()
+        runCatching { CloudRenderer.resumeActiveRender(context) }.onSuccess { video ->
+            if (video != null) {
+                Toast.makeText(context, "ক্লাউড রেন্ডার সম্পন্ন! MP4 গ্যালারিতে পাওয়া যাবে।", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) {
             audioUri = uri

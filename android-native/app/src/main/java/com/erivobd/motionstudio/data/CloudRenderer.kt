@@ -72,8 +72,14 @@ object CloudRenderer {
             addBytes("loom.txt", loomText.toByteArray(Charsets.UTF_8))
             addBytes("meta.json", JSONObject().put("styleId", styleId).put("aspectRatio", aspectRatio).toString(2).toByteArray(Charsets.UTF_8))
             if (audioUri != null) {
-                val extension = (audioUri.lastPathSegment?.substringAfterLast('.', "mp3") ?: "mp3")
-                    .lowercase().takeIf { it.matches(Regex("[a-z0-9]{2,5}")) } ?: "mp3"
+                val pathExtension = audioUri.lastPathSegment?.substringAfterLast('.', "")?.lowercase().orEmpty()
+                val mimeExtension = when (context.contentResolver.getType(audioUri)?.lowercase()) {
+                    "audio/wav", "audio/x-wav" -> "wav"
+                    "audio/mp4", "audio/x-m4a" -> "m4a"
+                    "audio/ogg" -> "ogg"
+                    else -> "mp3"
+                }
+                val extension = pathExtension.takeIf { it.matches(Regex("[a-z0-9]{2,5}")) } ?: mimeExtension
                 context.contentResolver.openInputStream(audioUri)?.use { input ->
                     zip.putNextEntry(ZipEntry("audio.$extension"))
                     input.copyTo(zip, 8192)
@@ -207,8 +213,11 @@ object CloudRenderer {
                     if (runs != null) {
                         for (i in 0 until runs.length()) {
                             val run = runs.optJSONObject(i) ?: continue
-                            if (run.optString("display_title").contains(jobId) || run.optString("name").contains(jobId)) {
+                            if (i == 0) {
                                 runStatus = run.optString("status")
+                                if (runStatus == "completed" && run.optString("conclusion") != "success") {
+                                    runStatus = "failed"
+                                }
                                 break
                             }
                         }
@@ -219,6 +228,7 @@ object CloudRenderer {
                 "queued" -> "কিউতে আছে..."
                 "in_progress" -> "ক্লাউডে MP4 রেন্ডার হচ্ছে..."
                 "completed" -> "রেন্ডার শেষ, MP4 প্রকাশের অপেক্ষায়..."
+                "failed" -> "ক্লাউড রেন্ডার ব্যর্থ হয়েছে"
                 else -> "ক্লাউডে MP4 রেন্ডার হচ্ছে..."
             }
             if (status != lastStatus) { onStatus(status); lastStatus = status }

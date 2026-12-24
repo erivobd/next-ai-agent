@@ -25,7 +25,9 @@ import java.net.URL
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
-data class RenderedVideo(val name: String, val sizeMb: Double, val downloadUrl: String, val updatedAt: String)
+data class RenderedVideo(val assetId: Long, val name: String, val sizeBytes: Long, val downloadUrl: String, val updatedAt: String) {
+    val sizeMb: Double get() = sizeBytes.toDouble() / 1048576.0
+}
 data class RenderQueueJob(val jobId: String, val queueAssetId: Long, val zipUrl: String)
 data class RenderJobResult(val jobId: String, val video: RenderedVideo?)
 
@@ -286,12 +288,36 @@ object CloudRenderer {
                         val name = asset.optString("name")
                         val url = asset.optString("browser_download_url")
                         if (name.endsWith(".mp4", true) && url.isNotBlank()) {
-                            add(RenderedVideo(name, asset.optLong("size").toDouble() / 1048576.0, url, asset.optString("updated_at")))
+                            add(RenderedVideo(asset.optLong("id"), name, asset.optLong("size"), url, asset.optString("updated_at")))
                         }
                     }
                 }.sortedByDescending { it.updatedAt }
             } finally { c.disconnect() }
         }
+    }
+
+    suspend fun deleteRenderedVideo(assetId: Long): Boolean = withContext(Dispatchers.IO) {
+        require(assetId > 0L) { "Invalid GitHub release asset ID" }
+        withNetworkRetry {
+            val c = connection("$API/releases/assets/$assetId", "DELETE")
+            try {
+                val code = c.responseCode
+                val body = responseBody(c)
+                if (code == 204 || code in 200..299) true
+                else {
+                    if (code == 429 || code >= 500) throw IOException("GitHub asset delete HTTP $code")
+                    throw IllegalStateException("ভিডিও মুছতে ব্যর্থ: HTTP $code $body")
+                }
+            } finally { c.disconnect() }
+        }
+    }
+
+    suspend fun deleteAllRenderedVideos(assetIds: List<Long>): Int = withContext(Dispatchers.IO) {
+        var deleted = 0
+        assetIds.distinct().forEach { id ->
+            if (deleteRenderedVideo(id)) deleted++
+        }
+        deleted
     }
 
     suspend fun pollRenderJob(

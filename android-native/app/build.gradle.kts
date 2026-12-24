@@ -1,3 +1,5 @@
+import java.util.Base64
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -10,7 +12,7 @@ val appVersionName = project.findProperty("versionName")?.toString()
 val appVersionCode = (project.findProperty("versionCode")?.toString()
     ?: project.findProperty("APP_VERSION_CODE")?.toString())?.toIntOrNull() ?: 150
 val renderToken = System.getenv("MOTIONSTUDIO_RENDER_TOKEN") ?: ""
-val encodedRenderToken = java.util.Base64.getEncoder().encodeToString(renderToken.toByteArray(Charsets.UTF_8))
+val encodedRenderToken = Base64.getEncoder().encodeToString(renderToken.toByteArray(Charsets.UTF_8))
 
 android {
     namespace = "com.erivobd.motionstudio"

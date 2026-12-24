@@ -4,14 +4,19 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Release version (e.g. 1.2.0)'
+        description: 'Release version (e.g. 1.5.0)'
         required: true
-        default: '1.2.0'
+        default: '1.5.0'
       publish_release:
         description: 'Publish APK to GitHub Releases for In-App Updater'
         required: true
         default: true
         type: boolean
+      auto_expire_minutes:
+        description: 'Auto-delete APK asset from GitHub Release after N minutes (0 to disable)'
+        required: true
+        type: string
+        default: '15'
   push:
     tags:
       - 'v*'
@@ -24,36 +29,28 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 17
-
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
-
       - name: Resolve version
         id: ver
         run: |
           if [[ "${{ github.ref }}" == refs/tags/v* ]]; then
             VER="${GITHUB_REF_NAME#v}"
           else
-            VER="${{ inputs.version || '1.2.0' }}"
+            VER="${{ inputs.version || '1.5.0' }}"
           fi
-          CODE="${{ github.run_number }}"
           echo "version=$VER" >> "$GITHUB_OUTPUT"
-          echo "code=$CODE" >> "$GITHUB_OUTPUT"
-
       - name: Build Native Kotlin Release APK
         working-directory: android-native
+        env:
+          MOTIONSTUDIO_RENDER_TOKEN: ${{ secrets.MOTIONSTUDIO_RENDER_TOKEN }}
         run: |
-          gradle assembleRelease \
-            -PAPP_VERSION_NAME="${{ steps.ver.outputs.version }}" \
-            -PAPP_VERSION_CODE="${{ steps.ver.outputs.code }}" \
-            -PRENDER_BRIDGE_URL="${{ vars.VITE_RENDER_BRIDGE_URL }}"
-
+          gradle assembleRelease -PversionName="${{ steps.ver.outputs.version }}"
       - name: Align and Sign APK
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -64,53 +61,31 @@ jobs:
           set -euo pipefail
           BUILD_TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
           UNSIGNED=$(find android-native/app/build/outputs/apk/release -name "*.apk" | head -n 1)
-          if [ -z "$UNSIGNED" ]; then
-            echo "Release APK not found!"
-            exit 1
-          fi
+          if [ -z "$UNSIGNED" ]; then echo "::error::Release APK not found!"; exit 1; fi
           mkdir -p out-apk
           "$BUILD_TOOLS/zipalign" -v -p 4 "$UNSIGNED" out-apk/aligned.apk
-
           if [ -n "${KEYSTORE_B64:-}" ]; then
             if [ -z "${KEYSTORE_PASS:-}" ] || [ -z "${KEY_ALIAS:-}" ] || [ -z "${KEY_PASS:-}" ]; then
-              echo "::error::All ANDROID_KEYSTORE_* secrets are required when the permanent keystore is configured."
-              exit 1
+              echo "::error::All ANDROID_KEYSTORE_* secrets are required when the permanent keystore is configured."; exit 1
             fi
             echo "$KEYSTORE_B64" | base64 -d > release.keystore
-            KS_PASS="$KEYSTORE_PASS"
-            ALIAS="$KEY_ALIAS"
-            K_PASS="$KEY_PASS"
+            KS_PASS="$KEYSTORE_PASS"; ALIAS="$KEY_ALIAS"; K_PASS="$KEY_PASS"
           else
             echo "::notice::No permanent keystore configured; using a temporary test key."
             TEMP_PASS="$(openssl rand -hex 24)"
-            keytool -genkeypair -v -keystore release.keystore -alias motionstudio \
-              -keyalg RSA -keysize 2048 -validity 10000 \
-              -storepass "$TEMP_PASS" -keypass "$TEMP_PASS" \
-              -dname "CN=MotionStudio, O=ErivoBD, C=BD"
-            KS_PASS="$TEMP_PASS"
-            ALIAS="motionstudio"
-            K_PASS="$TEMP_PASS"
+            keytool -genkeypair -v -keystore release.keystore -alias motionstudio -keyalg RSA -keysize 2048 -validity 10000 -storepass "$TEMP_PASS" -keypass "$TEMP_PASS" -dname "CN=MotionStudio, O=ErivoBD, C=BD"
+            KS_PASS="$TEMP_PASS"; ALIAS="motionstudio"; K_PASS="$TEMP_PASS"
           fi
-
           OUT_APK="out-apk/MotionStudio-v${{ steps.ver.outputs.version }}.apk"
-          "$BUILD_TOOLS/apksigner" sign \
-            --ks release.keystore \
-            --ks-key-alias "$ALIAS" \
-            --ks-pass "pass:$KS_PASS" \
-            --key-pass "pass:$K_PASS" \
-            --out "$OUT_APK" \
-            out-apk/aligned.apk
-
+          "$BUILD_TOOLS/apksigner" sign --ks release.keystore --ks-key-alias "$ALIAS" --ks-pass "pass:$KS_PASS" --key-pass "pass:$K_PASS" --out "$OUT_APK" out-apk/aligned.apk
           "$BUILD_TOOLS/apksigner" verify "$OUT_APK"
           rm -f release.keystore out-apk/aligned.apk
-
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: MotionStudio-v${{ steps.ver.outputs.version }}-apk
           path: out-apk/*.apk
           retention-days: 14
-
       - name: Publish GitHub Release
         if: ${{ github.event_name == 'push' || inputs.publish_release == true }}
         uses: softprops/action-gh-release@v2
@@ -119,3 +94,19 @@ jobs:
           name: Motion Studio v${{ steps.ver.outputs.version }} (Native Kotlin)
           files: out-apk/*.apk
           generate_release_notes: true
+      - name: Auto-delete APK asset after expiry window
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish_release == true }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          AUTO_EXPIRE_MINUTES: ${{ inputs.auto_expire_minutes }}
+          VERSION: ${{ steps.ver.outputs.version }}
+          APK_FILENAME: MotionStudio-v${{ steps.ver.outputs.version }}.apk
+        run: |
+          set -euo pipefail
+          if [[ "$AUTO_EXPIRE_MINUTES" =~ ^[0-9]+$ ]] && (( AUTO_EXPIRE_MINUTES > 0 )); then
+            echo "APK asset will expire in $AUTO_EXPIRE_MINUTES minute(s)."
+            sleep $((AUTO_EXPIRE_MINUTES * 60))
+            gh release delete-asset "v${VERSION}" "${APK_FILENAME}" --yes
+          else
+            echo "APK auto-expiry disabled."
+          fi

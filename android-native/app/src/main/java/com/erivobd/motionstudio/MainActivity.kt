@@ -3,12 +3,16 @@ package com.erivobd.motionstudio
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Bundle
+import android.os.Build
+import android.content.ActivityNotFoundException
 import android.provider.OpenableColumns
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -18,6 +22,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -61,15 +66,69 @@ fun MotionStudioApp() {
     var bgmFile by remember { mutableStateOf<File?>(null) }
     var update by remember { mutableStateOf<ReleaseUpdate?>(null) }
     var downloadProgress by remember { mutableStateOf<Float?>(null) }
+    var dismissedUpdateVersion by remember { mutableStateOf<String?>(null) }
+    var pendingInstallUpdate by remember { mutableStateOf<ReleaseUpdate?>(null) }
+    var isCheckingUpdates by remember { mutableStateOf(false) }
+    var lastUpdateCheckAt by remember { mutableLongStateOf(0L) }
+
+    fun downloadRelease(release: ReleaseUpdate) {
+        scope.launch {
+            downloadProgress = 0f
+            val result = AppUpdater.downloadAndInstall(context, release.apkUrl) { downloadProgress = it }
+            downloadProgress = null
+            if (result.isFailure) {
+                Toast.makeText(context, "আপডেট ডাউনলোড ব্যর্থ: ${result.exceptionOrNull()?.message ?: "অজানা সমস্যা"}", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    val installPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        val release = pendingInstallUpdate
+        pendingInstallUpdate = null
+        if (release != null) {
+            if (AppUpdater.canInstallPackages(context)) downloadRelease(release)
+            else Toast.makeText(context, "APK ইনস্টল করার অনুমতি দেওয়া হয়নি", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    fun requestUpdateInstall(release: ReleaseUpdate) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !AppUpdater.canInstallPackages(context)) {
+            pendingInstallUpdate = release
+            installPermissionLauncher.launch(AppUpdater.installPermissionIntent(context))
+        } else {
+            downloadRelease(release)
+        }
+    }
+
+    fun checkForUpdates(force: Boolean = false) {
+        val now = System.currentTimeMillis()
+        if (isCheckingUpdates || (!force && now - lastUpdateCheckAt < 60_000L)) return
+        lastUpdateCheckAt = now
+        isCheckingUpdates = true
+        scope.launch {
+            val found = AppUpdater.checkForUpdate()
+            update = found
+            isCheckingUpdates = false
+        }
+    }
 
     LaunchedEffect(Unit) {
-        update = AppUpdater.checkForUpdate()
+        checkForUpdates(force = true)
         runCatching { CloudRenderer.resumeActiveRender(context) }.onSuccess { video ->
             if (video != null) {
                 galleryRefreshKey++
                 Toast.makeText(context, "ক্লাউড রেন্ডার সম্পন্ন! MP4 গ্যালারিতে পাওয়া যাবে।", Toast.LENGTH_LONG).show()
             }
         }
+    }
+
+    DisposableEffect(context) {
+        val activity = context as? ComponentActivity
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) checkForUpdates(force = false)
+        }
+        activity?.lifecycle?.addObserver(observer)
+        onDispose { activity?.lifecycle?.removeObserver(observer) }
     }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) {
@@ -111,6 +170,42 @@ fun MotionStudioApp() {
     val parsed = remember(loom) { LoomParser.parse(loom) }
     val project = remember(parsed, altMap) { parsed.copy(scenes = parsed.scenes.map { it.copy(useAlt = altMap[it.id] == true) }) }
 
+    if (update != null && dismissedUpdateVersion != update?.version) {
+        val release = update!!
+        AlertDialog(
+            onDismissRequest = { if (downloadProgress == null) dismissedUpdateVersion = release.version },
+            containerColor = Color(0xFF0A241C),
+            titleContentColor = Color.White,
+            textContentColor = Color(0xFFD5E7DE),
+            title = {
+                Text("নতুন আপডেট পাওয়া গেছে!", color = NeonLime, fontWeight = FontWeight.Black, fontSize = 21.sp)
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("বর্তমান: v${BuildConfig.VERSION_NAME} → নতুন: v${release.version}", color = Color.White, fontWeight = FontWeight.Bold)
+                    Text(release.notes.take(420), color = Color(0xFFD5E7DE), fontSize = 13.sp, maxLines = 7)
+                    downloadProgress?.let { progress ->
+                        LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth(), color = NeonLime, trackColor = Color(0xFF315348))
+                        Text("${(progress * 100).toInt()}% ডাউনলোড হয়েছে", color = NeonLime, fontWeight = FontWeight.Bold, textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth())
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = { requestUpdateInstall(release) },
+                    enabled = downloadProgress == null,
+                    colors = ButtonDefaults.buttonColors(containerColor = NeonLime, contentColor = Color(0xFF0A241C))
+                ) { Text(if (downloadProgress == null) "এখনই আপডেট করো" else "ডাউনলোড হচ্ছে...", fontWeight = FontWeight.Black) }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { dismissedUpdateVersion = release.version },
+                    enabled = downloadProgress == null
+                ) { Text("পরে করব", color = Color(0xFFD5E7DE)) }
+            }
+        )
+    }
+
     Scaffold(
         containerColor = ForestBg,
         topBar = {
@@ -126,6 +221,9 @@ fun MotionStudioApp() {
                         }
                     },
                     actions = {
+                        IconButton(onClick = { checkForUpdates(force = true) }, enabled = !isCheckingUpdates) {
+                            Icon(Icons.Rounded.Refresh, contentDescription = "আপডেট খুঁজুন", tint = if (isCheckingUpdates) MutedMint else NeonLime)
+                        }
                         Row(Modifier.padding(end = 10.dp).background(ForestSurface, CircleShape).padding(3.dp)) {
                             listOf("9:16", "16:9").forEach { value ->
                                 Text(value, Modifier.clip(CircleShape).background(if (ratio == value) NeonLime else Color.Transparent).clickable { ratio = value; sourceZipFile = null }.padding(horizontal = 9.dp, vertical = 5.dp), color = if (ratio == value) ForestBg else MutedMint, fontSize = 11.sp, fontWeight = FontWeight.Bold)
@@ -134,24 +232,7 @@ fun MotionStudioApp() {
                     },
                     colors = TopAppBarDefaults.topAppBarColors(containerColor = ForestBg, titleContentColor = Color.White)
                 )
-                update?.let { release ->
-                    Column(Modifier.fillMaxWidth().background(Color(0xFF113429)).padding(horizontal = 14.dp, vertical = 8.dp)) {
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Text("নতুন আপডেট v" + release.version, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                            Button(onClick = {
-                                scope.launch {
-                                    downloadProgress = 0f
-                                    val result = AppUpdater.downloadAndInstall(context, release.apkUrl) { downloadProgress = it }
-                                    downloadProgress = null
-                                    if (result.isFailure) Toast.makeText(context, "আপডেট ডাউনলোড ব্যর্থ হয়েছে", Toast.LENGTH_SHORT).show()
-                                }
-                            }, enabled = downloadProgress == null, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 3.dp), colors = ButtonDefaults.buttonColors(containerColor = NeonLime, contentColor = ForestBg)) {
-                                Text(if (downloadProgress == null) "আপডেট করো" else "ডাউনলোড হচ্ছে", fontSize = 11.sp)
-                            }
-                        }
-                        downloadProgress?.let { LinearProgressIndicator(progress = { it }, modifier = Modifier.fillMaxWidth(), color = NeonLime) }
-                    }
-                }
+
             }
         },
         bottomBar = {

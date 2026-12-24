@@ -8,6 +8,7 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
+import java.io.FileInputStream
 import java.util.zip.ZipInputStream
 
 data class ImportedZipProject(
@@ -16,17 +17,21 @@ data class ImportedZipProject(
     val aspectRatio: String?,
     val audioFile: File?,
     val audioDurationSec: Double?,
-    val mediaFiles: Map<String, File>
+    val mediaFiles: Map<String, File>,
+    val sourceZipFile: File? = null
 )
 
 object ZipProjectImporter {
     suspend fun importZip(context: Context, uri: Uri): Result<ImportedZipProject> = withContext(Dispatchers.IO) {
         runCatching {
+            val sourceZip = File(context.cacheDir, "motionstudio-imported-project.zip")
+            context.contentResolver.openInputStream(uri)?.use { input -> FileOutputStream(sourceZip).use { output -> input.copyTo(output, 8192) } }
+                ?: error("ZIP ফাইল খোলা যায়নি")
             val workDir = File(context.cacheDir, "imported_project")
             if (workDir.exists()) workDir.deleteRecursively()
             workDir.mkdirs()
             val canonicalRoot = workDir.canonicalPath + File.separator
-            context.contentResolver.openInputStream(uri)?.use { rawIn ->
+            FileInputStream(sourceZip).use { rawIn ->
                 ZipInputStream(rawIn).use { zis ->
                     var entry = zis.nextEntry
                     while (entry != null) {
@@ -80,7 +85,7 @@ object ZipProjectImporter {
                     if (base.matches(Regex("""S\d+"""))) mediaFiles[base] = f
                 }
             }
-            ImportedZipProject(loomText, styleId, aspectRatio, audioFile, audioDurationSec, mediaFiles)
+            ImportedZipProject(loomText, styleId, aspectRatio, audioFile, audioDurationSec, mediaFiles, sourceZip)
         }
     }
 }

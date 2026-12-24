@@ -55,7 +55,10 @@ fun MotionStudioApp() {
     var settingsOpen by remember { mutableStateOf(false) }
     var galleryRefreshKey by remember { mutableIntStateOf(0) }
     var styleId by remember { mutableStateOf(StudioCatalog.styles.first().id) }
-    var ratio by remember { mutableStateOf("9:16") }
+    val settingsPrefs = remember { context.getSharedPreferences("motionstudio_settings", android.content.Context.MODE_PRIVATE) }
+    var showCaptions by remember { mutableStateOf(settingsPrefs.getBoolean("show_captions", true)) }
+    var ratio by remember { mutableStateOf(settingsPrefs.getString("aspect_ratio", "16:9") ?: "16:9") }
+    LaunchedEffect(ratio, showCaptions) { settingsPrefs.edit().putString("aspect_ratio", ratio).putBoolean("show_captions", showCaptions).apply() }
     var loom by remember { mutableStateOf(StudioCatalog.demoLoom) }
     var script by remember { mutableStateOf("") }
     var altMap by remember { mutableStateOf(emptyMap<String, Boolean>()) }
@@ -213,6 +216,14 @@ fun MotionStudioApp() {
             Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("সেটিংস", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black)
                 Text("অ্যাপ ভার্সন: v2.0.0", color = MutedMint)
+                Text("ডিফল্ট ভিডিও অনুপাত", color = MutedMint)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("16:9", "9:16").forEach { value -> FilterChip(selected = ratio == value, onClick = { ratio = value }, label = { Text(value) }) }
+                }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("ক্যাপশন দেখাও", color = Color.White, modifier = Modifier.weight(1f))
+                    Switch(checked = showCaptions, onCheckedChange = { showCaptions = it })
+                }
                 OutlinedButton(onClick = { checkForUpdates(force = true); Toast.makeText(context, "আপডেট চেক করা হচ্ছে", Toast.LENGTH_SHORT).show() }, modifier = Modifier.fillMaxWidth()) { Text("আপডেট চেক করো") }
                 OutlinedButton(onClick = {
                     val before = context.cacheDir.walkTopDown().filter { it.isFile }.sumOf { it.length() }

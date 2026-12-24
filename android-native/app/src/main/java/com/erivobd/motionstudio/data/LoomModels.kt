@@ -11,7 +11,8 @@ data class SrtWord(
 
 data class SceneVariant(
     val templateId: String,
-    val params: Map<String, String>
+    val params: Map<String, String>,
+    val mediaPath: String? = null
 )
 
 data class LoomScene(

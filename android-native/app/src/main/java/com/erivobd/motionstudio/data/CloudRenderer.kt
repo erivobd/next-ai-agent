@@ -169,6 +169,7 @@ object CloudRenderer {
         loomText: String,
         styleId: String,
         aspectRatio: String,
+        showCaptions: Boolean = true,
         audioUri: Uri?,
         sourceZipFile: File?,
         bgmFile: File?,

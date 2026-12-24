@@ -20,6 +20,7 @@ data class LoomScene(
     val endSec: Double,
     val templateId: String,
     val params: Map<String, String>,
+    val mediaPath: String? = null,
     val alt: SceneVariant? = null,
     val useAlt: Boolean = false
 ) {

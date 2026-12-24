@@ -195,22 +195,22 @@ object LoomParser {
         }
     }
 
-    fun buildDocumentaryZipPrompt(styleName: String, aspectRatio: String, scriptHint: String = ""): String {
-        val scriptSection = if (scriptHint.isBlank()) "" else "\n\nDOCUMENTARY SCRIPT / REFERENCE:\n${scriptHint.trim()}"
+    fun buildDocumentaryZipPrompt(styleName: String, aspectRatio: String, scriptHint: String = "", showCaptions: Boolean = true): String {
+        val scriptSection = if (scriptHint.isBlank()) "" else "\\n\\nDOCUMENTARY SCRIPT / REFERENCE:\\n${scriptHint.trim()}"
         return """
-You are a senior Bangla documentary film director and motion-graphics editor. The user will attach their Bangla voice-over audio directly in Gemini. Treat the attached audio as the single source of truth.
+You are a senior Bangla documentary film director and motion-graphics editor. The attached Bangla voice-over audio is the single source of truth.
 
-Return a complete downloadable ZIP named exactly project.zip, not just a storyboard or code.
-- Transcribe EVERY spoken Bangla word in exact order with millisecond-accurate start/end times, three decimals, one word per line, inside @SRT ... @ENDSRT. Use exact pipe-delimited lines: start|end|word (example: 0.00|0.76|প্রশান্ত). Do not omit, translate, normalize, or invent words.
-- Direct the full documentary in @LOOM v1 #prj:DOC01 ... @END. Match scenes to narration and use D01 (B-roll video), D02 (AI/archival photo), D03 (Vox/newspaper highlighter), D05 (word-lock flash), D06 (dark map pin), and X401–X500 motion cards where appropriate.
-- Every scene MUST be one pipe-delimited line with exactly these fields: sceneId|start|end|templateId|headline|subtext|extra|mediaPath (example: S1|0.00|9.89|D01|মারিয়ানা ট্রেঞ্চ|পৃথিবীর গভীরতম স্থান|১১,০০০ মিটার গভীরতা|media/S1.jpg). Do not put spaces or hyphen separators between timing fields.
-- Add an @ALT backup line to EVERY scene using: @ALT|sceneId|templateId|headline|subtext|extra|mediaPath. Keep mediaPath exactly aligned with the asset inside media/, and keep scene timings continuous without gaps or overlaps.
-- Generate or collect unique high-resolution media named media/S1.mp4, media/S2.jpg, etc., matching each scene ID. Zero duplicate assets and zero watermarks. Prefer authentic public-domain archival imagery or clearly illustrative generated visuals.
-- Include loom.txt, meta.json, audio.mp3 (the attached voice-over audio, converted if needed), optional bgm.mp3, and media/ in project.zip.
-- meta.json must contain exactly {"styleId":"documentary-pro","aspectRatio":"$aspectRatio"}.
-- Use the "$styleName" visual direction and "$aspectRatio" output ratio. Preserve the attached narration and prepare the ZIP for direct Motion Studio import and Remotion MP4 rendering.
-${scriptSection}
-""".trimIndent()
+Create a complete downloadable ZIP named project.zip, ready for MotionStudio v2.0.0.
+- Include loom.txt, meta.json, audio.mp3, optional bgm.mp3 and media/.
+- Transcribe every spoken word in order with millisecond-accurate start/end times in @SRT ... @ENDSRT using start|end|word.
+- Create continuous @LOOM v1 scenes with sceneId|start|end|templateId|headline|subtext|extra|mediaPath and an @ALT backup for every scene.
+- Use authentic or clearly illustrative high-resolution media/S<n>.jpg or media/S<n>.mp4. No watermarks, repeated assets, blank media, raw template IDs, channel labels, chapter labels, or production notes on the rendered canvas.
+- Choose visual direction: "$styleName". Supported styles: vox-editorial (warm editorial highlighter), lemmino-noir (2.39:1 cinematic noir), magnates-cinema (dark gold/crimson stats), kurz-motion (midnight indigo glass), fern-investigative (teal/amber dossier), second-look-classic (clean Bengali documentary).
+- Render aspect ratio: "$aspectRatio". Captions preference: ${if (showCaptions) "ON" else "OFF"}.
+- meta.json must include exactly these keys: {"styleId":"$styleName","aspectRatio":"$aspectRatio","showCaptions":$showCaptions}.
+- Keep all visible copy concise, natural Bengali, and synchronized to narration. The media must remain full-bleed and broadcast-ready.
+$scriptSection
+        """.trimIndent()
     }
 
 }

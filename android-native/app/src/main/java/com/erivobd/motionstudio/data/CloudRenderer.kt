@@ -117,6 +117,7 @@ object CloudRenderer {
         loomText: String,
         styleId: String,
         aspectRatio: String,
+        showCaptions: Boolean = true,
         audioUri: Uri?,
         sourceZipFile: File?,
         bgmFile: File?,
@@ -131,7 +132,7 @@ object CloudRenderer {
                 zip.closeEntry()
             }
             addBytes("loom.txt", loomText.toByteArray(Charsets.UTF_8))
-            addBytes("meta.json", JSONObject().put("styleId", styleId).put("aspectRatio", aspectRatio).toString(2).toByteArray(Charsets.UTF_8))
+            addBytes("meta.json", JSONObject().put("styleId", styleId).put("aspectRatio", aspectRatio).put("showCaptions", showCaptions).toString(2).toByteArray(Charsets.UTF_8))
             if (audioUri != null) {
                 val pathExtension = audioUri.lastPathSegment?.substringAfterLast('.', "")?.lowercase().orEmpty()
                 val mimeExtension = when (context.contentResolver.getType(audioUri)?.lowercase()) {
@@ -176,7 +177,7 @@ object CloudRenderer {
     ): RenderQueueJob = withContext(Dispatchers.IO) {
         token()
         onStatus("প্রজেক্ট ZIP প্রস্তুত হচ্ছে...")
-        val zipFile = prepareProjectZip(context, loomText, styleId, aspectRatio, audioUri, sourceZipFile, bgmFile, mediaFiles)
+        val zipFile = prepareProjectZip(context, loomText, styleId, aspectRatio, showCaptions, audioUri, sourceZipFile, bgmFile, mediaFiles)
         val jobStartedAt = System.currentTimeMillis()
         val jobId = "job-$jobStartedAt"
         val assetName = "$jobId.zip"

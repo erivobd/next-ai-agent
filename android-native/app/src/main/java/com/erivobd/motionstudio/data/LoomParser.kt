@@ -89,6 +89,7 @@ object LoomParser {
                                 val mediaPath = pipe[5].trim().takeIf { it.isNotBlank() }
                                 scenes[idx] = scenes[idx].copy(alt = SceneVariant(
                                     templateId = pipe[1].trim(),
+                                    mediaPath = mediaPath,
                                     params = mapOf("title" to pipe[2].trim(), "sub" to pipe[3].trim(), "extra" to pipe[4].trim()) +
                                         (mediaPath?.let { mapOf("mediaPath" to it) } ?: emptyMap())
                                 ))

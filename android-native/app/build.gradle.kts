@@ -4,9 +4,8 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
-val appVersionName = project.findProperty("APP_VERSION_NAME")?.toString() ?: "1.2.0"
+val appVersionName = project.findProperty("APP_VERSION_NAME")?.toString() ?: "1.3.0"
 val appVersionCode = project.findProperty("APP_VERSION_CODE")?.toString()?.toIntOrNull() ?: 3
-val renderBridgeUrl = project.findProperty("RENDER_BRIDGE_URL")?.toString() ?: ""
 
 android {
     namespace = "com.erivobd.motionstudio"
@@ -19,7 +18,6 @@ android {
         versionCode = appVersionCode
         versionName = appVersionName
 
-        buildConfigField("String", "RENDER_BRIDGE_URL", "\"$renderBridgeUrl\"")
         buildConfigField("String", "GITHUB_OWNER", "\"erivobd\"")
         buildConfigField("String", "GITHUB_REPO", "\"next-ai-agent\"")
     }

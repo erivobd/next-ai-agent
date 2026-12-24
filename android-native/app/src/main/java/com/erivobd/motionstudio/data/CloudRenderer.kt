@@ -1,8 +1,10 @@
 package com.erivobd.motionstudio.data
 
+import android.app.DownloadManager
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
-import android.util.Base64
+import android.os.Environment
 import com.erivobd.motionstudio.BuildConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -10,85 +12,81 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 
-data class RenderResponse(
-    val ok: Boolean,
-    val message: String,
-    val actionsUrl: String
+data class RenderedVideo(
+    val name: String,
+    val sizeMb: Double,
+    val downloadUrl: String,
+    val updatedAt: String
 )
 
 object CloudRenderer {
     val defaultWorkflowUrl: String =
-        "https://github.com/${BuildConfig.GITHUB_OWNER}/${BuildConfig.GITHUB_REPO}/actions/workflows/render-video.yml"
+        "https://github.com/" + BuildConfig.GITHUB_OWNER + "/" + BuildConfig.GITHUB_REPO + "/actions/workflows/render-video.yml"
 
-    val hasBridge: Boolean
-        get() = BuildConfig.RENDER_BRIDGE_URL.isNotBlank()
-
-    suspend fun triggerRender(
-        context: Context,
-        jobId: String,
-        aspectRatio: String,
-        styleId: String,
-        loomText: String,
-        audioUri: Uri?,
-        audioExt: String = "mp3"
-    ): RenderResponse = withContext(Dispatchers.IO) {
-        val bridge = BuildConfig.RENDER_BRIDGE_URL.trim().trimEnd('/')
-        if (bridge.isBlank()) {
-            return@withContext RenderResponse(
-                ok = false,
-                message = "ব্রিজ URL সেট করা নেই—সরাসরি GitHub Actions ওপেন করো।",
-                actionsUrl = defaultWorkflowUrl
-            )
+    suspend fun fetchRenderedVideos(): List<RenderedVideo> = withContext(Dispatchers.IO) {
+        val apiUrl = "https://api.github.com/repos/" + BuildConfig.GITHUB_OWNER + "/" +
+            BuildConfig.GITHUB_REPO + "/releases/tags/renders-latest"
+        val connection = (URL(apiUrl).openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            connectTimeout = 15000
+            readTimeout = 20000
+            setRequestProperty("Accept", "application/vnd.github+json")
+            setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
+            setRequestProperty("User-Agent", "MotionStudio-Android")
         }
 
         try {
-            val payload = JSONObject().apply {
-                put("jobId", jobId.ifBlank { "video" })
-                put("aspectRatio", aspectRatio)
-                put("styleId", styleId)
-                put("loomText", loomText)
-                if (audioUri != null) {
-                    val bytes = context.contentResolver.openInputStream(audioUri)?.use { it.readBytes() }
-                    if (bytes != null && bytes.isNotEmpty()) {
-                        put("audioBase64", Base64.encodeToString(bytes, Base64.NO_WRAP))
-                        put("audioExt", audioExt)
-                    }
+            val code = connection.responseCode
+            if (code !in 200..299) return@withContext emptyList()
+            val body = connection.inputStream.bufferedReader().use { it.readText() }
+            val assets = JSONObject(body).optJSONArray("assets") ?: return@withContext emptyList()
+            buildList {
+                for (index in 0 until assets.length()) {
+                    val asset = assets.optJSONObject(index) ?: continue
+                    val name = asset.optString("name", "")
+                    val downloadUrl = asset.optString("browser_download_url", "")
+                    if (!name.endsWith(".mp4", ignoreCase = true) || downloadUrl.isBlank()) continue
+                    val bytes = asset.optLong("size", 0L)
+                    add(
+                        RenderedVideo(
+                            name = name,
+                            sizeMb = bytes.toDouble() / (1024.0 * 1024.0),
+                            downloadUrl = downloadUrl,
+                            updatedAt = asset.optString("updated_at", "")
+                        )
+                    )
                 }
-            }
+            }.sortedByDescending { it.updatedAt }
+        } finally {
+            connection.disconnect()
+        }
+    }
 
-            val conn = (URL("$bridge/render").openConnection() as HttpURLConnection).apply {
-                requestMethod = "POST"
-                doOutput = true
-                setRequestProperty("Content-Type", "application/json")
-                connectTimeout = 15000
-                readTimeout = 30000
+    fun downloadMp4(context: Context, video: RenderedVideo): Boolean {
+        return try {
+            val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+            val request = DownloadManager.Request(Uri.parse(video.downloadUrl)).apply {
+                setTitle(video.name)
+                setDescription("MotionStudio MP4")
+                setMimeType("video/mp4")
+                setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, video.name)
+                setAllowedOverMetered(true)
+                setAllowedOverRoaming(true)
             }
-            conn.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
-
-            val code = conn.responseCode
-            val stream = if (code in 200..299) conn.inputStream else conn.errorStream
-            val text = stream?.bufferedReader()?.use { it.readText() } ?: "{}"
-            val json = JSONObject(text)
-
-            if (code in 200..299 && json.optBoolean("ok", false)) {
-                RenderResponse(
-                    ok = true,
-                    message = "ক্লাউড MP4 রেন্ডার শুরু হয়েছে! ১–৩ মিনিটে ডাউনলোড রেডি হবে।",
-                    actionsUrl = json.optString("actionsUrl", defaultWorkflowUrl)
-                )
-            } else {
-                RenderResponse(
-                    ok = false,
-                    message = json.optString("error", "রেন্ডার শুরু করা যায়নি ($code)"),
-                    actionsUrl = defaultWorkflowUrl
-                )
+            manager.enqueue(request)
+            true
+        } catch (_: Exception) {
+            try {
+                val viewIntent = Intent(Intent.ACTION_VIEW, Uri.parse(video.downloadUrl)).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    setDataAndType(Uri.parse(video.downloadUrl), "video/mp4")
+                }
+                context.startActivity(viewIntent)
+                true
+            } catch (_: Exception) {
+                false
             }
-        } catch (e: Exception) {
-            RenderResponse(
-                ok = false,
-                message = e.message ?: "নেটওয়ার্ক সমস্যা হয়েছে",
-                actionsUrl = defaultWorkflowUrl
-            )
         }
     }
 }

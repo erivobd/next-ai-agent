@@ -176,6 +176,13 @@ fun EditorScreen(project: ParsedLoomProject, selectedStyle: EditingStyle, aspect
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
     var actionsUrl by remember { mutableStateOf("") }
+    var renderedVideos by remember { mutableStateOf<List<RenderedVideo>>(emptyList()) }
+    var refreshingVideos by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        refreshingVideos = true
+        renderedVideos = runCatching { CloudRenderer.fetchRenderedVideos() }.getOrDefault(emptyList())
+        refreshingVideos = false
+    }
     val player = remember(audioUri) { if (audioUri != null) runCatching { MediaPlayer.create(context, audioUri) }.getOrNull() else null }
     DisposableEffect(player) { onDispose { runCatching { player?.release() } } }
     LaunchedEffect(playing, player, project.durationSec) {
@@ -232,24 +239,72 @@ fun EditorScreen(project: ParsedLoomProject, selectedStyle: EditingStyle, aspect
                 }
             }
         }
-        Card(colors = CardDefaults.cardColors(containerColor = ForestSurface), border = BorderStroke(1.dp, ForestBorder)) {
-            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("ক্লাউড MP4 এক্সপোর্ট", color = NeonLime, fontWeight = FontWeight.Bold)
-                Button(onClick = {
-                    if (!CloudRenderer.hasBridge) context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(CloudRenderer.defaultWorkflowUrl)))
-                    else scope.launch {
-                        busy = true
-                        val response = CloudRenderer.triggerRender(context, project.projectId, aspectRatio, selectedStyle.id, loomText, audioUri)
-                        busy = false
-                        message = response.message
-                        actionsUrl = response.actionsUrl
+        Card(colors = CardDefaults.cardColors(containerColor = ForestSurface), border = BorderStroke(1.dp, ForestBorder), shape = RoundedCornerShape(20.dp)) {
+            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("ক্লাউড MP4 রেন্ডার ও ডাউনলোড", color = NeonLime, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    IconButton(
+                        onClick = {
+                            scope.launch {
+                                refreshingVideos = true
+                                renderedVideos = runCatching { CloudRenderer.fetchRenderedVideos() }.getOrDefault(emptyList())
+                                refreshingVideos = false
+                            }
+                        },
+                        enabled = !refreshingVideos
+                    ) {
+                        if (refreshingVideos) CircularProgressIndicator(Modifier.size(18.dp), color = NeonLime, strokeWidth = 2.dp)
+                        else Icon(Icons.Rounded.Refresh, contentDescription = "রিফ্রেশ", tint = NeonLime)
                     }
-                }, enabled = !busy, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = NeonLime, contentColor = ForestBg)) {
-                    if (busy) CircularProgressIndicator(Modifier.size(18.dp), color = ForestBg) else Icon(Icons.Rounded.CloudUpload, null)
-                    Text(if (busy) "রেন্ডার পাঠানো হচ্ছে..." else "MP4 রেন্ডার শুরু করো")
                 }
-                if (message.isNotBlank()) Text(message, color = MutedMint, fontSize = 12.sp)
-                if (actionsUrl.isNotBlank()) Text("GitHub Actions স্ট্যাটাস দেখো →", color = NeonLime, modifier = Modifier.clickable { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(actionsUrl))) })
+                Text("রেন্ডার ও MP4 ডাউনলোড", color = MutedMint, fontSize = 11.sp)
+                Button(
+                    onClick = {
+                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(CloudRenderer.defaultWorkflowUrl)))
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(containerColor = NeonLime, contentColor = ForestBg)
+                ) {
+                    Icon(Icons.Rounded.CloudUpload, null)
+                    Spacer(Modifier.width(8.dp))
+                    Text("GitHub-এ নতুন MP4 রেন্ডার চালাও", fontWeight = FontWeight.Bold)
+                }
+                if (renderedVideos.isEmpty()) {
+                    Text(
+                        if (refreshingVideos) "GitHub Release থেকে MP4 খোঁজা হচ্ছে..." else "এখনো কোনো MP4 রেন্ডার হয়নি—উপরের বাটন থেকে প্রথম রেন্ডার চালাও।",
+                        color = MutedMint,
+                        fontSize = 12.sp
+                    )
+                } else {
+                    renderedVideos.forEach { video ->
+                        Row(
+                            Modifier.fillMaxWidth().background(ForestBg, RoundedCornerShape(12.dp)).padding(10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(video.name, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                Text(String.format(Locale.US, "%.2f MB", video.sizeMb), color = MutedMint, fontSize = 11.sp)
+                            }
+                            Button(
+                                onClick = {
+                                    val started = CloudRenderer.downloadMp4(context, video)
+                                    Toast.makeText(
+                                        context,
+                                        if (started) "ডাউনলোড শুরু হয়েছে (Downloads ফোল্ডারে সেভ হবে)" else "ডাউনলোড শুরু করা যায়নি",
+                                        Toast.LENGTH_LONG
+                                    ).show()
+                                },
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = NeonLime, contentColor = ForestBg)
+                            ) {
+                                Icon(Icons.Rounded.Download, null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(4.dp))
+                                Text("ডাউনলোড", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
             }
         }
     }

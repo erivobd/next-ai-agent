@@ -230,7 +230,15 @@ fun EditorScreen(project: ParsedLoomProject, selectedStyle: EditingStyle, aspect
         Card(colors = CardDefaults.cardColors(containerColor = ForestSurface), border = BorderStroke(1.dp, ForestBorder), shape = RoundedCornerShape(22.dp)) {
             Column(Modifier.padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Box(Modifier.fillMaxWidth(if (aspectRatio == "9:16") 0.7f else 1f).aspectRatio(if (aspectRatio == "9:16") 9f / 16f else 16f / 9f).clip(RoundedCornerShape(14.dp)).background(Brush.linearGradient(listOf(selectedStyle.bgStart, selectedStyle.bgEnd))).padding(14.dp), contentAlignment = Alignment.Center) {
-                    val localMedia = scene?.let { mediaFiles[it.id] }
+                    val localMedia = scene?.let { current ->
+                        mediaFiles.entries.firstOrNull { (key, file) ->
+                            key.equals(current.id, ignoreCase = true) ||
+                                key.replace('\\\\', '/').substringAfterLast('/').substringBeforeLast('.').equals(current.id, ignoreCase = true) ||
+                                file.nameWithoutExtension.equals(current.id, ignoreCase = true) ||
+                                file.path.replace('\\\\', '/').endsWith("/media/${current.id}.jpg", ignoreCase = true) ||
+                                file.path.replace('\\\\', '/').substringAfterLast('/').substringBeforeLast('.').equals(current.id, ignoreCase = true)
+                        }?.value
+                    }
                     val localBitmap = remember(localMedia?.path) {
                         localMedia?.takeIf { it.extension.lowercase() in setOf("jpg", "jpeg", "png", "webp") }
                             ?.let { runCatching { BitmapFactory.decodeFile(it.absolutePath)?.asImageBitmap() }.getOrNull() }
@@ -241,12 +249,19 @@ fun EditorScreen(project: ParsedLoomProject, selectedStyle: EditingStyle, aspect
                     }
                     AnimatedContent(scene?.id + (scene?.activeTemplateId ?: ""), label = "scene-preview") {
                         val params = scene?.activeParams.orEmpty()
-                        val title = params["title"] ?: params["label"] ?: params["value"] ?: "সিন প্রিভিউ"
-                        val kicker = params["kicker"] ?: params["sub"] ?: selectedStyle.bnName
+                        val title = params["title"] ?: params["headline"] ?: params["label"] ?: params["value"]
+                            ?: scene?.let { "দৃশ্য ${it.id}" } ?: "সিন প্রিভিউ"
+                        val kicker = params["kicker"] ?: selectedStyle.bnName
+                        val subtext = params["subtext"] ?: params["subtitle"] ?: params["description"] ?: params["sub"]
+                            ?: scene?.let { "এই দৃশ্যের মূল বিষয়" }.orEmpty()
                         Column(Modifier.fillMaxWidth().background(if (localBitmap != null) Color.Black.copy(alpha = .25f) else selectedStyle.cardBg, RoundedCornerShape(12.dp)).border(2.dp, selectedStyle.accent, RoundedCornerShape(12.dp)).padding(14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(kicker, color = if (localBitmap != null) Color.White else selectedStyle.accent, fontWeight = FontWeight.Bold, fontSize = 11.sp)
                             params["value"]?.let { Text(it, color = selectedStyle.accent, fontSize = 32.sp, fontWeight = FontWeight.Black) }
                             Text(highlight(title, selectedStyle.accent), color = if (localBitmap != null) Color.White else selectedStyle.cardText, textAlign = TextAlign.Center, fontWeight = FontWeight.Black, fontSize = 16.sp)
+                            if (subtext.isNotBlank()) {
+                                Spacer(Modifier.height(5.dp))
+                                Text(subtext, color = if (localBitmap != null) Color.White.copy(alpha = .9f) else selectedStyle.cardText.copy(alpha = .8f), textAlign = TextAlign.Center, fontSize = 12.sp)
+                            }
                         }
                     }
                     if (wordIndex >= 0) {
@@ -312,7 +327,7 @@ fun EditorScreen(project: ParsedLoomProject, selectedStyle: EditingStyle, aspect
                                     context, loomText, selectedStyle.id, aspectRatio, audioUri, sourceZipFile, bgmFile, mediaFiles
                                 ) { status -> scope.launch { message = status } }
                                 message = "কিউতে আছে..."
-                                val rendered = CloudRenderer.pollRenderJob(job.jobId) { status -> scope.launch { message = status } }
+                                val rendered = CloudRenderer.pollRenderJob(context, job.jobId) { status -> scope.launch { message = status } }
                                 renderedVideos = CloudRenderer.fetchRenderedVideos()
                                 message = if (rendered != null) "সম্পন্ন! MP4 গ্যালারিতে যোগ হয়েছে।" else "রেন্ডার এখনো শেষ হয়নি। পরে রিফ্রেশ করো।"
                             } catch (error: Exception) {

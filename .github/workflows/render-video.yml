@@ -1,0 +1,38 @@
+name: Render Motion Video (MP4)
+
+on:
+  workflow_dispatch:
+    inputs:
+      job_id:
+        description: 'Job folder name inside jobs/'
+        required: true
+        default: 'demo'
+      aspect_ratio:
+        description: 'Video format (9:16 or 16:9)'
+        required: true
+        default: '9:16'
+        type: choice
+        options:
+          - '9:16'
+          - '16:9'
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install dependencies
+        run: npm install
+      - name: Ensure Remotion headless browser
+        run: npx remotion browser ensure
+      - name: Render MP4
+        run: node scripts/render-job.mjs --job "${{ inputs.job_id }}" --aspect "${{ inputs.aspect_ratio }}"
+      - name: Upload rendered MP4
+        uses: actions/upload-artifact@v4
+        with:
+          name: rendered-video-${{ inputs.job_id }}
+          path: out/*.mp4
+          retention-days: 7

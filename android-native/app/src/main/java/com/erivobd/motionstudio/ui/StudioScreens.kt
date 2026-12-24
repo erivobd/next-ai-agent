@@ -5,6 +5,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.media.MediaPlayer
+import android.graphics.BitmapFactory
 import android.net.Uri
 import android.widget.Toast
 import androidx.compose.animation.AnimatedContent
@@ -27,6 +28,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.foundation.Image
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.SpanStyle
@@ -43,6 +46,7 @@ import com.erivobd.motionstudio.ui.theme.*
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.Locale
+import java.io.File
 
 data class AiTargetOption(val id: String, val name: String, val sub: String, val url: String)
 private val AI_OPTIONS = listOf(
@@ -53,13 +57,18 @@ private val AI_OPTIONS = listOf(
 )
 
 @Composable
-fun HomeScreen(audioName: String, audioDuration: Double, aspectRatio: String, selectedStyle: EditingStyle, scriptHint: String, onScriptChange: (String) -> Unit, onPickAudio: () -> Unit, onToggleAspect: () -> Unit, onGoStyles: () -> Unit, onGoCreate: () -> Unit, onGoEditor: () -> Unit) {
+fun HomeScreen(audioName: String, audioDuration: Double, aspectRatio: String, selectedStyle: EditingStyle, scriptHint: String, onScriptChange: (String) -> Unit, onPickAudio: () -> Unit, onPickZip: () -> Unit, onToggleAspect: () -> Unit, onGoStyles: () -> Unit, onGoCreate: () -> Unit, onGoEditor: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Card(shape = RoundedCornerShape(24.dp), border = BorderStroke(1.dp, ForestBorder), colors = CardDefaults.cardColors(containerColor = ForestCard)) {
             Column(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(Color(0xFF10382B), ForestSurface))).padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("স্বাগতম স্টুডিওতে", color = NeonLime, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 Text("নতুন ভিডিও বানাও", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Black)
                 Text("ভয়েস-ওভার দাও, স্টাইল বাছো, আর AI দিয়ে অ্যানিমেটেড ভিডিও তৈরি করো।", color = MutedMint, fontSize = 13.sp)
+                Button(onClick = onPickZip, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = NeonLime, contentColor = ForestBg)) {
+                    Icon(Icons.Rounded.FolderZip, null)
+                    Spacer(Modifier.width(8.dp))
+                    Text("প্রজেক্ট ZIP ইমপোর্ট করো (.zip)", fontWeight = FontWeight.Black)
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Button(onClick = onGoCreate, colors = ButtonDefaults.buttonColors(containerColor = NeonLime, contentColor = ForestBg)) { Text("শুরু করো", fontWeight = FontWeight.Black); Icon(Icons.Rounded.ArrowForward, null) }
                     OutlinedButton(onClick = onGoEditor, border = BorderStroke(1.dp, ForestBorder)) { Icon(Icons.Rounded.PlayCircle, null, tint = NeonLime); Text("লাইভ ডেমো") }
@@ -121,7 +130,7 @@ fun StylePreviewCard(style: EditingStyle, selected: Boolean, onClick: () -> Unit
 }
 
 @Composable
-fun CreateScreen(audioDuration: Double, selectedStyle: EditingStyle, scriptHint: String, loomText: String, parsed: ParsedLoomProject, onLoomChange: (String) -> Unit, onGoEditor: () -> Unit) {
+fun CreateScreen(audioDuration: Double, selectedStyle: EditingStyle, aspectRatio: String, scriptHint: String, loomText: String, parsed: ParsedLoomProject, onLoomChange: (String) -> Unit, onGoEditor: () -> Unit) {
     val context = LocalContext.current
     var subTab by remember { mutableIntStateOf(0) }
     var aiId by remember { mutableStateOf("aistudio") }
@@ -152,7 +161,16 @@ fun CreateScreen(audioDuration: Double, selectedStyle: EditingStyle, scriptHint:
                     }
                 }
             }
-            Button(onClick = { copyPrompt(true) }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = NeonLime, contentColor = ForestBg)) { Icon(Icons.Rounded.ContentCopy, null); Text("প্রম্পট কপি করে AI খোলো") }
+            Button(onClick = {
+                val prompt = LoomParser.buildDocumentaryZipPrompt(selectedStyle.name, aspectRatio, scriptHint)
+                (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("MotionStudioDocumentaryZipPrompt", prompt))
+                Toast.makeText(context, "Documentary ZIP প্রম্পট কপি হয়েছে!", Toast.LENGTH_SHORT).show()
+                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://gemini.google.com/")))
+            }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = NeonLime, contentColor = ForestBg)) {
+                Icon(Icons.Rounded.FolderZip, null)
+                Text("Documentary ZIP প্রম্পট কপি ও Gemini খোলো")
+            }
+            Button(onClick = { copyPrompt(true) }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = ForestSurface, contentColor = NeonLime)) { Icon(Icons.Rounded.ContentCopy, null); Text("সাধারণ প্রম্পট কপি করে AI খোলো") }
             TextButton(onClick = { copyPrompt(false) }) { Text("শুধু প্রম্পট কপি করো", color = MutedMint) }
         } else {
             if (parsed.errors.isEmpty()) Text("✓ " + parsed.scenes.size + " সিন • " + parsed.words.size + " শব্দ প্রস্তুত", color = NeonLime, fontWeight = FontWeight.Bold)
@@ -168,7 +186,7 @@ fun CreateScreen(audioDuration: Double, selectedStyle: EditingStyle, scriptHint:
 }
 
 @Composable
-fun EditorScreen(project: ParsedLoomProject, selectedStyle: EditingStyle, aspectRatio: String, loomText: String, audioUri: Uri?, onSelectStyle: (String) -> Unit, onToggleAlt: (String) -> Unit) {
+fun EditorScreen(project: ParsedLoomProject, selectedStyle: EditingStyle, aspectRatio: String, loomText: String, audioUri: Uri?, mediaFiles: Map<String, File>, onSelectStyle: (String) -> Unit, onToggleAlt: (String) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var playing by remember { mutableStateOf(false) }
@@ -201,14 +219,23 @@ fun EditorScreen(project: ParsedLoomProject, selectedStyle: EditingStyle, aspect
         Card(colors = CardDefaults.cardColors(containerColor = ForestSurface), border = BorderStroke(1.dp, ForestBorder), shape = RoundedCornerShape(22.dp)) {
             Column(Modifier.padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Box(Modifier.fillMaxWidth(if (aspectRatio == "9:16") 0.7f else 1f).aspectRatio(if (aspectRatio == "9:16") 9f / 16f else 16f / 9f).clip(RoundedCornerShape(14.dp)).background(Brush.linearGradient(listOf(selectedStyle.bgStart, selectedStyle.bgEnd))).padding(14.dp), contentAlignment = Alignment.Center) {
+                    val localMedia = scene?.let { mediaFiles[it.id] }
+                    val localBitmap = remember(localMedia?.path) {
+                        localMedia?.takeIf { it.extension.lowercase() in setOf("jpg", "jpeg", "png", "webp") }
+                            ?.let { runCatching { BitmapFactory.decodeFile(it.absolutePath)?.asImageBitmap() }.getOrNull() }
+                    }
+                    if (localBitmap != null) {
+                        Image(bitmap = localBitmap, contentDescription = "Scene ${scene?.id} media", modifier = Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = .78f)))))
+                    }
                     AnimatedContent(scene?.id + (scene?.activeTemplateId ?: ""), label = "scene-preview") {
                         val params = scene?.activeParams.orEmpty()
                         val title = params["title"] ?: params["label"] ?: params["value"] ?: "সিন প্রিভিউ"
                         val kicker = params["kicker"] ?: params["sub"] ?: selectedStyle.bnName
-                        Column(Modifier.fillMaxWidth().background(selectedStyle.cardBg, RoundedCornerShape(12.dp)).border(2.dp, selectedStyle.accent, RoundedCornerShape(12.dp)).padding(14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(kicker, color = selectedStyle.accent, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                        Column(Modifier.fillMaxWidth().background(if (localBitmap != null) Color.Black.copy(alpha = .25f) else selectedStyle.cardBg, RoundedCornerShape(12.dp)).border(2.dp, selectedStyle.accent, RoundedCornerShape(12.dp)).padding(14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text(kicker, color = if (localBitmap != null) Color.White else selectedStyle.accent, fontWeight = FontWeight.Bold, fontSize = 11.sp)
                             params["value"]?.let { Text(it, color = selectedStyle.accent, fontSize = 32.sp, fontWeight = FontWeight.Black) }
-                            Text(highlight(title, selectedStyle.accent), color = selectedStyle.cardText, textAlign = TextAlign.Center, fontWeight = FontWeight.Black, fontSize = 16.sp)
+                            Text(highlight(title, selectedStyle.accent), color = if (localBitmap != null) Color.White else selectedStyle.cardText, textAlign = TextAlign.Center, fontWeight = FontWeight.Black, fontSize = 16.sp)
                         }
                     }
                     if (wordIndex >= 0) {

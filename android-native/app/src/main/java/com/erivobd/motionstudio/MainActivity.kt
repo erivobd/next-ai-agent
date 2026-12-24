@@ -29,6 +29,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.erivobd.motionstudio.data.*
+import java.io.File
 import com.erivobd.motionstudio.ui.*
 import com.erivobd.motionstudio.ui.theme.*
 import kotlinx.coroutines.launch
@@ -54,6 +55,7 @@ fun MotionStudioApp() {
     var audioUri by remember { mutableStateOf<Uri?>(null) }
     var audioName by remember { mutableStateOf("") }
     var duration by remember { mutableDoubleStateOf(15.0) }
+    var mediaFiles by remember { mutableStateOf<Map<String, File>>(emptyMap()) }
     var update by remember { mutableStateOf<ReleaseUpdate?>(null) }
     var downloadProgress by remember { mutableStateOf<Float?>(null) }
 
@@ -72,6 +74,23 @@ fun MotionStudioApp() {
             } catch (_: Exception) {
                 Toast.makeText(context, "অডিওর দৈর্ঘ্য পড়া যায়নি", Toast.LENGTH_SHORT).show()
             } finally { runCatching { retriever.release() } }
+        }
+    }
+    val zipPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) scope.launch {
+            ZipProjectImporter.importZip(context, uri).onSuccess { imported ->
+                loom = imported.loomText
+                imported.styleId?.let { styleId = it }
+                imported.aspectRatio?.let { ratio = it }
+                imported.audioFile?.let { file -> audioUri = Uri.fromFile(file); audioName = file.name }
+                imported.audioDurationSec?.let { duration = it }
+                mediaFiles = imported.mediaFiles
+                altMap = emptyMap()
+                tab = 3
+                Toast.makeText(context, "ZIP লোড হয়েছে! (${imported.mediaFiles.size}টি মিডিয়া ফাইল)", Toast.LENGTH_LONG).show()
+            }.onFailure { error ->
+                Toast.makeText(context, "ZIP ইমপোর্ট ব্যর্থ: ${error.message ?: "অজানা সমস্যা"}", Toast.LENGTH_LONG).show()
+            }
         }
     }
     val selectedStyle = remember(styleId) { StudioCatalog.styleById(styleId) }
@@ -134,10 +153,10 @@ fun MotionStudioApp() {
         Box(Modifier.fillMaxSize().padding(padding)) {
             AnimatedContent(tab, label = "tab-transition") { selected ->
                 when (selected) {
-                    0 -> HomeScreen(audioName, duration, ratio, selectedStyle, script, { script = it }, { picker.launch("audio/*") }, { ratio = if (ratio == "9:16") "16:9" else "9:16" }, { tab = 1 }, { tab = 2 }, { tab = 3 })
+                    0 -> HomeScreen(audioName, duration, ratio, selectedStyle, script, { script = it }, { picker.launch("audio/*") }, { zipPicker.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) }, { ratio = if (ratio == "9:16") "16:9" else "9:16" }, { tab = 1 }, { tab = 2 }, { tab = 3 })
                     1 -> StylesScreen(styleId) { styleId = it }
-                    2 -> CreateScreen(duration, selectedStyle, script, loom, parsed, { loom = it }) { tab = 3 }
-                    else -> EditorScreen(project, selectedStyle, ratio, loom, audioUri, { styleId = it }) { id -> altMap = altMap.toMutableMap().apply { put(id, !(this[id] ?: false)) } }
+                    2 -> CreateScreen(duration, selectedStyle, ratio, script, loom, parsed, { loom = it }) { tab = 3 }
+                    else -> EditorScreen(project, selectedStyle, ratio, loom, audioUri, mediaFiles, { styleId = it }) { id -> altMap = altMap.toMutableMap().apply { put(id, !(this[id] ?: false)) } }
                 }
             }
         }

@@ -10,6 +10,7 @@ export type ParamValue = string | number | boolean | string[];
 export interface SceneVariant {
   templateId: string;
   params: Record<string, ParamValue>;
+  mediaPath?: string;
 }
 
 export interface LoomScene {
@@ -18,6 +19,7 @@ export interface LoomScene {
   endSec: number;
   templateId: string;
   params: Record<string, ParamValue>;
+  mediaPath?: string;
   alt?: SceneVariant;
   useAlt?: boolean;
 }

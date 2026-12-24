@@ -242,6 +242,14 @@ fun MotionStudioApp() {
             Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("সেটিংস", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black)
                 Text("অ্যাপ ভার্সন: v2.0.0", color = MutedMint)
+                Text("ডিফল্ট ভিডিও অনুপাত", color = MutedMint)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("16:9", "9:16").forEach { value -> FilterChip(selected = ratio == value, onClick = { ratio = value }, label = { Text(value) }) }
+                }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("ক্যাপশন দেখাও", color = Color.White, modifier = Modifier.weight(1f))
+                    Switch(checked = showCaptions, onCheckedChange = { showCaptions = it })
+                }
                 OutlinedButton(onClick = { checkForUpdates(force = true); Toast.makeText(context, "আপডেট চেক করা হচ্ছে", Toast.LENGTH_SHORT).show() }, modifier = Modifier.fillMaxWidth()) { Text("আপডেট চেক করো") }
                 OutlinedButton(onClick = {
                     val before = context.cacheDir.walkTopDown().filter { it.isFile }.sumOf { it.length() }

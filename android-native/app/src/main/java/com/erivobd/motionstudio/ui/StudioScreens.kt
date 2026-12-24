@@ -197,7 +197,7 @@ fun CreateScreen(audioDuration: Double, selectedStyle: EditingStyle, aspectRatio
 }
 
 @Composable
-fun EditorScreen(project: ParsedLoomProject, selectedStyle: EditingStyle, aspectRatio: String, loomText: String, audioUri: Uri?, mediaFiles: Map<String, File>, sourceZipFile: File?, bgmFile: File?, onSelectStyle: (String) -> Unit, onToggleAlt: (String) -> Unit) {
+fun EditorScreen(project: ParsedLoomProject, selectedStyle: EditingStyle, aspectRatio: String, loomText: String, audioUri: Uri?, mediaFiles: Map<String, File>, sourceZipFile: File?, bgmFile: File?, galleryRefreshKey: Int, onSelectStyle: (String) -> Unit, onToggleAlt: (String) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var playing by remember { mutableStateOf(false) }
@@ -207,7 +207,7 @@ fun EditorScreen(project: ParsedLoomProject, selectedStyle: EditingStyle, aspect
     var actionsUrl by remember { mutableStateOf("") }
     var renderedVideos by remember { mutableStateOf<List<RenderedVideo>>(emptyList()) }
     var refreshingVideos by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
+    LaunchedEffect(galleryRefreshKey) {
         refreshingVideos = true
         renderedVideos = runCatching { CloudRenderer.fetchRenderedVideos() }.getOrDefault(emptyList())
         refreshingVideos = false

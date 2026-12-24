@@ -11,6 +11,7 @@ function getArg(flag, fallback) {
 
 const jobId = getArg('--job', 'demo');
 const aspect = getArg('--aspect', '9:16');
+const requestedStyleId = getArg('--style', '');
 const compositionId = aspect === '16:9' ? 'Main-16x9' : 'Main-9x16';
 
 const jobDir = path.resolve('jobs', jobId);
@@ -31,11 +32,11 @@ if (!fs.existsSync(loomPath)) {
 }
 
 const rawLoom = fs.readFileSync(loomPath, 'utf8');
-let styleId = 'poster-collage';
+let styleId = requestedStyleId || 'poster-collage';
 if (fs.existsSync(metaPath)) {
   try {
     const meta = JSON.parse(fs.readFileSync(metaPath, 'utf8'));
-    if (meta.styleId) styleId = meta.styleId;
+    if (meta.styleId && !requestedStyleId) styleId = meta.styleId;
   } catch {
     // ignore malformed meta.json
   }
@@ -84,7 +85,7 @@ for (const ext of ['mp3', 'wav', 'm4a', 'ogg']) {
 
 const outDir = path.resolve('out');
 fs.mkdirSync(outDir, { recursive: true });
-const outputLocation = path.join(outDir, `${jobId}-${aspect.replace(':', 'x')}.mp4`);
+const outputLocation = path.join(outDir, jobId + '.mp4');
 
 const enableSfx = fs.existsSync(path.join(publicDir, 'sfx', 'whoosh.wav'));
 console.log(`Bundling Remotion project for job="${jobId}" (${compositionId}, style="${styleId}", sfx=${enableSfx})...`);

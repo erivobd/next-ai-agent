@@ -2,4 +2,5 @@
 <paths>
     <cache-path name="updates" path="updates/" />
     <external-files-path name="exports" path="." />
+    <external-path name="motionstudio-downloads" path="Download/MotionStudio/" />
 </paths>

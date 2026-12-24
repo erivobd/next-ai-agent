@@ -130,8 +130,8 @@ jobs:
             {
               echo "### ⚠️ Android APK signing: temporary test key"
               echo "No ANDROID_KEYSTORE_BASE64 secret was found. This build uses a temporary key so you can install and test MotionStudio-v${APP_VERSION}.apk immediately."
-              echo "**Important:** Keep this APK for testing only. A later APK signed with a different key cannot install as an in-place update over it. Configure a permanent keystore before production releases and seamless in-app updates.
-            }" >> "$GITHUB_STEP_SUMMARY"
+              echo "**Important:** Keep this APK for testing only. A later APK signed with a different key cannot install as an in-place update over it. Configure a permanent keystore before production releases and seamless in-app updates."
+            } >> "$GITHUB_STEP_SUMMARY"
           fi
 
           "$BUILD_TOOLS/apksigner" sign \

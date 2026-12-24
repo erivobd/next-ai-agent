@@ -15,7 +15,12 @@ import java.io.BufferedOutputStream
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
+import java.io.IOException
+import java.io.FileNotFoundException
+import java.net.ConnectException
 import java.net.HttpURLConnection
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
 import java.net.URL
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
@@ -30,6 +35,61 @@ object CloudRenderer {
     private const val API = "https://api.github.com/repos/$OWNER/$REPO"
     val defaultWorkflowUrl: String = "https://github.com/$OWNER/$REPO/actions/workflows/render-video.yml"
 
+    private const val PREFS = "motionstudio_render_state"
+    private const val ACTIVE_JOB_ID = "active_render_job_id"
+    private const val ACTIVE_JOB_STARTED = "active_render_job_started_at"
+    private const val MAX_RENDER_AGE_MS = 20 * 60 * 1000L
+
+    private suspend fun <T> withNetworkRetry(
+        maxAttempts: Int = 4,
+        initialDelayMs: Long = 2000L,
+        block: suspend () -> T
+    ): T {
+        var waitMs = initialDelayMs
+        repeat(maxAttempts) { attempt ->
+            try {
+                return block()
+            } catch (error: Exception) {
+                val retryable = error is UnknownHostException ||
+                    error is SocketTimeoutException ||
+                    error is ConnectException ||
+                    (error is IOException && error !is FileNotFoundException)
+                if (!retryable || attempt == maxAttempts - 1) throw error
+                delay(waitMs)
+                waitMs *= 2
+            }
+        }
+        error("Network retry exhausted")
+    }
+
+    private fun saveActiveJob(context: Context, jobId: String, startedAt: Long) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putString(ACTIVE_JOB_ID, jobId)
+            .putLong(ACTIVE_JOB_STARTED, startedAt)
+            .apply()
+    }
+
+    private fun clearActiveJob(context: Context) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .remove(ACTIVE_JOB_ID).remove(ACTIVE_JOB_STARTED).apply()
+    }
+
+    fun getActiveRenderJob(context: Context): Pair<String, Long>? {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val id = prefs.getString(ACTIVE_JOB_ID, null) ?: return null
+        val started = prefs.getLong(ACTIVE_JOB_STARTED, 0L)
+        if (started <= 0L || System.currentTimeMillis() - started >= MAX_RENDER_AGE_MS) {
+            clearActiveJob(context)
+            return null
+        }
+        return id to started
+    }
+
+    suspend fun resumeActiveRender(context: Context, onStatus: (String) -> Unit = {}): RenderedVideo? {
+        val active = getActiveRenderJob(context) ?: return null
+        return pollRenderJob(context, active.first, active.second, onStatus)
+    }
+
     private fun token(): String {
         val encoded = BuildConfig.RENDER_TOKEN_B64
         if (encoded.isBlank()) throw IllegalStateException("বিল্ড টোকেন কনফিগার করা নেই")
@@ -38,11 +98,11 @@ object CloudRenderer {
         }
     }
 
-    private fun connection(url: String, method: String, auth: Boolean = true): HttpURLConnection =
+    private fun connection(url: String, method: String, auth: Boolean = true, readTimeoutMs: Int = 120000): HttpURLConnection =
         (URL(url).openConnection() as HttpURLConnection).apply {
             requestMethod = method
             connectTimeout = 30000
-            readTimeout = 60000
+            readTimeout = readTimeoutMs
             setRequestProperty("Accept", "application/vnd.github+json")
             setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
             setRequestProperty("User-Agent", "MotionStudio-Android")
@@ -117,34 +177,47 @@ object CloudRenderer {
         token()
         onStatus("প্রজেক্ট ZIP প্রস্তুত হচ্ছে...")
         val zipFile = prepareProjectZip(context, loomText, styleId, aspectRatio, audioUri, sourceZipFile, bgmFile, mediaFiles)
-        val jobId = "job-${System.currentTimeMillis()}"
+        val jobStartedAt = System.currentTimeMillis()
+        val jobId = "job-$jobStartedAt"
         val assetName = "$jobId.zip"
 
         onStatus("GitHub-এ ZIP আপলোড হচ্ছে...")
         val releaseUrl = "$API/releases/tags/render-queue"
-        var releaseConnection = connection(releaseUrl, "GET")
         var releaseCode: Int
         var releaseJson: JSONObject
-        try {
-            releaseCode = releaseConnection.responseCode
-            releaseJson = JSONObject(responseBody(releaseConnection))
-        } finally { releaseConnection.disconnect() }
+        releaseJson = withNetworkRetry {
+            val releaseConnection = connection(releaseUrl, "GET")
+            try {
+                releaseCode = releaseConnection.responseCode
+                val body = responseBody(releaseConnection)
+                if (releaseCode !in 200..299 && releaseCode != 404) {
+                    if (releaseCode == 429 || releaseCode >= 500) throw IOException("GitHub release lookup HTTP $releaseCode")
+                    throw IllegalStateException("GitHub queue release পাওয়া যায়নি: HTTP $releaseCode")
+                }
+                if (releaseCode == 404) JSONObject() else JSONObject(body)
+            } finally { releaseConnection.disconnect() }
+        }
 
         if (releaseCode == 404) {
-            val create = connection("$API/releases", "POST")
-            try {
-                create.doOutput = true
-                create.setRequestProperty("Content-Type", "application/json; charset=utf-8")
-                val body = JSONObject().put("tag_name", "render-queue")
-                    .put("name", "Render Queue (Temporary)")
-                    .put("body", "Temporary upload queue for MotionStudio renders.")
-                    .put("prerelease", true).toString()
-                create.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
-                val code = create.responseCode
-                val response = responseBody(create)
-                if (code !in 200..299) throw IllegalStateException("GitHub queue release তৈরি হয়নি: HTTP $code $response")
-                releaseJson = JSONObject(response)
-            } finally { create.disconnect() }
+            releaseJson = withNetworkRetry {
+                val create = connection("$API/releases", "POST")
+                try {
+                    create.doOutput = true
+                    create.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                    val body = JSONObject().put("tag_name", "render-queue")
+                        .put("name", "Render Queue (Temporary)")
+                        .put("body", "Temporary upload queue for MotionStudio renders.")
+                        .put("prerelease", true).toString()
+                    create.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+                    val code = create.responseCode
+                    val response = responseBody(create)
+                    if (code !in 200..299) {
+                        if (code == 429 || code >= 500) throw IOException("GitHub queue release create HTTP $code")
+                        throw IllegalStateException("GitHub queue release তৈরি হয়নি: HTTP $code $response")
+                    }
+                    JSONObject(response)
+                } finally { create.disconnect() }
+            }
         } else if (releaseCode !in 200..299) {
             throw IllegalStateException("GitHub queue release পাওয়া যায়নি: HTTP $releaseCode")
         }
@@ -152,22 +225,29 @@ object CloudRenderer {
         val uploadTemplate = releaseJson.optString("upload_url")
         if (uploadTemplate.isBlank()) throw IllegalStateException("GitHub upload URL পাওয়া যায়নি")
         val uploadUrl = uploadTemplate.substringBefore("{") + "?name=" + java.net.URLEncoder.encode(assetName, "UTF-8")
-        val upload = connection(uploadUrl, "POST")
-        upload.doOutput = true
-        upload.setRequestProperty("Content-Type", "application/zip")
-        upload.setFixedLengthStreamingMode(zipFile.length())
-        try {
-            BufferedInputStream(FileInputStream(zipFile), 8192).use { input ->
-                BufferedOutputStream(upload.outputStream, 8192).use { output -> input.copyTo(output, 8192) }
-            }
-            val code = upload.responseCode
-            val body = responseBody(upload)
-            if (code !in 200..299) throw IllegalStateException("ZIP আপলোড ব্যর্থ: HTTP $code $body")
-            val asset = JSONObject(body)
-            val assetId = asset.optLong("id", 0L)
-            val zipUrl = asset.optString("browser_download_url")
-            if (assetId <= 0L || zipUrl.isBlank()) throw IllegalStateException("আপলোডের ZIP asset তথ্য পাওয়া যায়নি")
-            onStatus("কিউতে আছে...")
+        val uploaded = withNetworkRetry {
+            val upload = connection(uploadUrl, "POST", readTimeoutMs = 300000)
+            upload.doOutput = true
+            upload.setRequestProperty("Content-Type", "application/zip")
+            upload.setFixedLengthStreamingMode(zipFile.length())
+            try {
+                BufferedInputStream(FileInputStream(zipFile), 8192).use { input ->
+                    BufferedOutputStream(upload.outputStream, 8192).use { output -> input.copyTo(output, 8192) }
+                }
+                val code = upload.responseCode
+                val body = responseBody(upload)
+                if (code !in 200..299) {
+                    if (code == 429 || code >= 500) throw IOException("ZIP upload HTTP $code")
+                    throw IllegalStateException("ZIP আপলোড ব্যর্থ: HTTP $code $body")
+                }
+                JSONObject(body)
+            } finally { upload.disconnect() }
+        }
+        val assetId = uploaded.optLong("id", 0L)
+        val zipUrl = uploaded.optString("browser_download_url")
+        if (assetId <= 0L || zipUrl.isBlank()) throw IllegalStateException("আপলোডের ZIP asset তথ্য পাওয়া যায়নি")
+        onStatus("কিউতে আছে...")
+        withNetworkRetry {
             val dispatch = connection("$API/actions/workflows/render-video.yml/dispatches", "POST")
             try {
                 dispatch.doOutput = true
@@ -179,69 +259,93 @@ object CloudRenderer {
                 dispatch.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
                 val dispatchCode = dispatch.responseCode
                 val dispatchBody = responseBody(dispatch)
-                if (dispatchCode !in 200..299) throw IllegalStateException("Cloud render চালু হয়নি: HTTP $dispatchCode $dispatchBody")
+                if (dispatchCode !in 200..299) {
+                    if (dispatchCode == 429 || dispatchCode >= 500) throw IOException("Workflow dispatch HTTP $dispatchCode")
+                    throw IllegalStateException("Cloud render চালু হয়নি: HTTP $dispatchCode $dispatchBody")
+                }
             } finally { dispatch.disconnect() }
-            RenderQueueJob(jobId, assetId, zipUrl)
-        } finally { upload.disconnect() }
+        }
+        saveActiveJob(context, jobId, jobStartedAt)
+        RenderQueueJob(jobId, assetId, zipUrl)
     }
 
     suspend fun fetchRenderedVideos(): List<RenderedVideo> = withContext(Dispatchers.IO) {
-        val c = connection("$API/releases/tags/renders-latest", "GET", auth = false)
-        try {
-            if (c.responseCode !in 200..299) return@withContext emptyList()
-            val assets = JSONObject(responseBody(c)).optJSONArray("assets") ?: return@withContext emptyList()
-            buildList {
-                for (i in 0 until assets.length()) {
-                    val asset = assets.optJSONObject(i) ?: continue
-                    val name = asset.optString("name")
-                    val url = asset.optString("browser_download_url")
-                    if (name.endsWith(".mp4", true) && url.isNotBlank()) {
-                        add(RenderedVideo(name, asset.optLong("size").toDouble() / 1048576.0, url, asset.optString("updated_at")))
-                    }
-                }
-            }.sortedByDescending { it.updatedAt }
-        } finally { c.disconnect() }
-    }
-
-    suspend fun pollRenderJob(jobId: String, onStatus: (String) -> Unit): RenderedVideo? = withContext(Dispatchers.IO) {
-        val deadline = System.currentTimeMillis() + 15 * 60 * 1000L
-        var lastStatus = ""
-        while (System.currentTimeMillis() < deadline) {
-            val videos = fetchRenderedVideos()
-            videos.firstOrNull { it.name.contains(jobId, ignoreCase = true) }?.let {
-                onStatus("সম্পন্ন!")
-                return@withContext it
-            }
-            val runsConnection = connection("$API/actions/workflows/render-video.yml/runs?branch=main&per_page=5", "GET")
-            var runStatus = ""
+        withNetworkRetry {
+            val c = connection("$API/releases/tags/renders-latest", "GET", auth = false)
             try {
-                if (runsConnection.responseCode in 200..299) {
-                    val runs = JSONObject(responseBody(runsConnection)).optJSONArray("workflow_runs")
-                    if (runs != null) {
-                        for (i in 0 until runs.length()) {
-                            val run = runs.optJSONObject(i) ?: continue
-                            if (i == 0) {
-                                runStatus = run.optString("status")
-                                if (runStatus == "completed" && run.optString("conclusion") != "success") {
-                                    runStatus = "failed"
-                                }
-                                break
-                            }
+                if (c.responseCode !in 200..299) {
+                    if (c.responseCode == 429 || c.responseCode >= 500) throw IOException("MP4 gallery HTTP ${c.responseCode}")
+                    return@withNetworkRetry emptyList()
+                }
+                val assets = JSONObject(responseBody(c)).optJSONArray("assets") ?: return@withNetworkRetry emptyList()
+                buildList {
+                    for (i in 0 until assets.length()) {
+                        val asset = assets.optJSONObject(i) ?: continue
+                        val name = asset.optString("name")
+                        val url = asset.optString("browser_download_url")
+                        if (name.endsWith(".mp4", true) && url.isNotBlank()) {
+                            add(RenderedVideo(name, asset.optLong("size").toDouble() / 1048576.0, url, asset.optString("updated_at")))
                         }
                     }
+                }.sortedByDescending { it.updatedAt }
+            } finally { c.disconnect() }
+        }
+    }
+
+    suspend fun pollRenderJob(
+        context: Context,
+        jobId: String,
+        startedAt: Long = System.currentTimeMillis(),
+        onStatus: (String) -> Unit
+    ): RenderedVideo? = withContext(Dispatchers.IO) {
+        val deadline = startedAt + MAX_RENDER_AGE_MS
+        var lastStatus = ""
+        while (System.currentTimeMillis() < deadline) {
+            try {
+                val videos = fetchRenderedVideos()
+                videos.firstOrNull { it.name.contains(jobId, ignoreCase = true) }?.let {
+                    clearActiveJob(context)
+                    onStatus("সম্পন্ন!")
+                    return@withContext it
                 }
-            } finally { runsConnection.disconnect() }
-            val status = when (runStatus) {
-                "queued" -> "কিউতে আছে..."
-                "in_progress" -> "ক্লাউডে MP4 রেন্ডার হচ্ছে..."
-                "completed" -> "রেন্ডার শেষ, MP4 প্রকাশের অপেক্ষায়..."
-                "failed" -> "ক্লাউড রেন্ডার ব্যর্থ হয়েছে"
-                else -> "ক্লাউডে MP4 রেন্ডার হচ্ছে..."
+                val runStatus = withNetworkRetry {
+                    val runsConnection = connection("$API/actions/workflows/render-video.yml/runs?branch=main&per_page=5", "GET")
+                    try {
+                        val code = runsConnection.responseCode
+                        if (code !in 200..299) {
+                            if (code == 429 || code >= 500) throw IOException("Workflow status HTTP $code")
+                            return@withNetworkRetry ""
+                        }
+                        val runs = JSONObject(responseBody(runsConnection)).optJSONArray("workflow_runs")
+                        var status = ""
+                        if (runs != null) {
+                            for (i in 0 until runs.length()) {
+                                val run = runs.optJSONObject(i) ?: continue
+                                if (i == 0) {
+                                    status = run.optString("status")
+                                    if (status == "completed" && run.optString("conclusion") != "success") status = "failed"
+                                    break
+                                }
+                            }
+                        }
+                        status
+                    } finally { runsConnection.disconnect() }
+                }
+                val status = when (runStatus) {
+                    "queued" -> "কিউতে আছে..."
+                    "in_progress" -> "ক্লাউডে MP4 রেন্ডার হচ্ছে..."
+                    "completed" -> "রেন্ডার শেষ, MP4 প্রকাশের অপেক্ষায়..."
+                    "failed" -> "ক্লাউড রেন্ডার ব্যর্থ হয়েছে"
+                    else -> "ক্লাউডে MP4 রেন্ডার হচ্ছে..."
+                }
+                if (status != lastStatus) { onStatus(status); lastStatus = status }
+            } catch (error: IOException) {
+                onStatus("নেটওয়ার্ক অপেক্ষা করছে... ক্লাউডে রেন্ডার চলছে")
             }
-            if (status != lastStatus) { onStatus(status); lastStatus = status }
             delay(10_000)
         }
-        onStatus("সময় শেষ: MP4 এখনো পাওয়া যায়নি")
+        clearActiveJob(context)
+        onStatus("২০ মিনিট পার হয়েছে: MP4 এখনো পাওয়া যায়নি")
         null
     }
 

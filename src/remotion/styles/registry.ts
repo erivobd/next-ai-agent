@@ -4,24 +4,23 @@ import { EditorialSceneRenderer } from '../templates/EditorialTemplates';
 import { PosterSceneRenderer } from '../templates/PosterTemplates';
 import { createProThemeRenderer } from '../templates/ProThemeTemplates';
 
-export interface StyleRendererProps { templateId: string; params: Record<string, ParamValue>; mediaSrc?: string; }
+export interface StyleRendererProps { templateId: string; params: Record<string, ParamValue>; mediaSrc?: string; styleId?: string; }
 export interface EditingStyleDefinition {
   id: string; name: string; badge: string; description: string; codexSummary: string;
   SceneRenderer: React.FC<StyleRendererProps>;
 }
+const editorial = (id: string): React.FC<StyleRendererProps> => (props) => <EditorialSceneRenderer {...props} styleId={id} />;
 export const EDITING_STYLES: EditingStyleDefinition[] = [
- {id:'documentary-pro',name:'Documentary Pro',badge:'Video + AI + Motion',description:'Crimson-on-obsidian documentary editorial look with archival layouts, highlighter sweeps, and cinematic motion.',codexSummary:'D01, D02, D03, D05, D06 and X401–X500 documentary scene language',SceneRenderer:EditorialSceneRenderer},
- {id:'poster-collage',name:'Poster Collage',badge:'X401–X500',description:'Red halftone poster wall, taped cream cards, *highlighted* keywords, and rubber stamps.',codexSummary:'X401, X402, X408, X415, X421, X427, X433, X448, X451, X452, X481, X496, X498, X500',SceneRenderer:PosterSceneRenderer},
- {id:'editorial-vox',name:'Second Look Editorial',badge:'Vox / Archival',description:'Dark slate grid, 3D-tilted clipping cards, animated yellow highlighter sweeps, and crimson accents.',codexSummary:'E101, E102, E110, E111, E120, E130, E140, E199 (also supports X401–X500)',SceneRenderer:EditorialSceneRenderer},
- {id:'dark-tech',name:'Dark Tech / AI Explainer',badge:'Cyber Grid',description:'Deep dark canvas, glowing cyan grid, glassmorphic cards, and crisp tech highlights.',codexSummary:'Universal X401–X500 & E101–E199 codes',SceneRenderer:createProThemeRenderer('dark-tech')},
- {id:'minimal-swiss',name:'Minimal Swiss',badge:'Clean Grid',description:'Gallery off-white background, sharp geometry, bold black typography, and Swiss red accent.',codexSummary:'Universal X401–X500 & E101–E199 codes',SceneRenderer:createProThemeRenderer('minimal-swiss')},
- {id:'neon-cyber',name:'Neon Cyber',badge:'Electric Glow',description:'Deep violet-black backdrop with magenta-cyan neon borders and high-contrast energy.',codexSummary:'Universal X401–X500 & E101–E199 codes',SceneRenderer:createProThemeRenderer('neon-cyber')},
- {id:'newspaper-archive',name:'Newspaper Archive',badge:'Broadsheet',description:'Vintage sepia newsprint, double-line ink borders, crimson accents, and documentary feel.',codexSummary:'Universal X401–X500 & E101–E199 codes',SceneRenderer:createProThemeRenderer('newspaper-archive')},
- {id:'kinetic-gold',name:'Kinetic Gold',badge:'Luxury Dark',description:'Obsidian dark canvas with warm metallic gold borders and refined editorial pacing.',codexSummary:'Universal X401–X500 & E101–E199 codes',SceneRenderer:createProThemeRenderer('kinetic-gold')},
- {id:'chalkboard-edu',name:'Chalkboard Explainer',badge:'Education',description:'Emerald chalkboard texture, dashed chalk frames, and warm yellow teaching highlights.',codexSummary:'Universal X401–X500 & E101–E199 codes',SceneRenderer:createProThemeRenderer('chalkboard-edu')},
- {id:'whiteboard-clean',name:'Whiteboard Studio',badge:'Marker Look',description:'Bright dotted whiteboard with bold indigo drop shadows and snappy explainer cards.',codexSummary:'Universal X401–X500 & E101–E199 codes',SceneRenderer:createProThemeRenderer('whiteboard-clean')},
- {id:'kinetic-pop',name:'Creator Kinetic Pop',badge:'Shorts Viral',description:'Vibrant indigo-purple gradient, chunky bordered pop cards, and punchy orange accents.',codexSummary:'Universal X401–X500 & E101–E199 codes',SceneRenderer:createProThemeRenderer('kinetic-pop')},
+ {id:'vox-editorial',name:'ভক্স এডিটোরিয়াল',badge:'Editorial',description:'Warm dark editorial scrim, animated yellow highlighter and restrained lower-third.',codexSummary:'Vox / Johnny Harris inspired editorial documentary language',SceneRenderer:editorial('vox-editorial')},
+ {id:'lemmino-noir',name:'লেমিনো নোয়ার',badge:'Cinematic Noir',description:'2.39:1 letterbox, thin tracked typography, hypnotic drift and 35mm grain.',codexSummary:'LEMMiNO / ColdFusion inspired cinematic documentary language',SceneRenderer:editorial('lemmino-noir')},
+ {id:'magnates-cinema',name:'ম্যাগনেটস সিনেমা',badge:'Dark Gold',description:'High-contrast gold and crimson, bold stat callouts and punchy zoom cuts.',codexSummary:'MagnatesMedia / James Jani inspired business documentary language',SceneRenderer:editorial('magnates-cinema')},
+ {id:'kurz-motion',name:'কুর্জ মোশন',badge:'Motion Graphics',description:'Midnight indigo, translucent glass information bars and spring accents.',codexSummary:'Kurzgesagt / Neo inspired motion explainer language',SceneRenderer:editorial('kurz-motion')},
+ {id:'fern-investigative',name:'ফার্ন থ্রিলার',badge:'Investigative',description:'Midnight teal, amber dossier framing, scanline texture and tense push-in.',codexSummary:'Fern / Barely Sociable inspired investigative documentary language',SceneRenderer:editorial('fern-investigative')},
+ {id:'second-look-classic',name:'ক্লিন বাংলা ডকু',badge:'Clean Documentary',description:'Full-bleed footage, subtle gradient, white headline and amber subtext.',codexSummary:'Clean modern Bengali documentary language',SceneRenderer:editorial('second-look-classic')},
+ {id:'poster-collage',name:'Poster Collage',badge:'Graphic',description:'Poster collage graphics for legacy projects.',codexSummary:'Legacy X401–X500 graphic language',SceneRenderer:PosterSceneRenderer},
+ {id:'dark-tech',name:'Dark Tech / AI',badge:'Cyber Grid',description:'Deep dark canvas with cyan technology accents.',codexSummary:'Legacy technology theme',SceneRenderer:createProThemeRenderer('dark-tech')},
 ];
 export function getStyleById(styleId?: string): EditingStyleDefinition {
- return EDITING_STYLES.find((s)=>s.id===styleId)||EDITING_STYLES[0];
+ const id = styleId === 'documentary-pro' ? 'second-look-classic' : styleId;
+ return EDITING_STYLES.find((s)=>s.id===id)||EDITING_STYLES[0];
 }

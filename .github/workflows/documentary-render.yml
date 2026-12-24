@@ -1,7 +1,12 @@
 name: Next AI Documentary Render
+run-name: Next AI Render ${{ inputs.job_id }}
 on:
   workflow_dispatch:
     inputs:
+      job_id:
+        description: "Unique job ID assigned by Next AI Master Worker"
+        required: true
+        type: string
       topic:
         description: "Documentary title"
         required: true
@@ -54,6 +59,11 @@ jobs:
   render:
     name: Render Full HD documentary
     runs-on: ubuntu-latest
+    env:
+      R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+      R2_BUCKET_NAME: ${{ vars.R2_BUCKET_NAME }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
@@ -158,6 +168,18 @@ jobs:
               encoding="utf-8",
           )
           PY
+      - name: Upload MP4 to Cloudflare R2 when configured
+        if: ${{ env.R2_BUCKET_NAME != '' && env.R2_ACCESS_KEY_ID != '' && env.R2_SECRET_ACCESS_KEY != '' && env.R2_ACCOUNT_ID != '' }}
+        env:
+          AWS_ACCESS_KEY_ID: ${{ env.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ env.R2_SECRET_ACCESS_KEY }}
+          R2_ACCOUNT_ID: ${{ env.R2_ACCOUNT_ID }}
+          R2_BUCKET_NAME: ${{ env.R2_BUCKET_NAME }}
+          JOB_ID: ${{ inputs.job_id }}
+        run: |
+          aws s3 cp video/out/documentary.mp4 "s3://${R2_BUCKET_NAME}/renders/${JOB_ID}/documentary.mp4" \\
+            --endpoint-url "https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com" \\
+            --content-type "video/mp4" --only-show-errors
       - name: Upload rendered video, subtitles and generated images
         uses: actions/upload-artifact@v4
         with:

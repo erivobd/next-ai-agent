@@ -82,7 +82,7 @@ export const MainVideo: React.FC<MainVideoProps> = ({
           : scene.mediaPath;
         const mappedMedia = mediaManifest[scene.id]?.file;
         const mediaSrc = rawMediaPath
-          ? rawMediaPath.replace(/^media\\//i, 'job-media/').replace(/^\\//, '')
+          ? rawMediaPath.replace(/^media\//i, 'job-media/').replace(/^\//, '')
           : mappedMedia;
         const isEditorialMedia = styleId === 'documentary-pro' || styleId === 'editorial-vox';
 

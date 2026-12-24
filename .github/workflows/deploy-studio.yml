@@ -29,6 +29,8 @@ jobs:
         run: npm install
       - name: TypeScript and Vite production build
         run: npm run build
+        env:
+          VITE_RENDER_BRIDGE_URL: ${{ vars.VITE_RENDER_BRIDGE_URL }}
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

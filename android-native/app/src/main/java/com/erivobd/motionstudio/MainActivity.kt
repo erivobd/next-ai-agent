@@ -64,6 +64,7 @@ fun MotionStudioApp() {
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) {
             audioUri = uri
+            sourceZipFile = null
             context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
                 val column = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
                 if (column >= 0 && cursor.moveToFirst()) audioName = cursor.getString(column) ?: "audio.mp3"
@@ -116,7 +117,7 @@ fun MotionStudioApp() {
                     actions = {
                         Row(Modifier.padding(end = 10.dp).background(ForestSurface, CircleShape).padding(3.dp)) {
                             listOf("9:16", "16:9").forEach { value ->
-                                Text(value, Modifier.clip(CircleShape).background(if (ratio == value) NeonLime else Color.Transparent).clickable { ratio = value }.padding(horizontal = 9.dp, vertical = 5.dp), color = if (ratio == value) ForestBg else MutedMint, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                Text(value, Modifier.clip(CircleShape).background(if (ratio == value) NeonLime else Color.Transparent).clickable { ratio = value; sourceZipFile = null }.padding(horizontal = 9.dp, vertical = 5.dp), color = if (ratio == value) ForestBg else MutedMint, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                     },
@@ -155,9 +156,9 @@ fun MotionStudioApp() {
         Box(Modifier.fillMaxSize().padding(padding)) {
             AnimatedContent(tab, label = "tab-transition") { selected ->
                 when (selected) {
-                    0 -> HomeScreen(audioName, duration, ratio, selectedStyle, script, { script = it }, { picker.launch("audio/*") }, { zipPicker.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) }, { ratio = if (ratio == "9:16") "16:9" else "9:16" }, { tab = 1 }, { tab = 2 }, { tab = 3 })
-                    1 -> StylesScreen(styleId) { styleId = it }
-                    2 -> CreateScreen(duration, selectedStyle, ratio, script, loom, parsed, { loom = it }) { tab = 3 }
+                    0 -> HomeScreen(audioName, duration, ratio, selectedStyle, script, { script = it }, { picker.launch("audio/*") }, { zipPicker.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) }, { ratio = if (ratio == "9:16") "16:9" else "9:16"; sourceZipFile = null }, { tab = 1 }, { tab = 2 }, { tab = 3 })
+                    1 -> StylesScreen(styleId) { styleId = it; sourceZipFile = null }
+                    2 -> CreateScreen(duration, selectedStyle, ratio, script, loom, parsed, { loom = it; sourceZipFile = null }) { tab = 3 }
                     else -> EditorScreen(project, selectedStyle, ratio, loom, audioUri, mediaFiles, sourceZipFile, { styleId = it }) { id -> altMap = altMap.toMutableMap().apply { put(id, !(this[id] ?: false)) } }
                 }
             }

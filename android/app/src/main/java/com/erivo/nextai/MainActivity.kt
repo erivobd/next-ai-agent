@@ -53,6 +53,7 @@ class MainActivity : Activity() {
     private lateinit var renderButton: TextView
     private lateinit var statusButton: TextView
     private var currentTab = "Home"
+    private var selectedStyle = "Modern Motion"
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -180,7 +181,32 @@ class MainActivity : Activity() {
 
     private fun createPage() {
         page.addView(pageHeading("অ্যানিমেশন বানাও", "দুইভাবে শুরু করা যায়। যেটা সহজ লাগে সেটাই বেছে নাও।"))
-        page.addView(space(16))
+        page.addView(space(14))
+        page.addView(sectionTitle("শুরু করার পদ্ধতি", "Cloudflare একবার যুক্ত করো, অথবা AI দিয়ে নির্দেশনা তৈরি করো"))
+        page.addView(space(10))
+        page.addView(quickAction("☁", "এক ক্লিকে Cloudflare", "একবার সংযোগ, পরে স্বয়ংক্রিয় ব্যবহার") { showTab("Settings") })
+        page.addView(space(8))
+        page.addView(quickAction("✦", "AI Chat দিয়ে", "Prompt তৈরি করে Studio-তে নিয়ে আসো") { showTab("AI Chat") })
+        page.addView(space(18))
+        page.addView(sectionTitle("ভিডিওর স্টাইল বেছে নাও", "স্টাইল বদলালে AI Director-এর নির্দেশনাও বদলাবে"))
+        page.addView(space(10))
+        val styleLabel = text("নির্বাচিত: $selectedStyle", 13f, lime, true)
+        page.addView(styleLabel)
+        page.addView(space(8))
+        listOf("Modern Motion", "Poster Collage", "Cinematic", "Minimal").forEach { style ->
+            val styleCard = quickAction("✧", style, when(style) {
+                "Poster Collage" -> "কোলাজ, পোস্টার ও কাগজের টেক্সচার"
+                "Cinematic" -> "সিনেমাটিক দৃশ্য ও মুড"
+                "Minimal" -> "পরিষ্কার, মিনিমাল মোশন"
+                else -> "আধুনিক টাইপোগ্রাফি ও ট্রানজিশন"
+            }) {
+                selectedStyle = style
+                styleLabel.text = "নির্বাচিত: $selectedStyle"
+            }
+            page.addView(styleCard)
+            page.addView(space(7))
+        }
+        page.addView(space(10))
         val form = card()
         form.addView(kicker("01  /  PROJECT DETAILS", lime))
         topic = input("ভিডিওর বিষয় বা Topic", false)

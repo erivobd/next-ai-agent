@@ -15,6 +15,7 @@ export interface MainVideoProps {
   enableSfx?: boolean;
   bgmSrc?: string;
   mediaManifest?: Record<string, { type: 'video' | 'image'; file: string }>;
+  showCaptions?: boolean;
 }
 
 export const MainVideo: React.FC<MainVideoProps> = ({
@@ -25,6 +26,7 @@ export const MainVideo: React.FC<MainVideoProps> = ({
   enableSfx = false,
   bgmSrc,
   mediaManifest = {},
+  showCaptions = true,
 }) => {
   const { fps } = useVideoConfig();
 
@@ -84,7 +86,7 @@ export const MainVideo: React.FC<MainVideoProps> = ({
         const mediaSrc = rawMediaPath
           ? rawMediaPath.replace(/^media\//i, 'job-media/').replace(/^\//, '')
           : mappedMedia;
-        const isEditorialMedia = styleId === 'documentary-pro' || styleId === 'editorial-vox';
+        const isEditorialMedia = ['documentary-pro','editorial-vox','vox-editorial','lemmino-noir','magnates-cinema','kurz-motion','fern-investigative','second-look-classic'].includes(styleId);
 
         const requestedSfx = scene.params?.sfx ?? active.params?.sfx;
         const sfxName = typeof requestedSfx === 'string' && ALLOWED_SFX.has(requestedSfx)
@@ -93,7 +95,7 @@ export const MainVideo: React.FC<MainVideoProps> = ({
 
         return (
           <Sequence key={scene.id} from={from} durationInFrames={durationInFrames}>
-            <SceneComp templateId={active.templateId} params={active.params} mediaSrc={isEditorialMedia ? mediaSrc : undefined} />
+            <SceneComp templateId={active.templateId} params={active.params} mediaSrc={mediaSrc} styleId={styleId} />
             {!isEditorialMedia && mediaManifest[scene.id] && (
               <AbsoluteFill style={{ opacity: 0.58 }}>
                 {mediaManifest[scene.id].type === 'video'
@@ -108,7 +110,7 @@ export const MainVideo: React.FC<MainVideoProps> = ({
         );
       })}
 
-      <Captions words={project.words} />
+      {showCaptions && <Captions words={project.words} />}
     </AbsoluteFill>
   );
 };

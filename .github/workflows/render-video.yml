@@ -4,9 +4,25 @@ on:
   workflow_dispatch:
     inputs:
       job_id:
-        description: 'Job folder name inside jobs/'
+        description: 'Unique render job ID / job folder name'
         required: true
         default: 'demo'
+        type: string
+      zip_url:
+        description: 'Optional temporary GitHub Release ZIP asset URL'
+        required: false
+        default: ''
+        type: string
+      queue_asset_id:
+        description: 'Temporary render-queue Release asset ID for cleanup'
+        required: false
+        default: ''
+        type: string
+      style_id:
+        description: 'MotionStudio style ID'
+        required: false
+        default: 'documentary-pro'
+        type: string
       aspect_ratio:
         description: 'Video format (9:16 or 16:9)'
         required: true
@@ -35,26 +51,50 @@ jobs:
         run: node --check scripts/render-job.mjs
       - name: Install FFmpeg and Bengali fonts
         run: |
-          sudo apt-get update && sudo apt-get install -y ffmpeg fonts-beng fonts-noto-core fontconfig && fc-cache -fv
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg fonts-beng fonts-noto-core fontconfig
+          fc-cache -fv
+      - name: Download queued project ZIP
+        if: ${{ inputs.zip_url != '' }}
+        env:
+          ZIP_URL: ${{ inputs.zip_url }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          JOB_ID: ${{ inputs.job_id }}
+        run: |
+          set -euo pipefail
+          mkdir -p "jobs/$JOB_ID"
+          curl -fL -H "Authorization: Bearer $GH_TOKEN" "$ZIP_URL" -o "jobs/$JOB_ID/project.zip"
       - name: Generate royalty-free sound effects
         run: node scripts/generate-sfx.mjs
       - name: Ensure Remotion headless browser
         run: npx remotion browser ensure
       - name: Render MP4
-        run: node scripts/render-job.mjs --job "${{ inputs.job_id }}" --aspect "${{ inputs.aspect_ratio }}"
+        env:
+          JOB_ID: ${{ inputs.job_id }}
+          STYLE_ID: ${{ inputs.style_id }}
+          ASPECT_RATIO: ${{ inputs.aspect_ratio }}
+        run: node scripts/render-job.mjs --job "$JOB_ID" --style "$STYLE_ID" --aspect "$ASPECT_RATIO"
       - name: Upload rendered MP4
         uses: actions/upload-artifact@v4
         with:
           name: rendered-video-${{ inputs.job_id }}
-          path: out/*.mp4
+          path: out/${{ inputs.job_id }}.mp4
           retention-days: 7
       - name: Publish MP4 to rolling GitHub Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: renders-latest
           name: Rendered Videos
-          files: out/*.mp4
+          files: out/${{ inputs.job_id }}.mp4
           overwrite_files: true
           make_latest: false
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Remove temporary ZIP from render queue
+        if: always() && inputs.queue_asset_id != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          QUEUE_ASSET_ID: ${{ inputs.queue_asset_id }}
+          GH_REPOSITORY: ${{ github.repository }}
+        run: |
+          gh api -X DELETE "repos/$GH_REPOSITORY/releases/assets/$QUEUE_ASSET_ID" || true

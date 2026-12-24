@@ -31,7 +31,7 @@ if (!fs.existsSync(loomPath)) {
 }
 
 const rawLoom = fs.readFileSync(loomPath, 'utf8');
-const lines = rawLoom.split(/\\r?\\n/).map((line) => line.trim()).filter(Boolean);
+const lines = rawLoom.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
 let inSrt = false;
 let srtWords = 0;
 const scenes = [];
@@ -48,17 +48,17 @@ for (const line of lines) {
   if (line === '@SRT') { inSrt = true; continue; }
   if (line === '@ENDSRT') { inSrt = false; continue; }
   if (inSrt && !line.startsWith('#')) {
-    if (/^\\d+(?:\\.\\d+)?\\|\\d+(?:\\.\\d+)?\\|.+/.test(line) ||
-        /^\\d+(?:\\.\\d+)?\\s+\\d+(?:\\.\\d+)?\\s+.+/.test(line)) srtWords += 1;
+    if (/^\d+(?:\.\d+)?\|\d+(?:\.\d+)?\|.+/.test(line) ||
+        /^\d+(?:\.\d+)?\s+\d+(?:\.\d+)?\s+.+/.test(line)) srtWords += 1;
   }
   if (line.startsWith('@') || line.startsWith('#')) continue;
   const fields = line.split('|');
-  if (fields.length >= 8 && /^S\\d+$/i.test(fields[0].trim())) {
+  if (fields.length >= 8 && /^S\d+$/i.test(fields[0].trim())) {
     const start = Number(fields[1]);
     const end = Number(fields[2]);
     if (Number.isFinite(end)) scenes.push({ id: fields[0].trim(), start, end, mediaPath: fields.slice(7).join('|').trim() });
   } else {
-    const match = line.match(/^(S\\d+)\\s+([0-9:.]+)-([0-9:.]+)\\s+([A-Z]\\d+)/i);
+    const match = line.match(/^(S\d+)\s+([0-9:.]+)-([0-9:.]+)\s+([A-Z]\d+)/i);
     if (match) {
       const toSec = (value) => value.includes(':') ? value.split(':').reduce((sum, part) => sum * 60 + Number(part), 0) : Number(value);
       scenes.push({ id: match[1], start: toSec(match[2]), end: toSec(match[3]), mediaPath: '' });
@@ -106,7 +106,7 @@ for (const source of mediaFiles) {
   const ext = path.extname(source).toLowerCase();
   if (!['.jpg', '.jpeg', '.png', '.webp', '.mp4', '.webm'].includes(ext)) continue;
   const base = path.basename(source, ext).toUpperCase();
-  if (/^S\\d+$/.test(base) && !mediaManifest[base]) {
+  if (/^S\d+$/.test(base) && !mediaManifest[base]) {
     mediaManifest[base] = { type: ['.mp4', '.webm'].includes(ext) ? 'video' : 'image', file: `job-media/${path.relative(mediaDir, source).split(path.sep).join('/')}` };
   }
 }
@@ -116,13 +116,13 @@ function convertToMp3(source, target) {
   else execFileSync('ffmpeg', ['-y', '-i', source, '-vn', '-codec:a', 'libmp3lame', '-q:a', '2', target], { stdio: 'inherit' });
 }
 let audioSrc;
-const audioFile = fs.readdirSync(jobDir).map((name) => path.join(jobDir, name)).find((file) => fs.statSync(file).isFile() && /^audio\\./i.test(path.basename(file)));
+const audioFile = fs.readdirSync(jobDir).map((name) => path.join(jobDir, name)).find((file) => fs.statSync(file).isFile() && /^audio\./i.test(path.basename(file)));
 if (audioFile) {
   audioSrc = 'job-audio.mp3';
   convertToMp3(audioFile, path.join(publicDir, audioSrc));
 }
 let bgmSrc;
-const bgmFile = fs.readdirSync(jobDir).map((name) => path.join(jobDir, name)).find((file) => fs.statSync(file).isFile() && /^bgm\\./i.test(path.basename(file)));
+const bgmFile = fs.readdirSync(jobDir).map((name) => path.join(jobDir, name)).find((file) => fs.statSync(file).isFile() && /^bgm\./i.test(path.basename(file)));
 if (bgmFile) {
   bgmSrc = 'job-bgm.mp3';
   convertToMp3(bgmFile, path.join(publicDir, bgmSrc));

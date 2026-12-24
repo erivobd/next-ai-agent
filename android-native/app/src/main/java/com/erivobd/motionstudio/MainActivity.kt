@@ -5,6 +5,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.Build
 import android.content.ActivityNotFoundException
+import android.content.Intent
 import android.provider.OpenableColumns
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -41,14 +42,39 @@ import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        setContent { MotionStudioTheme { MotionStudioApp() } }
+        installCrashScreenHandler()
+        try {
+            super.onCreate(savedInstanceState)
+            setContent { MotionStudioTheme { MotionStudioApp(this@MainActivity) } }
+        } catch (throwable: Throwable) {
+            openCrashScreen(throwable)
+            android.os.Process.killProcess(android.os.Process.myPid())
+            kotlin.system.exitProcess(10)
+        }
+    }
+
+    private fun openCrashScreen(throwable: Throwable): Boolean = runCatching {
+        val intent = Intent(applicationContext, CrashActivity::class.java).apply {
+            putExtra(CrashActivity.EXTRA_STACK_TRACE, throwable.stackTraceToString())
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION)
+        }
+        applicationContext.startActivity(intent)
+    }.isSuccess
+
+    private fun installCrashScreenHandler() {
+        val previous = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
+            val shown = openCrashScreen(throwable)
+            if (!shown) previous?.uncaughtException(thread, throwable)
+            android.os.Process.killProcess(android.os.Process.myPid())
+            kotlin.system.exitProcess(10)
+        }
     }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MotionStudioApp() {
+fun MotionStudioApp(activity: MainActivity) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var tab by remember { mutableIntStateOf(0) }
@@ -133,13 +159,12 @@ fun MotionStudioApp() {
         }
     }
 
-    DisposableEffect(context) {
-        val activity = context as? ComponentActivity
+    DisposableEffect(activity) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) checkForUpdates(force = false)
         }
-        activity?.lifecycle?.addObserver(observer)
-        onDispose { activity?.lifecycle?.removeObserver(observer) }
+        activity.lifecycle.addObserver(observer)
+        onDispose { activity.lifecycle.removeObserver(observer) }
     }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) {
@@ -226,32 +251,51 @@ fun MotionStudioApp() {
     }
 
     if (settingsOpen) {
-        ModalBottomSheet(onDismissRequest = { settingsOpen = false }, containerColor = ForestSurface) {
-            Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("সেটিংস", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black)
-                Text("অ্যাপ ভার্সন: v${BuildConfig.VERSION_NAME}", color = MutedMint)
-                Text("ডিফল্ট ভিডিও অনুপাত", color = MutedMint)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("16:9", "9:16").forEach { value -> FilterChip(selected = ratio == value, onClick = { ratio = value }, label = { Text(value) }) }
+        AlertDialog(
+            onDismissRequest = { settingsOpen = false },
+            containerColor = ForestSurface,
+            title = { Text("সেটিংস", color = Color.White, fontWeight = FontWeight.Black) },
+            text = {
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("অ্যাপ ভার্সন: v${BuildConfig.VERSION_NAME}", color = MutedMint)
+                    Text("ডিফল্ট ভিডিও অনুপাত", color = MutedMint)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("16:9", "9:16").forEach { value ->
+                            FilterChip(selected = ratio == value, onClick = { ratio = value }, label = { Text(value) })
+                        }
+                    }
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text("ক্যাপশন দেখাও", color = Color.White, modifier = Modifier.weight(1f))
+                        Switch(checked = showCaptions, onCheckedChange = { showCaptions = it })
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            checkForUpdates(force = true)
+                            Toast.makeText(context, "আপডেট চেক করা হচ্ছে", Toast.LENGTH_SHORT).show()
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("আপডেট চেক করো") }
+                    OutlinedButton(
+                        onClick = {
+                            val clearedMb = runCatching {
+                                val before = context.cacheDir.walkTopDown().filter { it.isFile }.sumOf { it.length() }
+                                context.cacheDir.listFiles()?.filter { it.name.startsWith("motionstudio-project-") }
+                                    ?.forEach { file -> runCatching { file.deleteRecursively() } }
+                                val after = context.cacheDir.walkTopDown().filter { it.isFile }.sumOf { it.length() }
+                                (before - after).coerceAtLeast(0L) / 1048576L
+                            }.getOrDefault(0L)
+                            Toast.makeText(context, "ক্যাশ পরিষ্কার: " + clearedMb + " MB", Toast.LENGTH_LONG).show()
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("ক্যাশ ক্লিয়ার করো") }
                 }
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text("ক্যাপশন দেখাও", color = Color.White, modifier = Modifier.weight(1f))
-                    Switch(checked = showCaptions, onCheckedChange = { showCaptions = it })
+            },
+            confirmButton = {
+                TextButton(onClick = { settingsOpen = false }) {
+                    Text("বন্ধ করো", color = NeonLime)
                 }
-                OutlinedButton(onClick = { checkForUpdates(force = true); Toast.makeText(context, "আপডেট চেক করা হচ্ছে", Toast.LENGTH_SHORT).show() }, modifier = Modifier.fillMaxWidth()) { Text("আপডেট চেক করো") }
-                OutlinedButton(onClick = {
-                    val clearedMb = runCatching {
-                        val before = context.cacheDir.walkTopDown().filter { it.isFile }.sumOf { it.length() }
-                        context.cacheDir.listFiles()?.filter { it.name.startsWith("motionstudio-project-") }
-                            ?.forEach { file -> runCatching { file.deleteRecursively() } }
-                        val after = context.cacheDir.walkTopDown().filter { it.isFile }.sumOf { it.length() }
-                        (before - after).coerceAtLeast(0L) / 1048576L
-                    }.getOrDefault(0L)
-                    Toast.makeText(context, "ক্যাশ পরিষ্কার: " + clearedMb + " MB", Toast.LENGTH_LONG).show()
-                }, modifier = Modifier.fillMaxWidth()) { Text("ক্যাশ ক্লিয়ার করো") }
-                Spacer(Modifier.height(20.dp))
             }
-        }
+        )
     }
 
     Scaffold(

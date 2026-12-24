@@ -10,6 +10,7 @@ export interface EditingStyleDefinition {
   SceneRenderer: React.FC<StyleRendererProps>;
 }
 export const EDITING_STYLES: EditingStyleDefinition[] = [
+ {id:'documentary-pro',name:'Documentary Pro',badge:'Video + AI + Motion',description:'Crimson-on-obsidian documentary editorial look with archival layouts, highlighter sweeps, and cinematic motion.',codexSummary:'D01, D02, D03, D05, D06 and X401–X500 documentary scene language',SceneRenderer:EditorialSceneRenderer},
  {id:'poster-collage',name:'Poster Collage',badge:'X401–X500',description:'Red halftone poster wall, taped cream cards, *highlighted* keywords, and rubber stamps.',codexSummary:'X401, X402, X408, X415, X421, X427, X433, X448, X451, X452, X481, X496, X498, X500',SceneRenderer:PosterSceneRenderer},
  {id:'editorial-vox',name:'Second Look Editorial',badge:'Vox / Archival',description:'Dark slate grid, 3D-tilted clipping cards, animated yellow highlighter sweeps, and crimson accents.',codexSummary:'E101, E102, E110, E111, E120, E130, E140, E199 (also supports X401–X500)',SceneRenderer:EditorialSceneRenderer},
  {id:'dark-tech',name:'Dark Tech / AI Explainer',badge:'Cyber Grid',description:'Deep dark canvas, glowing cyan grid, glassmorphic cards, and crisp tech highlights.',codexSummary:'Universal X401–X500 & E101–E199 codes',SceneRenderer:createProThemeRenderer('dark-tech')},

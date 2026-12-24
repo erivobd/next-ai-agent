@@ -143,14 +143,12 @@ export function parseLoomBundle(rawInput: string): ParsedLoomProject {
     }
 
     if (mode === 'srt') {
-      const m = line.match(/^(\d+(?:\.\d+)?)\s+(\d+(?:\.\d+)?)\s+(.+)$/);
-      if (m) {
-        words.push({
-          index: words.length,
-          start: Number(m[1]),
-          end: Number(m[2]),
-          text: m[3].trim(),
-        });
+      const pipe = line.split('|');
+      if (pipe.length >= 3) {
+        words.push({ index: words.length, start: parseTimeToSec(pipe[0]), end: parseTimeToSec(pipe[1]), text: pipe.slice(2).join('|').trim() });
+      } else {
+        const m = line.match(/^(\\d+(?:\\.\\d+)?)\\s+(\\d+(?:\\.\\d+)?)\\s+(.+)$/);
+        if (m) words.push({ index: words.length, start: parseTimeToSec(m[1]), end: parseTimeToSec(m[2]), text: m[3].trim() });
       }
       continue;
     }
@@ -171,39 +169,59 @@ export function parseLoomBundle(rawInput: string): ParsedLoomProject {
       }
 
       if (line.startsWith('@ALT')) {
-        const m = line.match(/^@ALT\s+(S\d+)\s+([A-Z]\d+)\s*(.*)$/);
-        if (m) {
-          const [, sceneId, templateId, rest] = m;
-          const parent = scenes.find((s) => s.id === sceneId);
-          if (parent) {
-            parent.alt = {
-              templateId,
-              params: parseParams(rest),
-            };
+        const pipeLine = line.replace(/^@ALT\\s*/, '').replace(/^\\|/, '');
+        const pipe = pipeLine.split('|');
+        if (pipe.length >= 6) {
+          const [sceneIdRaw, templateRaw, headline, subtext, extra, mediaPathRaw] = pipe;
+          const sceneId = sceneIdRaw.trim();
+          const templateId = templateRaw.trim();
+          const mediaPath = mediaPathRaw.trim() || undefined;
+          const parent = scenes.find((s) => s.id.toLowerCase() === sceneId.toLowerCase());
+          if (parent) parent.alt = {
+            templateId,
+            mediaPath,
+            params: { title: headline.trim(), sub: subtext.trim(), extra: extra.trim(), ...(mediaPath ? { mediaPath } : {}) },
+          };
+        } else {
+          const m = line.match(/^@ALT\\s+(S\\d+)\\s+([A-Z]\\d+)\\s*(.*)$/);
+          if (m) {
+            const [, sceneId, templateId, rest] = m;
+            const parent = scenes.find((s) => s.id === sceneId);
+            if (parent) parent.alt = { templateId, params: parseParams(rest) };
           }
         }
         continue;
       }
 
-      const sceneMatch = line.match(
-        /^(S\d+)\s+([0-9:.]+)-([0-9:.]+)\s+([A-Z]\d+)\s*(.*)$/
-      );
-      if (sceneMatch) {
-        const [, id, startStr, endStr, templateId, rest] = sceneMatch;
+      const pipe = line.split('|');
+      if (pipe.length >= 8) {
+        const [idRaw, startStr, endStr, templateRaw, headline, subtext, extra, ...pathParts] = pipe;
+        const id = idRaw.trim();
+        const templateId = templateRaw.trim();
         const startSec = parseTimeToSec(startStr);
         const endSec = parseTimeToSec(endStr);
+        const mediaPath = pathParts.join('|').trim() || undefined;
         if (endSec <= startSec) {
           errors.push(`Scene ${id} has invalid timing (${startStr}-${endStr})`);
           continue;
         }
         scenes.push({
-          id,
-          startSec,
-          endSec,
-          templateId,
-          params: parseParams(rest),
+          id, startSec, endSec, templateId, mediaPath,
+          params: { title: headline.trim(), sub: subtext.trim(), extra: extra.trim(), ...(mediaPath ? { mediaPath } : {}) },
           useAlt: false,
         });
+      } else {
+        const sceneMatch = line.match(/^(S\\d+)\\s+([0-9:.]+)-([0-9:.]+)\\s+([A-Z]\\d+)\\s*(.*)$/);
+        if (sceneMatch) {
+          const [, id, startStr, endStr, templateId, rest] = sceneMatch;
+          const startSec = parseTimeToSec(startStr);
+          const endSec = parseTimeToSec(endStr);
+          if (endSec <= startSec) {
+            errors.push(`Scene ${id} has invalid timing (${startStr}-${endStr})`);
+            continue;
+          }
+          scenes.push({ id, startSec, endSec, templateId, params: parseParams(rest), useAlt: false });
+        }
       }
     }
   }

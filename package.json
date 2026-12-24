@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "remotion:studio": "remotion studio src/remotion/index.ts",
     "render": "node scripts/render-job.mjs"

@@ -15,7 +15,7 @@ import { MainVideo } from '../remotion/MainVideo';
 import { EDITING_STYLES } from '../remotion/styles/registry';
 import { RenderPanel } from './RenderPanel';
 
-const INITIAL_DEMO_LOOM = \`@SRT
+const INITIAL_DEMO_LOOM = `@SRT
 0.000 0.450 সকালে
 0.450 0.920 ঘুম
 0.920 1.380 থেকে
@@ -51,7 +51,7 @@ S3 00:07.7-00:11.6 X427 value=70 label="মানুষ ফোন হাতে �
 @ALT S3 X421 value="৭০%" label="মানুষ ফোন হাতে ঘুমান" sub="গবেষণার তথ্য"
 S4 00:11.6-00:15.0 X496 title="ফোন *দূরে* রাখুন" label="টিপস" icon="smartphone"
 @ALT S4 X498 title="আরও *টিপস* পেতে" button="ফলো করুন"
-@END\`;
+@END`;
 
 export const App: React.FC = () => {
   const [loomText, setLoomText] = useState<string>(INITIAL_DEMO_LOOM);
@@ -142,13 +142,13 @@ export const App: React.FC = () => {
           <div className="flex rounded-lg overflow-hidden border border-zinc-700 text-xs font-bold">
             <button
               onClick={() => setAspect('9:16')}
-              className={\`px-3 py-1.5 \${aspect === '9:16' ? 'bg-yellow-400 text-zinc-950' : 'bg-zinc-900 text-zinc-300'}\`}
+              className={`px-3 py-1.5 ${aspect === '9:16' ? 'bg-yellow-400 text-zinc-950' : 'bg-zinc-900 text-zinc-300'}`}
             >
               9:16 Shorts
             </button>
             <button
               onClick={() => setAspect('16:9')}
-              className={\`px-3 py-1.5 \${aspect === '16:9' ? 'bg-yellow-400 text-zinc-950' : 'bg-zinc-900 text-zinc-300'}\`}
+              className={`px-3 py-1.5 ${aspect === '16:9' ? 'bg-yellow-400 text-zinc-950' : 'bg-zinc-900 text-zinc-300'}`}
             >
               16:9 YouTube
             </button>
@@ -284,12 +284,12 @@ export const App: React.FC = () => {
                   {scene.alt && (
                     <button
                       onClick={() => toggleSceneAlt(scene.id)}
-                      className={\`inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded text-xs font-bold border transition \${scene.useAlt ? 'bg-red-600 border-red-500 text-white' : 'bg-zinc-900 border-zinc-700 text-zinc-200 hover:bg-zinc-800'}\`}
+                      className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded text-xs font-bold border transition ${scene.useAlt ? 'bg-red-600 border-red-500 text-white' : 'bg-zinc-900 border-zinc-700 text-zinc-200 hover:bg-zinc-800'}`}
                     >
                       <Shuffle className="w-3.5 h-3.5" />
                       {scene.useAlt
-                        ? \`ALT চালু (\${scene.alt.templateId})\`
-                        : \`Randomize → \${scene.alt.templateId}\`}
+                        ? `ALT চালু (${scene.alt.templateId})`
+                        : `Randomize → ${scene.alt.templateId}`}
                     </button>
                   )}
                 </div>

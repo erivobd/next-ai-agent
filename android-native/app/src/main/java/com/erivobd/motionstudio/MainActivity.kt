@@ -103,7 +103,7 @@ private fun MotionStudioApp() {
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         containerColor = ForestBg,
-        contentWindowInsets = WindowInsets(0),
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
             CenterAlignedTopAppBar(
                 title = {
@@ -131,7 +131,7 @@ private fun MotionStudioApp() {
             NavigationBar(
                 containerColor = ForestSurface,
                 contentColor = Color.White,
-                windowInsets = WindowInsets(0)
+                windowInsets = WindowInsets(0, 0, 0, 0)
             ) {
                 studioTabs.forEachIndexed { index, tab ->
                     val active = selectedTab == index

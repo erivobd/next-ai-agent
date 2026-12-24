@@ -95,7 +95,7 @@ fun HomeScreen(audioName: String, audioDuration: Double, aspectRatio: String, se
                 StylePreviewCard(style, style.id == selectedStyle.id, { onSelectStyle(style.id) }, Modifier.width(142.dp), true)
             }
         }
-        EditorScreen(project, selectedStyle, aspectRatio, loomText, audioUri, mediaFiles, sourceZipFile, bgmFile, galleryRefreshKey, onSelectStyle, onToggleAlt)
+        EditorScreen(project, selectedStyle, aspectRatio, loomText, audioUri, mediaFiles, sourceZipFile, bgmFile, galleryRefreshKey, onSelectStyle, onToggleAlt, embedded = true)
         Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = ForestSurface), border = BorderStroke(1.dp, ForestBorder)) {
             Column(Modifier.padding(16.dp)) { Text("স্ক্রিপ্ট (ঐচ্ছিক)", fontWeight = FontWeight.Bold); Spacer(Modifier.height(8.dp)); OutlinedTextField(scriptHint, onScriptChange, modifier = Modifier.fillMaxWidth(), minLines = 3, maxLines = 5, placeholder = { Text("স্ক্রিপ্ট এখানে পেস্ট করো...", color = MutedMint) }) }
         }
@@ -184,7 +184,8 @@ fun LibraryScreen(refreshKey: Int) {
         dismissButton = { TextButton(enabled = !deleting, onClick = { confirmDeleteAll = false }) { Text("বাতিল", color = MutedMint) } }
     )
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    val editorModifier = if (embedded) Modifier.fillMaxWidth().padding(16.dp) else Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)
+    Column(editorModifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("লাইব্রেরি", Modifier.weight(1f), color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black)
             IconButton(onClick = { scope.launch { refresh() } }, enabled = !loading) {
@@ -298,7 +299,7 @@ fun CreateScreen(audioDuration: Double, selectedStyle: EditingStyle, aspectRatio
 }
 
 @Composable
-fun EditorScreen(project: ParsedLoomProject, selectedStyle: EditingStyle, aspectRatio: String, loomText: String, audioUri: Uri?, mediaFiles: Map<String, File>, sourceZipFile: File?, bgmFile: File?, galleryRefreshKey: Int, onSelectStyle: (String) -> Unit, onToggleAlt: (String) -> Unit) {
+fun EditorScreen(project: ParsedLoomProject, selectedStyle: EditingStyle, aspectRatio: String, loomText: String, audioUri: Uri?, mediaFiles: Map<String, File>, sourceZipFile: File?, bgmFile: File?, galleryRefreshKey: Int, onSelectStyle: (String) -> Unit, onToggleAlt: (String) -> Unit, embedded: Boolean = false) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var playing by remember { mutableStateOf(false) }

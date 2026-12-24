@@ -269,7 +269,7 @@ fun MotionStudioApp() {
             NavigationBar(containerColor = ForestSurface, tonalElevation = 0.dp) {
                 val tabs = listOf(Triple("হোম", Icons.Rounded.Home, 0), Triple("প্রম্পট", Icons.Rounded.AutoAwesome, 1), Triple("লাইব্রেরি", Icons.Rounded.VideoLibrary, 2))
                 tabs.forEach { (label, icon, index) ->
-                    NavigationBarItem(selected = tab == index, onClick = { tab = index }, icon = { Icon(icon, label) }, label = { Text(label, fontSize = 11.sp) },
+                    NavigationBarItem(selected = tab == index, onClick = { tab = index; if (index == 2) galleryRefreshKey++ }, icon = { Icon(icon, label) }, label = { Text(label, fontSize = 11.sp) },
                         colors = NavigationBarItemDefaults.colors(selectedIconColor = NeonLime, selectedTextColor = NeonLime, indicatorColor = NeonLime.copy(alpha = .15f), unselectedIconColor = MutedMint, unselectedTextColor = MutedMint))
                 }
             }
@@ -278,9 +278,9 @@ fun MotionStudioApp() {
         Box(Modifier.fillMaxSize().padding(padding)) {
             AnimatedContent(tab, label = "tab-transition") { selected ->
                 when (selected) {
-                    0 -> HomeScreen(audioName, duration, ratio, selectedStyle, script, { script = it }, { picker.launch("audio/*") }, { zipPicker.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) }, { ratio = if (ratio == "9:16") "16:9" else "9:16"; sourceZipFile = null }, { tab = 0 }, { tab = 1 }, { tab = 2 }, { styleId = it; sourceZipFile = null })
+                    0 -> HomeScreen(audioName, duration, ratio, selectedStyle, script, { script = it }, { picker.launch("audio/*") }, { zipPicker.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) }, { ratio = if (ratio == "9:16") "16:9" else "9:16"; sourceZipFile = null }, { tab = 0 }, { tab = 1 }, { tab = 2 }, { styleId = it }, project, loom, audioUri, mediaFiles, sourceZipFile, bgmFile, galleryRefreshKey) { id -> altMap = altMap.toMutableMap().apply { put(id, !(this[id] ?: false)) } }
                     1 -> CreateScreen(duration, selectedStyle, ratio, script, loom, parsed, { loom = it; sourceZipFile = null }) { tab = 2 }
-                    else -> EditorScreen(project, selectedStyle, ratio, loom, audioUri, mediaFiles, sourceZipFile, bgmFile, galleryRefreshKey, { styleId = it }) { id -> altMap = altMap.toMutableMap().apply { put(id, !(this[id] ?: false)) } }
+                    else -> LibraryScreen(galleryRefreshKey)
                 }
             }
         }

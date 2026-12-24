@@ -1,0 +1,167 @@
+package com.erivobd.motionstudio.data
+
+import java.util.Locale
+import kotlin.math.max
+import kotlin.math.roundToInt
+
+object LoomParser {
+    private val srtRegex = Regex("""^(\d+(?:\.\d+)?)\s+(\d+(?:\.\d+)?)\s+(.+)$""")
+    private val sceneRegex = Regex("""^(S\d+)\s+([0-9:.]+)-([0-9:.]+)\s+([A-Z]\d+)\s*(.*)$""")
+    private val altRegex = Regex("""^@ALT\s+(S\d+)\s+([A-Z]\d+)\s*(.*)$""")
+    private val paramRegex = Regex("""([a-zA-Z0-9_]+)\s*=\s*(\[(?:[^\]"\\]|"(?:\\.|[^"\\])*")*\]|"(?:\\.|[^"\\])*"|\S+)""")
+    private val prjRegex = Regex("""#prj:([A-Za-z0-9_-]+)""")
+
+    fun parseTimeToSec(raw: String): Double {
+        val cleaned = raw.trim()
+        if (cleaned.contains(":")) {
+            val parts = cleaned.split(":").mapNotNull { it.toDoubleOrNull() }
+            if (parts.size == 2) return parts[0] * 60.0 + parts[1]
+            if (parts.size == 3) return parts[0] * 3600.0 + parts[1] * 60.0 + parts[2]
+        }
+        return cleaned.toDoubleOrNull() ?: 0.0
+    }
+
+    private fun parseParams(str: String): Map<String, String> {
+        val map = linkedMapOf<String, String>()
+        paramRegex.findAll(str).forEach { m ->
+            val key = m.groupValues[1]
+            var v = m.groupValues[2].trim()
+            if (v.startsWith("\"") && v.endsWith("\"") && v.length >= 2) {
+                v = v.substring(1, v.length - 1).replace("\\\"", "\"")
+            }
+            map[key] = v
+        }
+        return map
+    }
+
+    fun parse(rawInput: String): ParsedLoomProject {
+        val cleaned = rawInput
+            .replace(Regex("""^```[a-zA-Z]*\r?\n?""", RegexOption.MULTILINE), "")
+            .replace(Regex("""```$""", RegexOption.MULTILINE), "")
+            .trim()
+
+        val words = mutableListOf<SrtWord>()
+        val scenes = mutableListOf<LoomScene>()
+        val errors = mutableListOf<String>()
+        var projectId = "DEMO"
+        var mode = 0 // 0=none, 1=srt, 2=loom
+
+        for (rawLine in cleaned.lines()) {
+            val line = rawLine.trim()
+            if (line.isEmpty() || line.startsWith("#")) continue
+            when {
+                line == "@SRT" -> mode = 1
+                line == "@ENDSRT" -> mode = 0
+                line.startsWith("@LOOM") -> {
+                    mode = 2
+                    prjRegex.find(line)?.let { projectId = it.groupValues[1] }
+                }
+                line == "@END" || line == "@MORE" -> mode = 0
+                mode == 1 -> {
+                    srtRegex.matchEntire(line)?.let { m ->
+                        words.add(
+                            SrtWord(
+                                index = words.size,
+                                start = m.groupValues[1].toDoubleOrNull() ?: 0.0,
+                                end = m.groupValues[2].toDoubleOrNull() ?: 0.0,
+                                text = m.groupValues[3].trim()
+                            )
+                        )
+                    }
+                }
+                mode == 2 -> {
+                    if (line.startsWith("@STYLE") || line.startsWith("@NEED")) continue
+                    if (line.startsWith("@ALT")) {
+                        altRegex.matchEntire(line)?.let { m ->
+                            val targetId = m.groupValues[1]
+                            val idx = scenes.indexOfFirst { it.id == targetId }
+                            if (idx >= 0) {
+                                scenes[idx] = scenes[idx].copy(
+                                    alt = SceneVariant(
+                                        templateId = m.groupValues[2],
+                                        params = parseParams(m.groupValues[3])
+                                    )
+                                )
+                            }
+                        }
+                        continue
+                    }
+                    sceneRegex.matchEntire(line)?.let { m ->
+                        val start = parseTimeToSec(m.groupValues[2])
+                        val end = parseTimeToSec(m.groupValues[3])
+                        if (end > start) {
+                            scenes.add(
+                                LoomScene(
+                                    id = m.groupValues[1],
+                                    startSec = start,
+                                    endSec = end,
+                                    templateId = m.groupValues[4],
+                                    params = parseParams(m.groupValues[5])
+                                )
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        if (scenes.isEmpty()) {
+            errors.add("সঠিক @LOOM সিন পাওয়া যায়নি।")
+        }
+
+        val maxScene = scenes.maxOfOrNull { it.endSec } ?: 0.0
+        val maxWord = words.maxOfOrNull { it.end } ?: 0.0
+        return ParsedLoomProject(
+            projectId = projectId,
+            words = words,
+            scenes = scenes,
+            durationSec = max(max(maxScene, maxWord), 5.0),
+            errors = errors
+        )
+    }
+
+    fun buildDirectorPrompt(
+        durationSec: Double,
+        styleName: String,
+        projectId: String = "MS01",
+        scriptHint: String = ""
+    ): String {
+        val dur = String.format(Locale.US, "%.1f", durationSec)
+        val targetScenes = max(2, (durationSec / 3.2).roundToInt())
+        val base = """
+            You are the DIRECTOR of a motion-graphics explainer video. The user has ATTACHED THE VOICE-OVER AUDIO ($dur seconds, Bangla / বাংলা).
+            Reply with ONE code block (```text ... ```) and nothing before or after it.
+            Inside it: PART 1 (@SRT ... @ENDSRT), then PART 2 (@LOOM v1 #prj:$projectId ... @END).
+
+            PART 1 — EVERY SPOKEN WORD WITH ITS TIME:
+            - ONE LINE PER WORD: start end word (plain seconds with 3 decimals, e.g. 0.415 0.902 ব্যবহার).
+            - Cover 0.000 to $dur seconds accurately without skipping or reordering any word.
+
+            PART 2 — SCENE PLAN ($styleName STYLE):
+            - Cover 00:00.0 to ${dur}s in about $targetScenes scenes (2–5s each, no gaps, no overlaps).
+            - Keep on-screen text short (2–5 Bangla words). Mark ONE key word with *stars* to highlight.
+            - Right after EVERY scene line, add one backup line: @ALT S<n> <DIFFERENT_ID> params...
+
+            ALLOWED TEMPLATES:
+            X401|title,kicker,stamp|Opening headline
+            X402|title,no,sub|Chapter/step
+            X408|title,cover|Reveal truth
+            X415|title,kicker|Question card
+            X421|value,label,sub|Big number stat
+            X427|value,label|Percentage bar
+            X433|value,label,sub|Money/Taka stat
+            X448|items,title|Icon list [icon:label@sec]
+            X451|wrong,right|Wrong vs Right
+            X452|before,after|Before vs After
+            X481|icon,label,sub|Big icon spotlight
+            X496|title,label,icon|Tip / advice card
+            X498|title,button|Follow / CTA outro
+            X500|title,sub,stamp|Final goodbye
+        """.trimIndent()
+        return if (scriptHint.isNotBlank()) {
+            "$base\n\nUSER SCRIPT REFERENCE:\n${scriptHint.trim()}"
+        } else {
+            base
+        }
+    }
+}

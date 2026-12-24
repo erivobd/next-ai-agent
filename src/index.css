@@ -2,14 +2,28 @@
 @tailwind components;
 @tailwind utilities;
 
+* {
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
 body {
+  background-color: #061A14;
+  color: #ffffff;
   font-family: 'Hind Siliguri', 'Noto Sans Bengali', sans-serif;
+  overscroll-behavior-y: none;
+  user-select: none;
+}
+
+input,
+textarea {
+  user-select: text;
 }
 
 @keyframes fadeSlideUp {
   from {
     opacity: 0;
-    transform: translateY(14px);
+    transform: translateY(10px);
   }
   to {
     opacity: 1;
@@ -18,15 +32,21 @@ body {
 }
 
 .animate-step {
-  animation: fadeSlideUp 280ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation: fadeSlideUp 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.tap-scale {
+  transition: transform 120ms ease, background-color 160ms ease, border-color 160ms ease;
+}
+.tap-scale:active {
+  transform: scale(0.97);
 }
 
 .glow-lime {
-  transition: transform 180ms ease, box-shadow 220ms ease, background-color 180ms ease;
+  transition: transform 140ms ease, box-shadow 200ms ease, background-color 160ms ease;
 }
-.glow-lime:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 8px 24px rgba(217, 249, 26, 0.25);
+.glow-lime:active {
+  transform: scale(0.97);
 }
 
 .no-scrollbar::-webkit-scrollbar {

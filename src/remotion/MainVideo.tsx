@@ -21,7 +21,7 @@ export interface MainVideoProps {
 export const MainVideo: React.FC<MainVideoProps> = ({
   project: directProject,
   rawLoom,
-  styleId = 'poster-collage',
+  styleId = 'second-look-classic',
   audioSrc,
   enableSfx = false,
   bgmSrc,

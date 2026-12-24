@@ -67,7 +67,7 @@ export function parseListItem(raw: string): ParsedListItem {
 function parseParams(paramStr: string): Record<string, ParamValue> {
   const params: Record<string, ParamValue> = {};
   const regex =
-    /([a-zA-Z0-9_]+)\s*=\s*(\[(?:[^\]"\\]|"(?:\\.|[^"\\])*")*\]|"(?:\\.|[^"\\])*"|\S+)/g;
+    /([a-zA-Z0-9_]+)\s*=\s*(\[(?:[^\]"\\]|"(?:\.|[^"\\])*")*\]|"(?:\.|[^"\\])*"|\S+)/g;
 
   let match: RegExpExecArray | null;
   while ((match = regex.exec(paramStr)) !== null) {
@@ -83,7 +83,7 @@ function parseParams(paramStr: string): Record<string, ParamValue> {
         }
       } catch {
         const items: string[] = [];
-        const itemRegex = /"((?:\\.|[^"\\])*)"/g;
+        const itemRegex = /"((?:\.|[^"\\])*)"/g;
         let m: RegExpExecArray | null;
         while ((m = itemRegex.exec(rawVal)) !== null) {
           items.push(m[1].replace(/\\"/g, '"'));
@@ -147,7 +147,7 @@ export function parseLoomBundle(rawInput: string): ParsedLoomProject {
       if (pipe.length >= 3) {
         words.push({ index: words.length, start: parseTimeToSec(pipe[0]), end: parseTimeToSec(pipe[1]), text: pipe.slice(2).join('|').trim() });
       } else {
-        const m = line.match(/^(\\d+(?:\\.\\d+)?)\\s+(\\d+(?:\\.\\d+)?)\\s+(.+)$/);
+        const m = line.match(/^(\d+(?:\.\d+)?)\s+(\d+(?:\.\d+)?)\s+(.+)$/);
         if (m) words.push({ index: words.length, start: parseTimeToSec(m[1]), end: parseTimeToSec(m[2]), text: m[3].trim() });
       }
       continue;
@@ -169,7 +169,7 @@ export function parseLoomBundle(rawInput: string): ParsedLoomProject {
       }
 
       if (line.startsWith('@ALT')) {
-        const pipeLine = line.replace(/^@ALT\\s*/, '').replace(/^\\|/, '');
+        const pipeLine = line.replace(/^@ALT\s*/, '').replace(/^\|/, '');
         const pipe = pipeLine.split('|');
         if (pipe.length >= 6) {
           const [sceneIdRaw, templateRaw, headline, subtext, extra, mediaPathRaw] = pipe;
@@ -183,7 +183,7 @@ export function parseLoomBundle(rawInput: string): ParsedLoomProject {
             params: { title: headline.trim(), sub: subtext.trim(), extra: extra.trim(), ...(mediaPath ? { mediaPath } : {}) },
           };
         } else {
-          const m = line.match(/^@ALT\\s+(S\\d+)\\s+([A-Z]\\d+)\\s*(.*)$/);
+          const m = line.match(/^@ALT\s+(S\d+)\s+([A-Z]\d+)\s*(.*)$/);
           if (m) {
             const [, sceneId, templateId, rest] = m;
             const parent = scenes.find((s) => s.id === sceneId);
@@ -211,7 +211,7 @@ export function parseLoomBundle(rawInput: string): ParsedLoomProject {
           useAlt: false,
         });
       } else {
-        const sceneMatch = line.match(/^(S\\d+)\\s+([0-9:.]+)-([0-9:.]+)\\s+([A-Z]\\d+)\\s*(.*)$/);
+        const sceneMatch = line.match(/^(S\d+)\s+([0-9:.]+)-([0-9:.]+)\s+([A-Z]\d+)\s*(.*)$/);
         if (sceneMatch) {
           const [, id, startStr, endStr, templateId, rest] = sceneMatch;
           const startSec = parseTimeToSec(startStr);

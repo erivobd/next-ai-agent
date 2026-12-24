@@ -162,6 +162,64 @@ export const EditorialSceneRenderer: React.FC<EditorialProps> = ({ templateId, p
 
   const renderBody = () => {
     switch (templateId) {
+      case 'D01': {
+        const title = str(params.title, 'ডকুমেন্টারি ফুটেজ');
+        const sub = str(params.sub, 'FIELD FOOTAGE');
+        return (
+          <EditorialCard light={false} tilt={0}>
+            <div style={{ color: '#F87171', fontSize: 24, fontWeight: 900, letterSpacing: 3, marginBottom: 18 }}>D01 • B-ROLL</div>
+            <HighlighterText text={title} size={titleSize} align="left" />
+            {sub && <div style={{ marginTop: 18, color: '#CBD5E1', fontSize: 28, fontWeight: 700 }}>{sub}</div>}
+          </EditorialCard>
+        );
+      }
+      case 'D02': {
+        const title = str(params.title, 'আর্কাইভের ছবি');
+        const source = str(params.source, 'AI / ARCHIVAL PHOTO');
+        return (
+          <EditorialCard light={true} tilt={0.5}>
+            <div style={{ color: '#991B1B', fontSize: 22, fontWeight: 900, letterSpacing: 2, marginBottom: 16 }}>D02 • {source}</div>
+            <HighlighterText text={title} size={titleSize} dark align="left" />
+          </EditorialCard>
+        );
+      }
+      case 'D03': {
+        const title = str(params.title, 'সংবাদপত্রের শিরোনাম');
+        const source = str(params.source, 'ARCHIVE • SPECIAL REPORT');
+        return (
+          <EditorialCard light={true} tilt={-0.7}>
+            <div style={{ borderBottom: '3px solid #111827', paddingBottom: 12, marginBottom: 20, color: '#991B1B', fontSize: 22, fontWeight: 900, letterSpacing: 2 }}>{source}</div>
+            <HighlighterText text={title} size={titleSize} dark align="left" />
+            <div style={{ marginTop: 22, height: 8, width: '100%', background: 'linear-gradient(90deg,#FACC15 0%,#FDE047 65%,transparent 65%)' }} />
+          </EditorialCard>
+        );
+      }
+      case 'D05': {
+        const word = str(params.word, str(params.title, 'সত্য'));
+        const sub = str(params.sub);
+        return (
+          <EditorialCard light={false} tilt={0}>
+            <div style={{ color: '#F87171', fontSize: 22, fontWeight: 900, letterSpacing: 3, marginBottom: 18 }}>D05 • WORD LOCK</div>
+            <div style={{ textAlign: 'center', fontSize: isVertical ? 104 : 126, lineHeight: 1.12, fontWeight: 900, color: '#FDE047', textShadow: '0 0 34px rgba(250,204,21,.4)' }}>{word}</div>
+            {sub && <div style={{ marginTop: 18, color: '#F8FAFC', fontSize: 28, fontWeight: 700, textAlign: 'center' }}>{sub}</div>}
+          </EditorialCard>
+        );
+      }
+      case 'D06': {
+        const title = str(params.title, 'এখানেই ঘটেছিল ঘটনা');
+        const place = str(params.place, str(params.label, 'LOCATION PIN'));
+        return (
+          <EditorialCard light={false} tilt={0}>
+            <div style={{ textAlign: 'center' }}>
+              <div style={{ fontSize: 96, lineHeight: 1.1, color: '#F87171' }}>📍</div>
+              <div style={{ color: '#F87171', fontSize: 22, fontWeight: 900, letterSpacing: 3, margin: '12px 0' }}>D06 • MAP PIN</div>
+              <HighlighterText text={title} size={titleSize} align="center" />
+              <div style={{ marginTop: 16, color: '#CBD5E1', fontSize: 28, fontWeight: 800 }}>{place}</div>
+            </div>
+          </EditorialCard>
+        );
+      }
+
       case 'E102':
       case 'X402': {
         const no = str(params.no, '01');

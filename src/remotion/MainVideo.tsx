@@ -61,7 +61,7 @@ export const MainVideo: React.FC<MainVideoProps> = ({
     <AbsoluteFill
       style={{
         backgroundColor: '#111111',
-        fontFamily: '"Hind Siliguri", "Noto Sans Bengali", "Noto Sans", sans-serif',
+        fontFamily: '"Hind Siliguri", "Noto Sans Bengali", sans-serif',
       }}
     >
       <style>{`@import url('https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@500;600;700&family=Noto+Sans+Bengali:wght@500;700;900&display=swap');`}</style>

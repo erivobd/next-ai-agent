@@ -65,39 +65,46 @@ object CloudRenderer {
     }
 
     private fun saveActiveJob(context: Context, jobId: String, startedAt: Long) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-            .putString(ACTIVE_JOB_ID, jobId)
-            .putLong(ACTIVE_JOB_STARTED, startedAt)
-            .apply()
+        runCatching {
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                .putString(ACTIVE_JOB_ID, jobId)
+                .putLong(ACTIVE_JOB_STARTED, startedAt)
+                .apply()
+        }
     }
 
     private fun clearActiveJob(context: Context) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-            .remove(ACTIVE_JOB_ID).remove(ACTIVE_JOB_STARTED).apply()
+        runCatching {
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                .remove(ACTIVE_JOB_ID).remove(ACTIVE_JOB_STARTED).apply()
+        }
     }
 
-    fun getActiveRenderJob(context: Context): Pair<String, Long>? {
+    fun getActiveRenderJob(context: Context): Pair<String, Long>? = runCatching {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val id = prefs.getString(ACTIVE_JOB_ID, null) ?: return null
+        val id = prefs.getString(ACTIVE_JOB_ID, null) ?: return@runCatching null
         val started = prefs.getLong(ACTIVE_JOB_STARTED, 0L)
         if (started <= 0L || System.currentTimeMillis() - started >= MAX_RENDER_AGE_MS) {
             clearActiveJob(context)
-            return null
+            null
+        } else {
+            id to started
         }
-        return id to started
-    }
+    }.getOrNull()
 
     suspend fun resumeActiveRender(context: Context, onStatus: (String) -> Unit = {}): RenderedVideo? {
         val active = getActiveRenderJob(context) ?: return null
         return pollRenderJob(context, active.first, active.second, onStatus)
     }
 
-    private fun token(): String {
+    private fun token(): String = runCatching {
         val encoded = BuildConfig.RENDER_TOKEN_B64
         if (encoded.isBlank()) throw IllegalStateException("বিল্ড টোকেন কনফিগার করা নেই")
-        return String(Base64.decode(encoded, Base64.DEFAULT), Charsets.UTF_8).trim().also {
+        String(Base64.decode(encoded, Base64.DEFAULT), Charsets.UTF_8).trim().also {
             if (it.isBlank()) throw IllegalStateException("বিল্ড টোকেন কনফিগার করা নেই")
         }
+    }.getOrElse { error ->
+        throw IllegalStateException("Render token decode failed; check MOTIONSTUDIO_RENDER_TOKEN.", error)
     }
 
     private fun connection(url: String, method: String, auth: Boolean = true, readTimeoutMs: Int = 120000): HttpURLConnection =

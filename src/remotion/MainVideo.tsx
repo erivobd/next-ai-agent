@@ -54,7 +54,13 @@ export const MainVideo: React.FC<MainVideoProps> = ({
   }, [audioSrc]);
 
   return (
-    <AbsoluteFill style={{ backgroundColor: '#111111' }}>
+    <AbsoluteFill
+      style={{
+        backgroundColor: '#111111',
+        fontFamily: '"Hind Siliguri", "Noto Sans Bengali", "Lohit Bengali", sans-serif',
+      }}
+    >
+      <style>{`@import url('https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@500;600;700&family=Noto+Sans+Bengali:wght@500;700;900&display=swap');`}</style>
       {resolvedAudio && <Audio src={resolvedAudio} />}
 
       {project.scenes.map((scene, index) => {

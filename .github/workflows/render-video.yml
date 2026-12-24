@@ -33,12 +33,9 @@ jobs:
         run: npm run build
       - name: Check render script syntax
         run: node --check scripts/render-job.mjs
-      - name: Install FFmpeg when missing
+      - name: Install FFmpeg and Bengali fonts
         run: |
-          if ! command -v ffmpeg >/dev/null 2>&1; then
-            sudo apt-get update
-            sudo apt-get install -y ffmpeg
-          fi
+          sudo apt-get update && sudo apt-get install -y ffmpeg fonts-beng fonts-noto-core fontconfig && fc-cache -fv
       - name: Generate royalty-free sound effects
         run: node scripts/generate-sfx.mjs
       - name: Ensure Remotion headless browser

@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 import { bundle } from '@remotion/bundler';
 import { renderMedia, selectComposition } from '@remotion/renderer';
 
@@ -15,6 +16,14 @@ const compositionId = aspect === '16:9' ? 'Main-16x9' : 'Main-9x16';
 const jobDir = path.resolve('jobs', jobId);
 const loomPath = path.join(jobDir, 'loom.txt');
 const metaPath = path.join(jobDir, 'meta.json');
+fs.mkdirSync(jobDir, { recursive: true });
+const zipCandidates = fs.readdirSync(jobDir).filter((name) => name.toLowerCase().endsWith('.zip')).map((name) => path.join(jobDir, name));
+const zipPath = zipCandidates.find((candidate) => path.basename(candidate).toLowerCase() === 'project.zip') ?? zipCandidates[0];
+if (zipPath) {
+  console.log(`Extracting project ZIP: ${path.basename(zipPath)}`);
+  execFileSync('unzip', ['-o', zipPath, '-d', jobDir], { stdio: 'inherit' });
+}
+
 
 if (!fs.existsSync(loomPath)) {
   console.error(`Missing loom file: ${loomPath}`);
@@ -32,9 +41,36 @@ if (fs.existsSync(metaPath)) {
   }
 }
 
-let audioSrc;
 const publicDir = path.resolve('public');
 fs.mkdirSync(publicDir, { recursive: true });
+const mediaManifest = {};
+const mediaDir = path.join(jobDir, 'media');
+if (fs.existsSync(mediaDir)) {
+  const targetMediaDir = path.join(publicDir, 'media');
+  fs.mkdirSync(targetMediaDir, { recursive: true });
+  const allowedExtensions = new Set(['.jpg', '.jpeg', '.png', '.webp', '.mp4']);
+  for (const entry of fs.readdirSync(mediaDir, { withFileTypes: true })) {
+    if (!entry.isFile()) continue;
+    const ext = path.extname(entry.name).toLowerCase();
+    if (!allowedExtensions.has(ext)) continue;
+    fs.copyFileSync(path.join(mediaDir, entry.name), path.join(targetMediaDir, entry.name));
+    const sceneId = path.basename(entry.name, ext).toUpperCase();
+    if (/^S\d+$/.test(sceneId)) {
+      mediaManifest[sceneId] = { type: ext === '.mp4' ? 'video' : 'image', file: `media/${entry.name}` };
+    }
+  }
+}
+fs.writeFileSync(path.join(publicDir, 'media', 'manifest.json'), JSON.stringify(mediaManifest, null, 2));
+let bgmSrc;
+for (const ext of ['mp3', 'wav']) {
+  const candidate = path.join(jobDir, `bgm.${ext}`);
+  if (fs.existsSync(candidate)) {
+    bgmSrc = `job-bgm.${ext}`;
+    fs.copyFileSync(candidate, path.join(publicDir, bgmSrc));
+    break;
+  }
+}
+let audioSrc;
 for (const ext of ['mp3', 'wav', 'm4a', 'ogg']) {
   const candidate = path.join(jobDir, `audio.${ext}`);
   if (fs.existsSync(candidate)) {
@@ -56,7 +92,7 @@ const bundleLocation = await bundle({
   entryPoint: path.resolve('src/remotion/index.ts'),
 });
 
-const inputProps = { rawLoom, styleId, audioSrc, enableSfx };
+const inputProps = { rawLoom, styleId, audioSrc, bgmSrc, mediaManifest, enableSfx };
 
 const composition = await selectComposition({
   serveUrl: bundleLocation,

@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { AbsoluteFill, Audio, Sequence, staticFile, useVideoConfig } from 'remotion';
+import { AbsoluteFill, Audio, Img, OffthreadVideo, Sequence, staticFile, useVideoConfig } from 'remotion';
 import { parseLoomBundle } from '../parser/loomParser';
 import type { ParsedLoomProject } from '../parser/types';
 import { Captions } from './Captions';
@@ -13,6 +13,8 @@ export interface MainVideoProps {
   styleId?: string;
   audioSrc?: string;
   enableSfx?: boolean;
+  bgmSrc?: string;
+  mediaManifest?: Record<string, { type: 'video' | 'image'; file: string }>;
 }
 
 export const MainVideo: React.FC<MainVideoProps> = ({
@@ -21,6 +23,8 @@ export const MainVideo: React.FC<MainVideoProps> = ({
   styleId = 'poster-collage',
   audioSrc,
   enableSfx = false,
+  bgmSrc,
+  mediaManifest = {},
 }) => {
   const { fps } = useVideoConfig();
 
@@ -62,6 +66,7 @@ export const MainVideo: React.FC<MainVideoProps> = ({
     >
       <style>{`@import url('https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@500;600;700&family=Noto+Sans+Bengali:wght@500;700;900&display=swap');`}</style>
       {resolvedAudio && <Audio src={resolvedAudio} />}
+      {bgmSrc && <Audio src={staticFile(bgmSrc)} volume={0.18} loop />}
 
       {project.scenes.map((scene, index) => {
         const from = Math.max(0, Math.round(scene.startSec * fps));
@@ -80,6 +85,13 @@ export const MainVideo: React.FC<MainVideoProps> = ({
         return (
           <Sequence key={scene.id} from={from} durationInFrames={durationInFrames}>
             <SceneComp templateId={active.templateId} params={active.params} />
+            {mediaManifest[scene.id] && (
+              <AbsoluteFill style={{ opacity: 0.58 }}>
+                {mediaManifest[scene.id].type === 'video'
+                  ? <OffthreadVideo src={staticFile(mediaManifest[scene.id].file)} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                  : <Img src={staticFile(mediaManifest[scene.id].file)} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />}
+              </AbsoluteFill>
+            )}
             {enableSfx && (index > 0 || requestedSfx) && (
               <Audio src={staticFile(`sfx/${sfxName}.wav`)} volume={0.45} />
             )}

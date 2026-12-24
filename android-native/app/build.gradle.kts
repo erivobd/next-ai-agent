@@ -4,7 +4,7 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
-val appVersionName = project.findProperty("APP_VERSION_NAME")?.toString() ?: "1.3.0"
+val appVersionName = project.findProperty("APP_VERSION_NAME")?.toString() ?: "1.4.0"
 val appVersionCode = project.findProperty("APP_VERSION_CODE")?.toString()?.toIntOrNull() ?: 3
 
 android {

@@ -297,6 +297,7 @@ object CloudRenderer {
     }
 
     suspend fun resolveDirectStreamUrl(video: RenderedVideo): String = withContext(Dispatchers.IO) {
+        if (video.assetId <= 0L) return@withContext video.downloadUrl
         withNetworkRetry { val c = connection(API + "/releases/assets/" + video.assetId, "GET"); try { if (c.responseCode !in 200..299) throw IOException("MP4 stream URL HTTP " + c.responseCode); JSONObject(responseBody(c)).optString("browser_download_url").takeIf { it.startsWith("https://") } ?: video.downloadUrl } finally { c.disconnect() } }
     }
 

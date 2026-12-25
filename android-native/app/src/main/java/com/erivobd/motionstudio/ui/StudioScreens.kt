@@ -101,8 +101,8 @@ fun HomeScreen(
       val job=CloudRenderer.uploadAndTriggerRender(context,loomText,styleId,aspectRatio,
        runCatching{context.getSharedPreferences("motionstudio_settings",Context.MODE_PRIVATE).getBoolean("show_captions",true)}.getOrDefault(true),
        audioUri,sourceZipFile,bgmFile,mediaFiles,originalZipName,
-       {status=it},{sent,total->uploadPercent=((sent*100L)/total.coerceAtLeast(1L)).toInt().coerceIn(0,100);progress=uploadPercent*35/100})
-      progress=35;activeStep="GitHub Actions রেন্ডার করছে"
+       {status=it},{sent,total->uploadPercent=((sent*100L)/total.coerceAtLeast(1L)).toInt().coerceIn(0,100);progress=uploadPercent*25/100})
+      progress=28;activeStep="কিউতে যুক্ত হচ্ছে..."
       val result=CloudRenderer.pollRenderJob(context,job.jobId,onStatus={status=it},onProgress={pct,label->progress=maxOf(35,pct);activeStep=label},expectedOutputName=job.outputName,audioDurationSec=audioDurationSec)
       if(result!=null){progress=100;complete=true;status="MP4 লাইব্রেরিতে যোগ হয়েছে";onRenderFinished()}else{renderError="রেন্ডার এখনো শেষ হয়নি। পরে আবার চেষ্টা করো।";progress=0;uploadPercent=0;activeStep="রেন্ডার ব্যর্থ হয়েছে";status=renderError!!}
      }catch(error:Exception){renderError=error.message?: "ক্লাউড রেন্ডার ব্যর্থ হয়েছে";busy=false;progress=0;uploadPercent=0;activeStep="রেন্ডার ব্যর্থ হয়েছে";status=renderError!!}finally{busy=false}

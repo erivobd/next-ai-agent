@@ -93,7 +93,7 @@ fun HomeScreen(
     Text(if(renderError!=null)"রেন্ডার ব্যর্থ হয়েছে" else if(busy)activeStep else if(complete)"তোমার MP4 তৈরি হয়েছে" else "ক্লাউড রেন্ডার শুরু করতে প্রস্তুত",color=if(renderError!=null)Color(0xFFFF4D4D) else Color.White,fontWeight=FontWeight.Bold,textAlign=TextAlign.Center)
     if(busy){LinearProgressIndicator(progress={uploadPercent/100f},modifier=Modifier.fillMaxWidth(),color=NeonLime,trackColor=ForestBorder);Text("ZIP আপলোড: $uploadPercent%",color=MutedMint,fontSize=11.sp)}
     if(status.isNotBlank())Text(status,color=if(renderError!=null)Color(0xFFFF4D4D) else MutedMint,fontSize=12.sp,textAlign=TextAlign.Center)
-    if(!busy&&!complete)Button(onClick={scope.launch{
+    if(!busy&&!complete&&renderError==null)Button(onClick={scope.launch{
      renderError=null;busy=true;progress=0;uploadPercent=0;status="প্রজেক্ট প্রস্তুত হচ্ছে...";activeStep="ZIP আপলোড হচ্ছে"
      try{
       val job=CloudRenderer.uploadAndTriggerRender(context,loomText,styleId,aspectRatio,

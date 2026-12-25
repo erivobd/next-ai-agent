@@ -22,13 +22,16 @@ import java.net.HttpURLConnection
 import java.net.SocketTimeoutException
 import java.net.UnknownHostException
 import java.net.URL
+import java.text.SimpleDateFormat
+import java.util.Locale
+import java.util.TimeZone
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
 data class RenderedVideo(val assetId: Long, val name: String, val sizeBytes: Long, val downloadUrl: String, val updatedAt: String) {
     val sizeMb: Double get() = sizeBytes.toDouble() / 1048576.0
 }
-data class RenderQueueJob(val jobId: String, val queueAssetId: Long, val zipUrl: String, val outputName: String)
+data class RenderQueueJob(val jobId: String, val queueAssetId: Long, val zipUrl: String, val outputName: String, val dispatchStartedMs: Long = 0L)
 data class RenderJobResult(val jobId: String, val video: RenderedVideo?)
 
 object CloudRenderer {
@@ -40,6 +43,7 @@ object CloudRenderer {
     private const val PREFS = "motionstudio_render_state"
     private const val ACTIVE_JOB_ID = "active_render_job_id"
     private const val ACTIVE_JOB_STARTED = "active_render_job_started_at"
+    private const val ACTIVE_DISPATCH_STARTED = "active_render_dispatch_started_at"
     private const val MAX_RENDER_AGE_MS = 20 * 60 * 1000L
 
     private suspend fun <T> withNetworkRetry(
@@ -64,11 +68,12 @@ object CloudRenderer {
         error("Network retry exhausted")
     }
 
-    private fun saveActiveJob(context: Context, jobId: String, startedAt: Long) {
+    private fun saveActiveJob(context: Context, jobId: String, startedAt: Long, dispatchStartedMs: Long = startedAt) {
         runCatching {
             context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
                 .putString(ACTIVE_JOB_ID, jobId)
                 .putLong(ACTIVE_JOB_STARTED, startedAt)
+                .putLong(ACTIVE_DISPATCH_STARTED, dispatchStartedMs)
                 .apply()
         }
     }
@@ -76,7 +81,7 @@ object CloudRenderer {
     private fun clearActiveJob(context: Context) {
         runCatching {
             context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-                .remove(ACTIVE_JOB_ID).remove(ACTIVE_JOB_STARTED).apply()
+                .remove(ACTIVE_JOB_ID).remove(ACTIVE_JOB_STARTED).remove(ACTIVE_DISPATCH_STARTED).apply()
         }
     }
 
@@ -266,6 +271,7 @@ object CloudRenderer {
         val zipUrl = uploaded.optString("browser_download_url")
         if (assetId <= 0L || zipUrl.isBlank()) throw IllegalStateException("আপলোডের ZIP asset তথ্য পাওয়া যায়নি")
         onStatus("কিউতে আছে...")
+        val dispatchStartedMs = System.currentTimeMillis()
         withNetworkRetry {
             val dispatch = connection("$API/actions/workflows/render-video.yml/dispatches", "POST")
             try {
@@ -284,8 +290,8 @@ object CloudRenderer {
                 }
             } finally { dispatch.disconnect() }
         }
-        saveActiveJob(context, jobId, jobStartedAt)
-        RenderQueueJob(jobId, assetId, zipUrl, outputName)
+        saveActiveJob(context, jobId, jobStartedAt, dispatchStartedMs)
+        RenderQueueJob(jobId, assetId, zipUrl, outputName, dispatchStartedMs)
     }
 
     suspend fun resolveDirectStreamUrl(video: RenderedVideo): String = withContext(Dispatchers.IO) {
@@ -294,24 +300,27 @@ object CloudRenderer {
 
     suspend fun fetchRenderedVideos(): List<RenderedVideo> = withContext(Dispatchers.IO) {
         withNetworkRetry {
-            val c = connection("$API/releases/tags/renders-latest", "GET", auth = false)
-            try {
-                if (c.responseCode !in 200..299) {
-                    if (c.responseCode == 429 || c.responseCode >= 500) throw IOException("MP4 gallery HTTP ${c.responseCode}")
-                    return@withNetworkRetry emptyList()
+            val url = "$API/releases/tags/renders-latest"
+            fun request(auth: Boolean): Pair<Int, String> {
+                val c = connection(url, "GET", auth = auth)
+                return try { c.responseCode to responseBody(c) } finally { c.disconnect() }
+            }
+            val first = request(auth = runCatching { token() }.isSuccess)
+            val response = if (first.first == 401 || first.first == 403) request(auth = false) else first
+            if (response.first !in 200..299) throw IOException("MP4 gallery HTTP ${response.first}: ${response.second.take(240)}")
+            val assets = JSONObject(response.second).optJSONArray("assets")
+            val remote = buildList {
+                if (assets != null) for (i in 0 until assets.length()) {
+                    val a = assets.optJSONObject(i) ?: continue
+                    val name = a.optString("name"); val url = a.optString("browser_download_url")
+                    if (name.endsWith(".mp4", true) && url.isNotBlank()) add(RenderedVideo(a.optLong("id"), name, a.optLong("size"), url, a.optString("updated_at")))
                 }
-                val assets = JSONObject(responseBody(c)).optJSONArray("assets") ?: return@withNetworkRetry emptyList()
-                buildList {
-                    for (i in 0 until assets.length()) {
-                        val asset = assets.optJSONObject(i) ?: continue
-                        val name = asset.optString("name")
-                        val url = asset.optString("browser_download_url")
-                        if (name.endsWith(".mp4", true) && url.isNotBlank()) {
-                            add(RenderedVideo(asset.optLong("id"), name, asset.optLong("size"), url, asset.optString("updated_at")))
-                        }
-                    }
-                }.sortedByDescending { it.updatedAt }
-            } finally { c.disconnect() }
+            }
+            val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "MotionStudio")
+            val local = dir.listFiles()?.filter { it.isFile && it.extension.equals("mp4", true) }?.map { file ->
+                RenderedVideo(0L, file.name, file.length(), Uri.fromFile(file).toString(), java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }.format(java.util.Date(file.lastModified())))
+            }.orEmpty()
+            (remote + local.filterNot { l -> remote.any { it.name.equals(l.name, true) } }).sortedByDescending { it.updatedAt }
         }
     }
 
@@ -333,11 +342,15 @@ object CloudRenderer {
 
     suspend fun deleteAllRenderedVideos(assetIds: List<Long>): Int = withContext(Dispatchers.IO) {
         var deleted = 0
-        assetIds.distinct().forEach { id ->
+        assetIds.filter { it > 0L }.distinct().forEach { id ->
             if (deleteRenderedVideo(id)) deleted++
         }
         deleted
     }
+
+    private fun parseIsoUtcToMillis(iso: String): Long = runCatching {
+        SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }.parse(iso)?.time ?: 0L
+    }.getOrDefault(0L)
 
     suspend fun pollRenderJob(
         context: Context,
@@ -345,54 +358,91 @@ object CloudRenderer {
         startedAt: Long = System.currentTimeMillis(),
         onStatus: (String) -> Unit,
         onProgress: (Int, String) -> Unit = { _, _ -> },
-        expectedOutputName: String? = null
+        expectedOutputName: String? = null,
+        audioDurationSec: Double = 60.0
     ): RenderedVideo? = withContext(Dispatchers.IO) {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val dispatchStartedMs = prefs.getLong(ACTIVE_DISPATCH_STARTED, startedAt)
         val deadline = startedAt + MAX_RENDER_AGE_MS
+        var lastPercent = 0
+        var matchedRunId = 0L
+        var renderStartedMs = 0L
         var lastStatus = ""
         while (System.currentTimeMillis() < deadline) {
             try {
-                val videos = fetchRenderedVideos()
-                videos.firstOrNull { if (expectedOutputName.isNullOrBlank()) it.name.contains(jobId, ignoreCase = true) else it.name.equals(expectedOutputName, ignoreCase = true) }?.let {
+                val assets = fetchRenderedVideos()
+                val expectedName = expectedOutputName ?: "$jobId.mp4"
+                val fresh = assets.firstOrNull { it.assetId > 0L && it.name.equals(expectedName, true) && parseIsoUtcToMillis(it.updatedAt) > dispatchStartedMs }
+                if (fresh != null) {
+                    clearActiveJob(context); onStatus("সম্পন্ন!"); onProgress(100, "রেন্ডার সম্পন্ন")
+                    return@withContext fresh
+                }
+                if (matchedRunId == 0L) {
+                    val rc = connection("$API/actions/workflows/render-video.yml/runs?per_page=5", "GET")
+                    val runs = try {
+                        if (rc.responseCode !in 200..299) throw IOException("Workflow runs HTTP ${rc.responseCode}")
+                        JSONObject(responseBody(rc)).optJSONArray("workflow_runs")
+                    } finally { rc.disconnect() }
+                    if (runs != null) for (i in 0 until runs.length()) {
+                        val run = runs.optJSONObject(i) ?: continue
+                        if (parseIsoUtcToMillis(run.optString("created_at")) >= dispatchStartedMs - 20_000L) {
+                            matchedRunId = run.optLong("id"); break
+                        }
+                    }
+                    if (matchedRunId == 0L) { lastPercent = maxOf(lastPercent, 28); onProgress(lastPercent, "কিউতে যুক্ত হচ্ছে..."); onStatus("কিউতে যুক্ত হচ্ছে..."); delay(4_000); continue }
+                }
+                val runConn = connection("$API/actions/runs/$matchedRunId", "GET")
+                val run = try {
+                    if (runConn.responseCode !in 200..299) throw IOException("Workflow run HTTP ${runConn.responseCode}")
+                    JSONObject(responseBody(runConn))
+                } finally { runConn.disconnect() }
+                val runStatus = run.optString("status")
+                val conclusion = run.optString("conclusion")
+                if (runStatus == "completed" && (conclusion == "failure" || conclusion == "cancelled")) {
                     clearActiveJob(context)
-                    onStatus("সম্পন্ন!")
-                    onProgress(100, "রেন্ডার সম্পন্ন")
-                    return@withContext it
+                    val msg = if (conclusion == "cancelled") "রেন্ডার বাতিল হয়েছে" else "GitHub Actions রেন্ডার ব্যর্থ হয়েছে"
+                    onStatus(msg); onProgress(0, msg); return@withContext null
                 }
-                val runStatus = withNetworkRetry {
-                    val runsConnection = connection("$API/actions/workflows/render-video.yml/runs?branch=main&per_page=5", "GET")
-                    try {
-                        val code = runsConnection.responseCode
-                        if (code !in 200..299) {
-                            if (code == 429 || code >= 500) throw IOException("Workflow status HTTP $code")
-                            return@withNetworkRetry ""
+                if (runStatus == "queued") {
+                    lastPercent = maxOf(lastPercent, 30); onProgress(lastPercent, "কিউতে যুক্ত হয়েছে"); onStatus("কিউতে যুক্ত হয়েছে")
+                } else if (runStatus == "in_progress") {
+                    val jobsConn = connection("$API/actions/runs/$matchedRunId/jobs", "GET")
+                    val steps = try {
+                        if (jobsConn.responseCode !in 200..299) throw IOException("Workflow jobs HTTP ${jobsConn.responseCode}")
+                        JSONObject(responseBody(jobsConn)).optJSONArray("jobs")?.optJSONObject(0)?.optJSONArray("steps")
+                    } finally { jobsConn.disconnect() }
+                    if (steps != null) {
+                        val renderIndex = (0 until steps.length()).firstOrNull { steps.optJSONObject(it)?.optString("name")?.contains("Render MP4", true) == true } ?: steps.length()
+                        val before = (0 until renderIndex).mapNotNull { steps.optJSONObject(it) }
+                        val completed = before.count { it.optString("status") == "completed" }
+                        val prepPercent = 31 + if (before.isEmpty()) 0 else (completed * 24 / before.size)
+                        val renderStep = if (renderIndex < steps.length()) steps.optJSONObject(renderIndex) else null
+                        val stage = renderStep?.optString("status").orEmpty()
+                        when (stage) {
+                            "in_progress" -> {
+                                if (renderStartedMs == 0L) renderStartedMs = parseIsoUtcToMillis(renderStep?.optString("started_at").orEmpty()).takeIf { it > 0 } ?: System.currentTimeMillis()
+                                val elapsed = ((System.currentTimeMillis() - renderStartedMs) / 1000L).coerceAtLeast(0L)
+                                val estimate = maxOf(60L, (audioDurationSec * 2.5).toLong())
+                                val renderPct = 56 + (elapsed * 36 / estimate).toInt().coerceIn(0, 36)
+                                lastPercent = maxOf(lastPercent, renderPct)
+                                onProgress(lastPercent, "ভিডিও রেন্ডার হচ্ছে...")
+                                onStatus("ভিডিও রেন্ডার হচ্ছে...")
+                            }
+                            "completed" -> { lastPercent = maxOf(lastPercent, 95); onProgress(lastPercent, "MP4 প্রকাশ করা হচ্ছে..."); onStatus("MP4 প্রকাশ করা হচ্ছে...") }
+                            else -> {
+                                lastPercent = maxOf(lastPercent, prepPercent.coerceIn(31,55))
+                                val active = before.firstOrNull { it.optString("status") == "in_progress" }?.optString("name") ?: "রেন্ডার প্রস্তুতি চলছে..."
+                                onProgress(lastPercent, active); onStatus(active)
+                            }
                         }
-                        val runs = JSONObject(responseBody(runsConnection)).optJSONArray("workflow_runs")
-                        var status = ""; var runId = 0L
-                        if (runs != null) for (i in 0 until runs.length()) { val run = runs.optJSONObject(i) ?: continue; status = run.optString("status"); runId = run.optLong("id"); if (status == "completed" && run.optString("conclusion") != "success") status = "failed"; break }
-                        if (runId > 0L) runCatching {
-                            val jc = connection(API + "/actions/runs/" + runId + "/jobs?per_page=20", "GET")
-                            try { if (jc.responseCode in 200..299) { val jobs = JSONObject(responseBody(jc)).optJSONArray("jobs"); val steps = jobs?.optJSONObject(0)?.optJSONArray("steps"); if (steps != null && steps.length() > 0) { var total=0; var done=0; var active="GitHub Actions কাজ করছে..."; for (j in 0 until steps.length()) { val step=steps.optJSONObject(j) ?: continue; if (step.optString("status")!="skipped") { total++; if(step.optString("status")=="completed") done++; if(step.optString("status")=="in_progress") active=step.optString("name",active) } }; onProgress(if(total>0)(done*100/total).coerceIn(1,96) else 5,active) } } } finally { jc.disconnect() }
-                        }
-                        status
-                    } finally { runsConnection.disconnect() }
+                    }
                 }
-                val status = when (runStatus) {
-                    "queued" -> "কিউতে আছে..."
-                    "in_progress" -> "ক্লাউডে MP4 রেন্ডার হচ্ছে..."
-                    "completed" -> "রেন্ডার শেষ, MP4 প্রকাশের অপেক্ষায়..."
-                    "failed" -> "ক্লাউড রেন্ডার ব্যর্থ হয়েছে"
-                    else -> "ক্লাউডে MP4 রেন্ডার হচ্ছে..."
-                }
-                if (status != lastStatus) { onStatus(status); lastStatus = status }
             } catch (error: IOException) {
-                onStatus("নেটওয়ার্ক অপেক্ষা করছে... ক্লাউডে রেন্ডার চলছে")
+                onStatus("নেটওয়ার্ক অপেক্ষা করছে: ${error.message ?: "সংযোগ সমস্যা"}")
             }
-            delay(10_000)
+            delay(4_000)
         }
-        clearActiveJob(context)
-        onStatus("২০ মিনিট পার হয়েছে: MP4 এখনো পাওয়া যায়নি")
-        onProgress(0, "রেন্ডার সময়সীমা শেষ")
-        null
+        clearActiveJob(context); onStatus("২০ মিনিট পার হয়েছে: MP4 পাওয়া যায়নি"); onProgress(0, "রেন্ডার সময়সীমা শেষ"); null
     }
 
     fun downloadMp4ToDevice(context: Context, url: String, fileName: String): Boolean = try {

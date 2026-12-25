@@ -21,7 +21,7 @@ on:
       style_id:
         description: 'MotionStudio style ID'
         required: false
-        default: 'documentary-pro'
+        default: 'bizgist-editorial'
         type: string
       output_name:
         description: 'Original ZIP filename, without extension, used for MP4 output'

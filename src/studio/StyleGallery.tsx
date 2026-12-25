@@ -9,6 +9,7 @@ interface StyleGalleryProps {
 }
 
 const PREVIEW_META: Record<string, { bg: string; cardBg: string; text: string; accent: string; sample: string; bnName: string }> = {
+  'bizgist-editorial': { bg: 'linear-gradient(160deg,#26313A,#080B0D)', cardBg: 'rgba(0,0,0,0.0)', text: '#FFFFFF', accent: '#EAB308', sample: 'সময় মাত্র ৪ মাস', bnName: 'বিজগিস্ট ডকু' },
   'poster-collage': { bg: 'linear-gradient(160deg,#991B1B,#560909)', cardBg: '#F6F0DF', text: '#111111', accent: '#DC2626', sample: '৩০ দিনে বই পড়ার অভ্যাস', bnName: 'পোস্টার কোলাজ' },
   'editorial-vox': { bg: 'linear-gradient(160deg,#1E293B,#020617)', cardBg: '#FAF8F2', text: '#0F172A', accent: '#FACC15', sample: 'আসল সত্যটা কী?', bnName: 'সেকেন্ড লুক এডিটোরিয়াল' },
   'dark-tech': { bg: 'linear-gradient(160deg,#0F2942,#02040A)', cardBg: '#0F172A', text: '#F8FAFC', accent: '#06B6D4', sample: 'AI কীভাবে কাজ করে?', bnName: 'ডার্ক টেক / AI' },

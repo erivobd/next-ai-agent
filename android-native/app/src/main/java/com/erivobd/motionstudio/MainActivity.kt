@@ -273,7 +273,7 @@ fun MotionStudioApp(activity: MainActivity) {
                         listOf("9:16", "16:9").forEach { value ->
                             Text(value, Modifier.clip(CircleShape)
                                 .background(if (ratio == value) NeonLime else Color.Transparent)
-                                .clickable { ratio = value; sourceZipFile = null; originalZipName = "MotionStudio.zip" }
+                                .clickable { ratio = value; sourceZipFile = null }
                                 .padding(horizontal = 9.dp, vertical = 5.dp),
                                 color = if (ratio == value) ForestBg else MutedMint, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         }

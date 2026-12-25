@@ -40,7 +40,7 @@ const findNamedFile = (root, predicate) => {
 };
 const locatedLoom = findNamedFile(jobDir, (name) => name.toLowerCase() === 'loom.txt');
 const locatedMeta = findNamedFile(jobDir, (name) => name.toLowerCase() === 'meta.json');
-const projectRoot = path.dirname(locatedLoom || locatedMeta || jobDir);
+const projectRoot = locatedLoom || locatedMeta ? path.dirname(locatedLoom || locatedMeta) : jobDir;
 const loomPath = locatedLoom || path.join(projectRoot, 'loom.txt');
 const metaPath = locatedMeta && path.dirname(locatedMeta) === projectRoot
   ? locatedMeta

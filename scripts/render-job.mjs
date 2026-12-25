@@ -27,11 +27,6 @@ if (zipPath) {
   execFileSync('unzip', ['-o', zipPath, '-d', jobDir], { stdio: 'inherit' });
 }
 
-if (!rawLoom.trim()) {
-  console.error('Project ZIP must contain loom.txt or meta.json with loomText/loom/scenes: ' + jobDir);
-  process.exit(1);
-}
-
 let rawLoom = fs.existsSync(loomPath) ? fs.readFileSync(loomPath, 'utf8') : '';
 let inSrt = false;
 let srtWords = 0;
@@ -74,6 +69,10 @@ if (fs.existsSync(metaPath)) {
   } catch {
     // Ignore malformed meta.json and continue with the requested/default style.
   }
+}
+if (!rawLoom.trim()) {
+  console.error('Project ZIP must contain loom.txt or meta.json with loomText/loom/scenes: ' + jobDir);
+  process.exit(1);
 }
 const lines = rawLoom.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
 for (const line of lines) {

@@ -157,7 +157,7 @@ fun HomeScreen(
                     onRenderStageChange("রেন্ডার ব্যর্থ হয়েছে")
                 }
                 onRenderErrorChange(CloudRenderer.redactSensitive(error.message ?: "ক্লাউড রেন্ডার ব্যর্থ হয়েছে"))
-                status = error.message ?: "ক্লাউড রেন্ডার ব্যর্থ হয়েছে"
+                status = CloudRenderer.redactSensitive(error.message ?: "ক্লাউড রেন্ডার ব্যর্থ হয়েছে")
             } finally {
                 onIsRenderingChange(false)
             }

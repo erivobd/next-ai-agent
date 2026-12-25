@@ -24,7 +24,7 @@ on:
         default: 'bizgist-editorial'
         type: string
       output_name:
-        description: 'Original ZIP filename, without extension, used for MP4 output'
+        description: 'Original ZIP filename, with or without the .mp4 extension'
         required: false
         default: 'MotionStudio'
         type: string

@@ -104,6 +104,14 @@ fun MotionStudioApp(activity: MainActivity) {
     var mediaFiles by remember { mutableStateOf<Map<String, File>>(emptyMap()) }
     var sourceZipFile by remember { mutableStateOf<File?>(null) }
     var originalZipName by remember { mutableStateOf("MotionStudio.zip") }
+    var selectedZipUri by rememberSaveable { mutableStateOf<String?>(null) }
+    var isRendering by rememberSaveable { mutableStateOf(false) }
+    var renderProgress by rememberSaveable { mutableIntStateOf(0) }
+    var uploadPercent by rememberSaveable { mutableIntStateOf(0) }
+    var renderStageLabel by rememberSaveable { mutableStateOf("প্রজেক্ট প্রস্তুত") }
+    var activeJobId by rememberSaveable { mutableStateOf<String?>(null) }
+    var completedVideo by remember { mutableStateOf<RenderedVideo?>(null) }
+    var renderError by rememberSaveable { mutableStateOf<String?>(null) }
     var bgmFile by remember { mutableStateOf<File?>(null) }
     var update by remember { mutableStateOf<ReleaseUpdate?>(null) }
     var downloadProgress by remember { mutableStateOf<Float?>(null) }
@@ -203,6 +211,9 @@ fun MotionStudioApp(activity: MainActivity) {
     val zipPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) scope.launch {
             ZipProjectImporter.importZip(context, uri).onSuccess { imported ->
+                selectedZipUri = uri.toString()
+                completedVideo = null
+                renderError = null
                 loom = imported.loomText
                 imported.styleId?.let { styleId = it }
                 imported.aspectRatio?.let { ratio = it }
@@ -331,6 +342,14 @@ fun MotionStudioApp(activity: MainActivity) {
                     0 -> HomeScreen(
                         renderScope = renderScope,
                         audioDurationSec = duration,
+                        isRendering = isRendering, onIsRenderingChange = { isRendering = it },
+                        renderProgress = renderProgress, onRenderProgressChange = { renderProgress = it },
+                        uploadPercent = uploadPercent, onUploadPercentChange = { uploadPercent = it },
+                        renderStageLabel = renderStageLabel, onRenderStageChange = { renderStageLabel = it },
+                        activeJobId = activeJobId, onActiveJobIdChange = { activeJobId = it },
+                        completedVideo = completedVideo, onCompletedVideoChange = { completedVideo = it },
+                        renderError = renderError, onRenderErrorChange = { renderError = it },
+                        selectedZipUri = selectedZipUri,
                         originalZipName = originalZipName,
                         hasProject = sourceZipFile?.exists() == true,
                         loomText = loom,

@@ -286,7 +286,7 @@ object CloudRenderer {
                 val payload = JSONObject().put("ref", "main").put("inputs",
                     JSONObject().put("job_id", jobId).put("zip_url", zipUrl)
                         .put("queue_asset_id", assetId.toString()).put("style_id", styleId)
-                        .put("aspect_ratio", aspectRatio).put("output_name", safeBase)).toString()
+                        .put("aspect_ratio", aspectRatio).put("output_name", outputName)).toString()
                 dispatch.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
                 val dispatchCode = dispatch.responseCode
                 val dispatchBody = responseBody(dispatch)

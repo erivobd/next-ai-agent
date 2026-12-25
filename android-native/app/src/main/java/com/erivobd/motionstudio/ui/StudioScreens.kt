@@ -143,16 +143,12 @@ fun HomeScreen(
                 } else {
                     onActiveJobIdChange(null)
                     onRenderErrorChange("রেন্ডার সম্পন্ন হয়নি। আবার চেষ্টা করো।")
-                    onRenderProgressChange(0)
-                    onUploadPercentChange(0)
                     onRenderStageChange("রেন্ডার ব্যর্থ হয়েছে")
                     status = "ক্লাউড রেন্ডার ব্যর্থ হয়েছে"
                 }
             } catch (error: Exception) {
                 onActiveJobIdChange(null)
                 onRenderErrorChange(error.message ?: "ক্লাউড রেন্ডার ব্যর্থ হয়েছে")
-                onRenderProgressChange(0)
-                onUploadPercentChange(0)
                 onRenderStageChange("রেন্ডার ব্যর্থ হয়েছে")
                 status = error.message ?: "ক্লাউড রেন্ডার ব্যর্থ হয়েছে"
             } finally {
@@ -199,7 +195,7 @@ fun HomeScreen(
                             drawArc(if (renderError != null) Color(0xFFFF4D4D) else NeonLime, 150f, 240f * (renderProgress.coerceIn(0, 100) / 100f), false, topLeft = tl, size = sz, style = stroke)
                         }
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text("${if (renderError != null) 0 else renderProgress}%", color = if (renderError != null) Color(0xFFFF4D4D) else Color.White, fontSize = 48.sp, fontWeight = FontWeight.Black)
+                            Text("${renderProgress.coerceIn(0, 100)}%", color = if (renderError != null) Color(0xFFFF4D4D) else Color.White, fontSize = 48.sp, fontWeight = FontWeight.Black)
                             Text(if (renderError != null) "FAILED" else if (completedVideo != null) "COMPLETE" else if (isRendering) "RENDERING" else "READY", color = if (renderError != null) Color(0xFFFF4D4D) else NeonLime, fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.4.sp)
                         }
                     }
@@ -232,9 +228,15 @@ fun HomeScreen(
 
 @Composable
 fun LiveRenderScreen(isRendering:Boolean,progress:Int,stage:String,filename:String,error:String?,video:RenderedVideo?,onRetry:()->Unit,onPickAnother:()->Unit,onNewProject:()->Unit,onPreview:(RenderedVideo)->Unit,onDownload:(RenderedVideo)->Unit){
- val p=if(error!=null) 0 else progress.coerceIn(0,100)
+ val p=progress.coerceIn(0,100)
  val steps=listOf("ZIP আপলোড","GitHub কিউ","ভিডিও রেন্ডার","MP4 প্রকাশ")
  val active=when{p<26->0;p<31->1;p<95->2;else->3}
+ val failedStep=if(error==null)-1 else when {
+  error.contains("Render MP4",true) || error.contains("render-job",true) || p in 31..94 -> 2
+  error.contains("Publish MP4",true) || error.contains("release upload",true) || p>=95 -> 3
+  p<26 -> 0
+  else -> 1
+ }
  Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),verticalArrangement=Arrangement.spacedBy(16.dp)){
   Text("লাইভ রেন্ডার",color=Color.White,fontSize=23.sp,fontWeight=FontWeight.Black)
   Card(colors=CardDefaults.cardColors(containerColor=ForestSurface),border=BorderStroke(1.dp,ForestBorder),shape=RoundedCornerShape(28.dp)){
@@ -248,9 +250,18 @@ fun LiveRenderScreen(isRendering:Boolean,progress:Int,stage:String,filename:Stri
      Column(horizontalAlignment=Alignment.CenterHorizontally){Text("$p%",color=if(error!=null)Color(0xFFFF4D4D) else Color.White,fontSize=50.sp,fontWeight=FontWeight.Black);Text(if(error!=null)"FAILED" else if(video!=null)"COMPLETE" else if(isRendering)"RENDERING" else "READY",color=if(error!=null)Color(0xFFFF4D4D) else NeonLime,fontWeight=FontWeight.Black)}
     }
     Text(filename,color=MutedMint,fontSize=12.sp,textAlign=TextAlign.Center)
-    Text(error?:stage,color=if(error!=null)Color(0xFFFF4D4D) else Color.White,fontWeight=FontWeight.Bold,textAlign=TextAlign.Center)
+    Text(if(error!=null)"রেন্ডার সম্পন্ন হয়নি। আবার চেষ্টা করো।" else stage,color=if(error!=null)Color(0xFFFF4D4D) else Color.White,fontWeight=FontWeight.Bold,textAlign=TextAlign.Center)
+    if(error!=null) Text(error,color=MutedMint,fontSize=10.sp,textAlign=TextAlign.Center,lineHeight=14.sp)
     LinearProgressIndicator(progress={p/100f},modifier=Modifier.fillMaxWidth(),color=if(error!=null)Color(0xFFFF4D4D) else NeonLime,trackColor=ForestBorder)
-    steps.forEachIndexed{index,label->Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Icon(if(video!=null||index<active)Icons.Rounded.CheckCircle else if(index==active&&isRendering)Icons.Rounded.Sync else Icons.Rounded.RadioButtonUnchecked,null,tint=if(error!=null)Color(0xFFFF4D4D) else if(video!=null||index<active||index==active&&isRendering)NeonLime else MutedMint);Text(label,Modifier.weight(1f).padding(start=9.dp),color=if(index==active)Color.White else MutedMint,fontSize=13.sp)}}
+    steps.forEachIndexed{index,label->
+     val completed=video!=null || (error!=null && index<failedStep) || (error==null && index<active)
+     val failed=error!=null && index==failedStep
+     val running=error==null && video==null && index==active && isRendering
+     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+      Icon(if(completed)Icons.Rounded.CheckCircle else if(failed)Icons.Rounded.Cancel else if(running)Icons.Rounded.Sync else Icons.Rounded.RadioButtonUnchecked,null,tint=if(failed)Color(0xFFFF4D4D) else if(completed||running)NeonLime else MutedMint)
+      Text(label,Modifier.weight(1f).padding(start=9.dp),color=if(failed)Color(0xFFFF4D4D) else if(completed||running)Color.White else MutedMint,fontSize=13.sp)
+     }
+    }
     if(video!=null&&p==100){Button(onClick={onPreview(video)},modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=NeonLime,contentColor=ForestBg)){Text("▶️ থিয়েটার প্রিভিউ")};OutlinedButton(onClick={onDownload(video)},modifier=Modifier.fillMaxWidth()){Text("⬇️ ডাউনলোড করো")};TextButton(onClick=onNewProject){Text("নতুন প্রজেক্ট",color=NeonLime)}}
     if(error!=null){Button(onClick=onRetry,modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Color(0xFFFF4D4D),contentColor=Color.White)){Text("আবার চেষ্টা করো")};OutlinedButton(onClick=onPickAnother,modifier=Modifier.fillMaxWidth()){Text("অন্য ZIP বেছে নাও")}}
    }

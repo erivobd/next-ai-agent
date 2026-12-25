@@ -15,6 +15,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -34,6 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -288,8 +290,12 @@ fun MotionStudioApp(activity: MainActivity) {
             TopAppBar(
                 title = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(36.dp).clip(RoundedCornerShape(12.dp)).background(NeonLime), contentAlignment = Alignment.Center) {
-                            Text("MS", color = ForestBg, fontWeight = FontWeight.Black, fontSize = 13.sp)
+                        Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF0E0F0E)), contentAlignment = Alignment.Center) {
+                            Image(
+                                painter = painterResource(id = R.drawable.ic_launcher_foreground),
+                                contentDescription = "MotionStudio mS logo",
+                                modifier = Modifier.fillMaxSize().padding(2.dp)
+                            )
                         }
                         Column(Modifier.padding(start = 10.dp)) {
                             Text("MotionStudio", fontWeight = FontWeight.Black, fontSize = 17.sp)

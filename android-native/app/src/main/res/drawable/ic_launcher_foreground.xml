@@ -1,1 +1,19 @@
-<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108"><path android:fillColor="#C8FF00" android:pathData="M18,24h15v60h-15z"/><path android:fillColor="#FFFFFF" android:pathData="M33,24h15l12,24 12,-24h15v60h-15v-34l-12,22 -12,-22v34h-15z"/><path android:fillColor="#C8FF00" android:pathData="M75,24h15v60h-15z"/></vector>
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Geometric lowercase m in white -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M8,76V35h10v6c3,-5 7,-8 13,-8 6,0 10,3 12,8 3,-5 7,-8 13,-8 9,0 14,6 14,16v27H59V51c0,-5 -2,-8 -6,-8 -4,0 -6,3 -6,8v25H36V51c0,-5 -2,-8 -6,-8 -4,0 -6,3 -6,8v25z" />
+    <!-- Angular uppercase S in electric acid lime -->
+    <path
+        android:fillColor="#C8FF00"
+        android:pathData="M96,35H78c-9,0 -14,5 -14,13 0,8 5,12 16,15l6,2c4,1 5,3 5,6 0,3 -2,5 -6,5H65v10h19c11,0 17,-6 17,-16 0,-9 -6,-13 -16,-16l-7,-2c-4,-1 -5,-3 -5,-5 0,-2 2,-3 5,-3h18z" />
+    <!-- Terminal full stop -->
+    <path
+        android:fillColor="#C8FF00"
+        android:pathData="M96,91h8v8h-8z" />
+</vector>

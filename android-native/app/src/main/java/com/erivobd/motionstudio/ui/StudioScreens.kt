@@ -109,6 +109,7 @@ fun HomeScreen(
             onRenderStageChange("ZIP আপলোড হচ্ছে")
             status = "প্রজেক্ট প্রস্তুত হচ্ছে..."
             var zipUploaded = false
+            var dispatchCompleted = false
             try {
                 val job = CloudRenderer.uploadAndTriggerRender(
                     context, loomText, styleId, aspectRatio,
@@ -122,6 +123,7 @@ fun HomeScreen(
                         if (sent >= total && total > 0L) zipUploaded = true
                     }
                 )
+                dispatchCompleted = true
                 onActiveJobIdChange(job.jobId)
                 onRenderProgressChange(28)
                 onRenderStageChange("কিউতে যুক্ত হচ্ছে...")
@@ -150,7 +152,7 @@ fun HomeScreen(
                 }
             } catch (error: Exception) {
                 onActiveJobIdChange(null)
-                if (zipUploaded) {
+                if (zipUploaded && !dispatchCompleted) {
                     onRenderProgressChange(26)
                     onRenderStageChange("GitHub কিউতে পাঠানো ব্যর্থ")
                 } else {

@@ -117,6 +117,7 @@ export function parseLoomBundle(rawInput: string): ParsedLoomProject {
   const needs: NeedAsset[] = [];
   const errors: string[] = [];
   let projectId = 'DEMO';
+  let pendingEditorial: Record<string, ParamValue> = {};
 
   let mode: 'none' | 'srt' | 'loom' = 'none';
 
@@ -154,6 +155,16 @@ export function parseLoomBundle(rawInput: string): ParsedLoomProject {
     }
 
     if (mode === 'loom') {
+      const directive = line.match(/^@(TEMPLATE|TONE|KICKER|ARCHIVE_LABEL|CREDIT|DATA)\s+(.+)$/i);
+      if (directive) {
+        const key = ({ TEMPLATE:'template', TONE:'tone', KICKER:'kicker', ARCHIVE_LABEL:'archiveLabel', CREDIT:'credit', DATA:'data' } as Record<string,string>)[directive[1].toUpperCase()];
+        const raw = directive[2].trim();
+        let value: ParamValue = raw.replace(/^"|"$/g, '');
+        if (key === 'data') { try { value = JSON.parse(raw); } catch { value = raw; } }
+        const last = scenes[scenes.length - 1];
+        if (last) last.params[key] = value; else pendingEditorial[key] = value;
+        continue;
+      }
       if (line.startsWith('@STYLE')) continue;
 
       if (line.startsWith('@NEED')) {
@@ -180,7 +191,7 @@ export function parseLoomBundle(rawInput: string): ParsedLoomProject {
           if (parent) parent.alt = {
             templateId,
             mediaPath,
-            params: { title: headline.trim(), sub: subtext.trim(), extra: extra.trim(), ...(mediaPath ? { mediaPath } : {}) },
+            params: { ...pendingEditorial, title: headline.trim(), sub: subtext.trim(), extra: extra.trim(), ...(mediaPath ? { mediaPath } : {}) },
           };
         } else {
           const m = line.match(/^@ALT\s+(S\d+)\s+([A-Z]\d+)\s*(.*)$/);
@@ -210,6 +221,7 @@ export function parseLoomBundle(rawInput: string): ParsedLoomProject {
           params: { title: headline.trim(), sub: subtext.trim(), extra: extra.trim(), ...(mediaPath ? { mediaPath } : {}) },
           useAlt: false,
         });
+        pendingEditorial = {};
       } else {
         const sceneMatch = line.match(/^(S\d+)\s+([0-9:.]+)-([0-9:.]+)\s+([A-Z]\d+)\s*(.*)$/);
         if (sceneMatch) {
@@ -220,7 +232,8 @@ export function parseLoomBundle(rawInput: string): ParsedLoomProject {
             errors.push(`Scene ${id} has invalid timing (${startStr}-${endStr})`);
             continue;
           }
-          scenes.push({ id, startSec, endSec, templateId, params: parseParams(rest), useAlt: false });
+          scenes.push({ id, startSec, endSec, templateId, params: { ...pendingEditorial, ...parseParams(rest) }, useAlt: false });
+          pendingEditorial = {};
         }
       }
     }

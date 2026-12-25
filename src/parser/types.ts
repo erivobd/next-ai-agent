@@ -5,7 +5,7 @@ export interface SrtWord {
   text: string;
 }
 
-export type ParamValue = string | number | boolean | string[];
+export type ParamValue = string | number | boolean | string[] | Record<string, unknown>;
 
 export interface SceneVariant {
   templateId: string;

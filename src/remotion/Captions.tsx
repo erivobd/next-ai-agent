@@ -22,7 +22,7 @@ export const Captions: React.FC<{ words: SrtWord[] }> = ({ words }) => {
       style={{
         position: 'absolute',
         fontFamily: '"Hind Siliguri", "Noto Sans Bengali", sans-serif',
-        bottom: isVertical ? 110 : 48,
+        bottom: isVertical ? 235 : 145,
         left: 0,
         right: 0,
         display: 'flex',
@@ -35,7 +35,7 @@ export const Captions: React.FC<{ words: SrtWord[] }> = ({ words }) => {
         style={{
           backgroundColor: 'rgba(5, 8, 12, 0.62)',
           border: 'none',
-          borderRadius: 8,
+          borderRadius: 999,
           padding: '8px 18px',
           display: 'flex',
           flexWrap: 'wrap',
@@ -51,7 +51,7 @@ export const Captions: React.FC<{ words: SrtWord[] }> = ({ words }) => {
               key={w.index}
               style={{
                 fontFamily: '"Hind Siliguri", "Noto Sans Bengali", sans-serif',
-                fontSize: isVertical ? 42 : 36,
+                fontSize: isVertical ? 34 : 28,
                 lineHeight: 1.25,
                 fontWeight: 800,
                 color: isActive ? '#FACC15' : '#FFFFFF',

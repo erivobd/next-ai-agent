@@ -218,7 +218,7 @@ export function parseLoomBundle(rawInput: string): ParsedLoomProject {
         }
         scenes.push({
           id, startSec, endSec, templateId, mediaPath,
-          params: { title: headline.trim(), sub: subtext.trim(), extra: extra.trim(), ...(mediaPath ? { mediaPath } : {}) },
+          params: { ...pendingEditorial, title: headline.trim(), sub: subtext.trim(), extra: extra.trim(), ...(mediaPath ? { mediaPath } : {}) },
           useAlt: false,
         });
         pendingEditorial = {};

@@ -89,6 +89,7 @@ fun MotionStudioApp(activity: MainActivity) {
     val tabStateHolder = rememberSaveableStateHolder()
     var tab by remember { mutableIntStateOf(0) }
     var galleryRefreshKey by remember { mutableIntStateOf(0) }
+    var libraryVideoCount by remember { mutableIntStateOf(0) }
     var styleId by remember { mutableStateOf(StudioCatalog.styles.firstOrNull()?.id ?: "second-look-classic") }
     val settingsPrefs = remember { runCatching { context.getSharedPreferences("motionstudio_settings", android.content.Context.MODE_PRIVATE) }.getOrNull() }
     var showCaptions by remember(settingsPrefs) {
@@ -313,8 +314,8 @@ fun MotionStudioApp(activity: MainActivity) {
         bottomBar = {
             Box(Modifier.fillMaxWidth().background(ForestBg).padding(horizontal = 20.dp, vertical = 9.dp), contentAlignment = Alignment.Center) {
                 Row(
-                    Modifier.fillMaxWidth().clip(CircleShape).background(ForestSurface)
-                        .border(1.dp, ForestBorder, CircleShape).padding(5.dp),
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(32.dp)).background(if (activity.darkTheme) Color(0xFF161816) else Color.White)
+                        .border(1.dp, ForestBorder, RoundedCornerShape(32.dp)).padding(5.dp),
                     horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically
                 ) {
                     val navItems = listOf(
@@ -333,6 +334,7 @@ fun MotionStudioApp(activity: MainActivity) {
                             horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically
                         ) {
                             Icon(icon, contentDescription = label, tint = if (selected) ForestBg else MutedMint, modifier = Modifier.size(18.dp))
+                            if (index == 2 && libraryVideoCount > 0) Badge(containerColor = NeonLime, contentColor = ForestBg) { Text(libraryVideoCount.coerceAtMost(99).toString()) }
                             if (selected) {
                                 Spacer(Modifier.width(5.dp))
                                 Text(label, color = ForestBg, fontSize = 10.sp, fontWeight = FontWeight.Black, maxLines = 1)
@@ -362,6 +364,7 @@ fun MotionStudioApp(activity: MainActivity) {
                         hasProject = sourceZipFile?.exists() == true,
                         loomText = loom,
                         styleId = selectedStyle.id,
+                        onStyleChange = { styleId = it },
                         aspectRatio = ratio,
                         audioUri = audioUri,
                         sourceZipFile = sourceZipFile,
@@ -374,7 +377,7 @@ fun MotionStudioApp(activity: MainActivity) {
                         onRenderFinished = { galleryRefreshKey++ }
                     )
                     1 -> LiveRenderScreen(isRendering, renderProgress, renderStageLabel, completedVideo?.name ?: originalZipName.substringBeforeLast(".") + ".mp4", renderError, completedVideo, { tab = 0 }, { tab = 0 }, { completedVideo = null; renderError = null; selectedZipUri = null; sourceZipFile = null; originalZipName = "MotionStudio.zip"; tab = 0 }, { video -> runCatching { context.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(video.downloadUrl), "video/mp4")) } }, { video -> CloudRenderer.downloadMp4ToDevice(context, video.downloadUrl, video.name) })
-                    2 -> LibraryScreen(galleryRefreshKey)
+                    2 -> LibraryScreen(galleryRefreshKey, onVideoCountChange = { libraryVideoCount = it })
                     4 -> CreateScreen(duration, selectedStyle, ratio, script, loom, parsed, { loom = it; sourceZipFile = null; selectedZipUri = null; projectBaseName = "MotionStudio"; originalZipName = "MotionStudio.zip" }) { tab = 0 }
                     else -> SettingsScreen(
                         version = BuildConfig.VERSION_NAME,

@@ -82,6 +82,7 @@ fun HomeScreen(
     hasProject: Boolean,
     loomText: String,
     styleId: String,
+    onStyleChange: (String) -> Unit,
     aspectRatio: String,
     audioUri: Uri?,
     sourceZipFile: File?,
@@ -161,6 +162,8 @@ fun HomeScreen(
     }
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Text("ডকুমেন্টারি স্টাইল", color = Color.White, fontWeight = FontWeight.Black, fontSize = 17.sp)
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(9.dp)) { items(StudioCatalog.styles.take(6)) { style -> StylePreviewCard(style, style.id == styleId, { onStyleChange(style.id) }, Modifier.width(150.dp), compact = true) } }
         if (!hasProject) {
             Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp), colors = CardDefaults.cardColors(containerColor = ForestSurface), border = BorderStroke(1.dp, ForestBorder)) {
                 Column(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(Color(0xFF20251B), ForestSurface))).padding(22.dp), verticalArrangement = Arrangement.spacedBy(15.dp)) {
@@ -290,7 +293,7 @@ fun StylePreviewCard(style: EditingStyle, selected: Boolean, onClick: () -> Unit
 }
 
 @Composable
-fun LibraryScreen(refreshKey: Int) {
+fun LibraryScreen(refreshKey: Int, onVideoCountChange: (Int) -> Unit = {}) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var videos by remember { mutableStateOf<List<RenderedVideo>>(emptyList()) }
@@ -305,6 +308,7 @@ fun LibraryScreen(refreshKey: Int) {
     fun localFile(video: RenderedVideo) = File(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS), "MotionStudio/${video.name}")
     suspend fun refresh() { loading = true; videos = CloudRenderer.fetchRenderedVideos(); loadError = CloudRenderer.lastGalleryError; loading = false }
     LaunchedEffect(refreshKey) { refresh() }
+    LaunchedEffect(videos.size) { onVideoCountChange(videos.size) }
     if (previewVideo != null) OnlineVideoPreviewDialog(previewVideo!!, onDismiss = { previewVideo = null })
 
     if (pendingDelete != null) AlertDialog(
@@ -408,13 +412,28 @@ fun LibraryScreen(refreshKey: Int) {
 
 @Composable
 fun OnlineVideoPreviewDialog(video:RenderedVideo,onDismiss:()->Unit){
- var streamUrl by remember(video.assetId){mutableStateOf(video.downloadUrl)};var loading by remember(video.assetId){mutableStateOf(true)}
+ val context=LocalContext.current
+ var streamUrl by remember(video.assetId){mutableStateOf(video.downloadUrl)}
+ var loading by remember(video.assetId){mutableStateOf(true)}
+ var player by remember { mutableStateOf<android.widget.VideoView?>(null) }
  LaunchedEffect(video.assetId){streamUrl=runCatching{CloudRenderer.resolveDirectStreamUrl(video)}.getOrDefault(video.downloadUrl);loading=false}
- AlertDialog(onDismissRequest=onDismiss,containerColor=ForestSurface,title={Text(video.name,color=Color.White,fontWeight=FontWeight.Bold,maxLines=1,overflow=TextOverflow.Ellipsis)},text={Column(verticalArrangement=Arrangement.spacedBy(10.dp)){
-  if(loading)Box(Modifier.fillMaxWidth().height(190.dp),contentAlignment=Alignment.Center){CircularProgressIndicator(color=NeonLime)}
-  else androidx.compose.ui.viewinterop.AndroidView(modifier=Modifier.fillMaxWidth().aspectRatio(16f/9f).clip(RoundedCornerShape(12.dp)),factory={ctx->android.widget.VideoView(ctx).apply{val controller=android.widget.MediaController(ctx);controller.setAnchorView(this);setMediaController(controller);setVideoURI(Uri.parse(streamUrl));setOnPreparedListener{it.isLooping=false;start()}}},update={view->if(view.tag!=streamUrl){view.tag=streamUrl;view.setVideoURI(Uri.parse(streamUrl))}})
-  Text(String.format(Locale.US,"%.2f MB • online stream",video.sizeMb),color=MutedMint,fontSize=11.sp)
- }},confirmButton={TextButton(onClick=onDismiss){Text("বন্ধ",color=NeonLime)}})
+ DisposableEffect(Unit){onDispose{runCatching{player?.stopPlayback()};player=null}}
+ androidx.compose.ui.window.Dialog(onDismissRequest={runCatching{player?.stopPlayback()};onDismiss()},properties=androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth=false)){
+  Box(Modifier.fillMaxSize().background(Color(0xFF050605))){
+   Column(Modifier.fillMaxSize().padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+    Row(verticalAlignment=Alignment.CenterVertically){Text(video.name,Modifier.weight(1f),color=Color.White,fontWeight=FontWeight.Bold,maxLines=1,overflow=TextOverflow.Ellipsis);IconButton(onClick={runCatching{player?.stopPlayback()};onDismiss()}){Icon(Icons.Rounded.Close,null,tint=Color.White)}}
+    Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center){
+     if(!loading) androidx.compose.ui.viewinterop.AndroidView(modifier=Modifier.fillMaxWidth().aspectRatio(16f/9f).clip(RoundedCornerShape(14.dp)),factory={ctx->android.widget.VideoView(ctx).also{view->player=view;val controller=android.widget.MediaController(ctx);controller.setAnchorView(view);view.setMediaController(controller);view.setVideoURI(Uri.parse(streamUrl));view.setOnPreparedListener{mp->mp.isLooping=false;view.start();loading=false};view.setOnErrorListener{_,_,_->loading=false;true}}},update={view->if(view.tag!=streamUrl){view.tag=streamUrl;view.setVideoURI(Uri.parse(streamUrl));view.start()}})
+     if(loading)CircularProgressIndicator(color=NeonLime)
+    }
+    Text(String.format(Locale.US,"%.2f MB • online stream",video.sizeMb),color=MutedMint,fontSize=11.sp)
+    Row(horizontalArrangement=Arrangement.spacedBy(10.dp)){
+     Button(onClick={runCatching{CloudRenderer.downloadMp4ToDevice(context,video.downloadUrl,video.name)}.onSuccess{Toast.makeText(context,if(it)"ডাউনলোড শুরু হয়েছে" else "ডাউনলোড ব্যর্থ",Toast.LENGTH_SHORT).show()}},modifier=Modifier.weight(1f),colors=ButtonDefaults.buttonColors(containerColor=NeonLime,contentColor=ForestBg)){Icon(Icons.Rounded.Download,null);Text("Download")}
+     OutlinedButton(onClick={runCatching{(context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("MotionStudio video",streamUrl));Toast.makeText(context,"লিংক কপি হয়েছে",Toast.LENGTH_SHORT).show()}},modifier=Modifier.weight(1f)){Icon(Icons.Rounded.ContentCopy,null);Text("Copy Link")}
+    }
+   }
+  }
+ }
 }
 
 @Composable

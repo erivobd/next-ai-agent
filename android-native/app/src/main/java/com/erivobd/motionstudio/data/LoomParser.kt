@@ -240,7 +240,7 @@ Create a complete downloadable ZIP named project.zip, ready for MotionStudio v2.
 - For each scene, optionally append @TEMPLATE editorial|dot-matrix|comparison-bars|route-map|stamp-debunk, @TONE white|gold|crimson, @KICKER "short text", @ARCHIVE_LABEL "context", @CREDIT "source" and @DATA {JSON payload} lines immediately after the scene line.
 - For meta.json, keep styleId/aspectRatio/showCaptions and optionally include scenes as an array or object keyed by scene ID, with template/tone/kicker/archiveLabel/credit/data fields.
 - Render aspect ratio: "$aspectRatio". Captions preference: ${if (showCaptions) "ON" else "OFF"}.
-- meta.json must include exactly these keys: {"styleId":"$styleName","aspectRatio":"$aspectRatio","showCaptions":$showCaptions}.
+- meta.json must include these required keys: {"styleId":"$styleName","aspectRatio":"$aspectRatio","showCaptions":$showCaptions}. It may also include an optional scenes array or object keyed by scene ID, with per-scene template, tone, kicker, archiveLabel, credit and data values.
 - Keep all visible copy concise, natural Bengali, and synchronized to narration. The media must remain full-bleed and broadcast-ready.
 $scriptSection
         """.trimIndent()

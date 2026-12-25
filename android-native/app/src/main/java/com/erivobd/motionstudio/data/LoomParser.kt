@@ -45,6 +45,7 @@ object LoomParser {
         val errors = mutableListOf<String>()
         var projectId = "DEMO"
         var mode = 0 // 0=none, 1=srt, 2=loom
+        val pendingEditorial = linkedMapOf<String, String>()
 
         for (rawLine in cleaned.lines()) {
             val line = rawLine.trim()
@@ -79,6 +80,22 @@ object LoomParser {
                 }
                 mode == 2 -> {
                     if (line.startsWith("@STYLE") || line.startsWith("@NEED")) continue
+                    val directiveKey = when {
+                        line.startsWith("@TEMPLATE ") -> "template"
+                        line.startsWith("@TONE ") -> "tone"
+                        line.startsWith("@KICKER ") -> "kicker"
+                        line.startsWith("@ARCHIVE_LABEL ") -> "archiveLabel"
+                        line.startsWith("@CREDIT ") -> "credit"
+                        line.startsWith("@DATA ") -> "data"
+                        else -> null
+                    }
+                    if (directiveKey != null) {
+                        val rawValue = line.substringAfter(' ').trim().removePrefix("\"").removeSuffix("\"")
+                        val lastIndex = scenes.lastIndex
+                        if (lastIndex >= 0) scenes[lastIndex] = scenes[lastIndex].copy(params = scenes[lastIndex].params + (directiveKey to rawValue))
+                        else pendingEditorial[directiveKey] = rawValue
+                        continue
+                    }
                     if (line.startsWith("@ALT")) {
                         val pipeLine = line.removePrefix("@ALT").trim().removePrefix("|")
                         val pipe = pipeLine.split('|', limit = 6)
@@ -117,18 +134,20 @@ object LoomParser {
                         val mediaPath = pipe[7].trim().takeIf { it.isNotBlank() }
                         if (end > start) scenes.add(LoomScene(
                             id = id, startSec = start, endSec = end, templateId = templateId,
-                            params = mapOf("title" to headline, "sub" to subtext, "extra" to extra) +
+                            params = pendingEditorial.toMap() + mapOf("title" to headline, "sub" to subtext, "extra" to extra) +
                                 (mediaPath?.let { mapOf("mediaPath" to it) } ?: emptyMap()),
                             mediaPath = mediaPath
                         ))
+                        pendingEditorial.clear()
                     } else {
                         sceneRegex.matchEntire(line)?.let { m ->
                             val start = parseTimeToSec(m.groupValues[2])
                             val end = parseTimeToSec(m.groupValues[3])
                             if (end > start) scenes.add(LoomScene(
                                 id = m.groupValues[1], startSec = start, endSec = end,
-                                templateId = m.groupValues[4], params = parseParams(m.groupValues[5])
+                                templateId = m.groupValues[4], params = pendingEditorial.toMap() + parseParams(m.groupValues[5])
                             ))
+                            pendingEditorial.clear()
                         }
                     }
                 }
@@ -171,6 +190,14 @@ object LoomParser {
             - Cover 00:00.0 to ${dur}s in about $targetScenes scenes (2–5s each, no gaps, no overlaps).
             - Keep on-screen text short (2–5 Bangla words). Mark ONE key word with *stars* to highlight.
             - Right after EVERY scene line, add one backup line: @ALT S<n> <DIFFERENT_ID> params...
+
+            EDITORIAL DIRECTIVES (place after each scene line):
+            @TEMPLATE editorial|dot-matrix|comparison-bars|route-map|stamp-debunk
+            @TONE white|gold|crimson
+            @KICKER "short kicker"
+            @ARCHIVE_LABEL "archival context"
+            @CREDIT "source credit"
+            @DATA {"total":1000,"highlight":125} or the template-specific JSON payload.
 
             ALLOWED TEMPLATES:
             X401|title,kicker,stamp|Opening headline

@@ -29,6 +29,12 @@ data class LoomScene(
         get() = if (useAlt && alt != null) alt.templateId else templateId
     val activeParams: Map<String, String>
         get() = if (useAlt && alt != null) alt.params else params
+    val editorialTemplate: String get() = activeParams["template"] ?: "editorial"
+    val editorialTone: String get() = activeParams["tone"] ?: "white"
+    val editorialKicker: String? get() = activeParams["kicker"]
+    val archiveLabel: String? get() = activeParams["archiveLabel"]
+    val sourceCredit: String? get() = activeParams["credit"]
+    val editorialDataJson: String? get() = activeParams["data"]
 }
 
 data class ParsedLoomProject(

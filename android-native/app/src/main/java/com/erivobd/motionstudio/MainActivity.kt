@@ -330,6 +330,7 @@ fun MotionStudioApp(activity: MainActivity) {
                 when (selected) {
                     0 -> HomeScreen(
                         renderScope = renderScope,
+                        audioDurationSec = duration,
                         originalZipName = originalZipName,
                         hasProject = sourceZipFile?.exists() == true,
                         loomText = loom,

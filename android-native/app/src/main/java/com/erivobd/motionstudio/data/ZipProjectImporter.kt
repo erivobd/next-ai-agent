@@ -56,24 +56,42 @@ object ZipProjectImporter {
             } ?: error("ZIP ফাইল খোলা যায়নি")
             val allFiles = workDir.walkTopDown().filter { it.isFile }.toList()
             val loomFile = allFiles.firstOrNull { it.name.equals("loom.txt", ignoreCase = true) }
-                ?: error("ZIP-এর ভেতর loom.txt পাওয়া যায়নি")
-            val loomText = loomFile.readText(Charsets.UTF_8)
-            var styleId: String? = null
-            var aspectRatio: String? = null
+            val metaFile = allFiles.firstOrNull { it.name.equals("meta.json", ignoreCase = true) }
+            val metaJson = metaFile?.let { runCatching { JSONObject(it.readText(Charsets.UTF_8)) }.getOrNull() }
+            var styleId: String? = metaJson?.optString("styleId")?.takeIf { !it.isNullOrBlank() && it != "null" }
+            var aspectRatio: String? = metaJson?.optString("aspectRatio")?.takeIf { !it.isNullOrBlank() && it != "null" }
             var metaDurationSec: Double? = null
-            allFiles.firstOrNull { it.name.equals("meta.json", ignoreCase = true) }?.let { metaFile ->
-                runCatching {
-                    val json = JSONObject(metaFile.readText(Charsets.UTF_8))
-                    styleId = json.optString("styleId").takeIf { it.isNotBlank() }
-                    aspectRatio = json.optString("aspectRatio").takeIf { it.isNotBlank() }
-                    val rawDuration = json.opt("duration") ?: json.opt("durationSec")
-                    metaDurationSec = when (rawDuration) {
-                        is Number -> rawDuration.toDouble()
-                        is String -> rawDuration.toDoubleOrNull()
-                        else -> null
-                    }?.takeIf { it > 0.0 }
+            val rawDuration = metaJson?.opt("duration") ?: metaJson?.opt("durationSec")
+            metaDurationSec = when (rawDuration) {
+                is Number -> rawDuration.toDouble()
+                is String -> rawDuration.toDoubleOrNull()
+                else -> null
+            }?.takeIf { it > 0.0 }
+            var loomText = loomFile?.readText(Charsets.UTF_8).orEmpty()
+            if (loomText.isBlank() && metaJson != null) {
+                val sceneEntries = mutableListOf<JSONObject>()
+                val sceneArray = metaJson.optJSONArray("scenes")
+                if (sceneArray != null) {
+                    for (i in 0 until sceneArray.length()) sceneArray.optJSONObject(i)?.let { sceneEntries.add(it) }
+                } else {
+                    val sceneObject = metaJson.optJSONObject("scenes")
+                    if (sceneObject != null) {
+                        val keys = sceneObject.keys()
+                        while (keys.hasNext()) {
+                            val key = keys.next()
+                            sceneObject.optJSONObject(key)?.let { scene -> scene.put("id", key); sceneEntries.add(scene) }
+                        }
+                    }
                 }
+                loomText = sceneEntries.mapIndexed { index, scene ->
+                    val id = scene.optString("id").takeIf { it.isNotBlank() } ?: "S" + (index + 1).toString().padStart(2, '0')
+                    val start = scene.optDouble("start", scene.optDouble("startSec", index * 5.0))
+                    val end = scene.optDouble("end", scene.optDouble("endSec", start + 5.0))
+                    val media = scene.optString("mediaPath").takeIf { it.isNotBlank() } ?: scene.optString("media")
+                    "$id|$start|$end|0|0|0|0|$media"
+                }.joinToString("\n")
             }
+            if (loomText.isBlank()) error("ZIP-এর ভেতর loom.txt অথবা meta.json-এর loomText/loom/scenes পাওয়া যায়নি")
             val audioFile = allFiles.firstOrNull { f ->
                 val lower = f.name.lowercase()
                 (lower.startsWith("audio.") || lower.startsWith("voice.")) &&

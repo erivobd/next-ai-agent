@@ -239,8 +239,8 @@ fun LiveRenderScreen(isRendering:Boolean,progress:Int,stage:String,filename:Stri
  val steps=listOf("ZIP আপলোড","GitHub কিউ","ভিডিও রেন্ডার","MP4 প্রকাশ")
  val active=when{p<26->0;p<31->1;p<95->2;else->3}
  val failedStep=if(error==null)-1 else when {
-  error.contains("Render MP4",true) || error.contains("render-job",true) || p in 31..94 -> 2
   error.contains("Publish MP4",true) || error.contains("release upload",true) || p>=95 -> 3
+  error.startsWith("Failed at:",true) -> 2
   p<26 -> 0
   else -> 1
  }

@@ -12,6 +12,8 @@ function getArg(flag, fallback) {
 const jobId = getArg('--job', 'demo');
 const aspect = getArg('--aspect', '9:16');
 const requestedStyleId = getArg('--style', process.env.INPUT_STYLE_ID || process.env.STYLE_ID || '');
+const requestedOutputName = getArg('--output-name', process.env.OUTPUT_NAME || 'MotionStudio');
+const safeOutputName = path.basename(requestedOutputName).replace(/\\.mp4$/i, '').replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^[-._]+|[-._]+$/g, '').slice(0, 72) || 'MotionStudio';
 const compositionId = aspect === '16:9' ? 'Main-16x9' : 'Main-9x16';
 const jobDir = path.resolve('jobs', jobId);
 const loomPath = path.join(jobDir, 'loom.txt');
@@ -148,7 +150,7 @@ console.log(`Parsed scenes: ${scenes.length}, SRT words: ${srtWords}, Media file
 
 const outDir = path.resolve('out');
 fs.mkdirSync(outDir, { recursive: true });
-const outputLocation = path.join(outDir, jobId + '.mp4');
+const outputLocation = path.join(outDir, safeOutputName + '.mp4');
 const enableSfx = fs.existsSync(path.join(publicDir, 'sfx', 'whoosh.wav'));
 console.log(`Bundling Remotion project for job="${jobId}" (${compositionId}, style="${styleId}", sfx=${enableSfx})...`);
 

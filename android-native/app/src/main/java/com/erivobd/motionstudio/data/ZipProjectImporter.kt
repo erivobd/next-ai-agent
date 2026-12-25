@@ -19,12 +19,17 @@ data class ImportedZipProject(
     val bgmFile: File? = null,
     val audioDurationSec: Double?,
     val mediaFiles: Map<String, File>,
-    val sourceZipFile: File? = null
+    val sourceZipFile: File? = null,
+    val originalZipName: String = "MotionStudio.zip"
 )
 
 object ZipProjectImporter {
     suspend fun importZip(context: Context, uri: Uri): Result<ImportedZipProject> = withContext(Dispatchers.IO) {
         runCatching {
+            val originalZipName = context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
+                val index = cursor.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
+                if (index >= 0 && cursor.moveToFirst()) cursor.getString(index) else null
+            }?.takeIf { it.isNotBlank() } ?: "MotionStudio.zip"
             val sourceZip = File(context.cacheDir, "motionstudio-imported-project.zip")
             context.contentResolver.openInputStream(uri)?.use { input -> FileOutputStream(sourceZip).use { output -> input.copyTo(output, 8192) } }
                 ?: error("ZIP ফাইল খোলা যায়নি")
@@ -103,7 +108,7 @@ object ZipProjectImporter {
                     if (base.matches(Regex("""S\d+"""))) mediaFiles[base] = f
                 }
             }
-            ImportedZipProject(loomText, styleId, aspectRatio, audioFile, bgmFile, audioDurationSec, mediaFiles, sourceZip)
+            ImportedZipProject(loomText, styleId, aspectRatio, audioFile, bgmFile, audioDurationSec, mediaFiles, sourceZip, originalZipName)
         }
     }
 }

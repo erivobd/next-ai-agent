@@ -217,10 +217,10 @@ fun MotionStudioApp(activity: MainActivity) {
 
     if (update != null && dismissedUpdateVersion != update?.version) {
         val release = update!!
-        val updateNeonLime = Color(0xFFD9F91A)
+        val updateNeonLime = NeonLime
         AlertDialog(
             onDismissRequest = { if (downloadProgress == null) dismissedUpdateVersion = release.version },
-            containerColor = Color(0xFF0A241C),
+            containerColor = ForestBg,
             titleContentColor = Color.White,
             textContentColor = Color(0xFFD5E7DE),
             title = {
@@ -231,7 +231,7 @@ fun MotionStudioApp(activity: MainActivity) {
                     Text("বর্তমান: v${BuildConfig.VERSION_NAME} → নতুন: v${release.version}", color = Color.White, fontWeight = FontWeight.Bold)
                     Text(release.notes.take(420), color = Color(0xFFD5E7DE), fontSize = 13.sp, maxLines = 7)
                     downloadProgress?.let { progress ->
-                        LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth(), color = updateNeonLime, trackColor = Color(0xFF315348))
+                        LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth(), color = updateNeonLime, trackColor = ForestBorder)
                         Text("${(progress * 100).toInt()}% ডাউনলোড হয়েছে", color = NeonLime, fontWeight = FontWeight.Bold, textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth())
                     }
                 }

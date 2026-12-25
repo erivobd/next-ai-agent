@@ -151,12 +151,17 @@ fun MotionStudioApp(activity: MainActivity) {
 
     LaunchedEffect(Unit) {
         checkForUpdates(force = true)
+        galleryRefreshKey++
         runCatching { CloudRenderer.resumeActiveRender(context) }.onSuccess { video ->
             if (video != null) {
                 galleryRefreshKey++
                 Toast.makeText(context, "ক্লাউড রেন্ডার সম্পন্ন! MP4 গ্যালারিতে পাওয়া যাবে।", Toast.LENGTH_LONG).show()
             }
         }
+    }
+
+    LaunchedEffect(tab) {
+        if (tab == 2) galleryRefreshKey++
     }
 
     DisposableEffect(activity) {

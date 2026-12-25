@@ -192,7 +192,7 @@ object CloudRenderer {
         val zipFile = prepareProjectZip(context, loomText, styleId, aspectRatio, showCaptions, audioUri, sourceZipFile, bgmFile, mediaFiles)
         val jobStartedAt = System.currentTimeMillis()
         val jobId = "job-$jobStartedAt"
-        val safeBase = originalZipName.substringAfterLast('/').substringAfterLast('\\').substringBeforeLast('.', originalZipName).replace(Regex("[^A-Za-z0-9._-]+"), "-").trim('-', '.', '_').take(72).ifBlank { "MotionStudio" }
+        val safeBase = originalZipName.substringAfterLast('/').substringAfterLast('\\').substringBeforeLast('.', originalZipName).replace(Regex("[^\\p{L}\\p{N}._-]+"), "-").trim('-', '.', '_').take(72).ifBlank { "MotionStudio" }
         val outputName = "$safeBase.mp4"
         val assetName = "$jobId.zip"
 

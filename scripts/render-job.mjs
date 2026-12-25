@@ -13,7 +13,7 @@ const jobId = getArg('--job', 'demo');
 const aspect = getArg('--aspect', '9:16');
 const requestedStyleId = getArg('--style', process.env.INPUT_STYLE_ID || process.env.STYLE_ID || '');
 const requestedOutputName = getArg('--output-name', process.env.OUTPUT_NAME || 'MotionStudio');
-const safeOutputName = path.basename(requestedOutputName).replace(/\\.mp4$/i, '').replace(/[^\\p{L}\\p{N}._-]+/gu, '-').replace(/^[-._]+|[-._]+$/g, '').slice(0, 72) || 'MotionStudio';
+const safeOutputName = path.basename(requestedOutputName).replace(/\.mp4$/i, '').replace(/[^\p{L}\p{N}._-]+/gu, '-').replace(/^[-._]+|[-._]+$/g, '').slice(0, 72) || 'MotionStudio';
 const compositionId = aspect === '16:9' ? 'Main-16x9' : 'Main-9x16';
 const jobDir = path.resolve('jobs', jobId);
 const loomPath = path.join(jobDir, 'loom.txt');

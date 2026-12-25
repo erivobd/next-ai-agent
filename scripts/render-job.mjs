@@ -27,13 +27,12 @@ if (zipPath) {
   execFileSync('unzip', ['-o', zipPath, '-d', jobDir], { stdio: 'inherit' });
 }
 
-if (!fs.existsSync(loomPath)) {
-  console.error(`Missing loom file: ${loomPath}`);
+if (!rawLoom.trim()) {
+  console.error('Project ZIP must contain loom.txt or meta.json with loomText/loom/scenes: ' + jobDir);
   process.exit(1);
 }
 
-let rawLoom = fs.readFileSync(loomPath, 'utf8');
-const lines = rawLoom.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+let rawLoom = fs.existsSync(loomPath) ? fs.readFileSync(loomPath, 'utf8') : '';
 let inSrt = false;
 let srtWords = 0;
 const scenes = [];
@@ -43,10 +42,20 @@ if (fs.existsSync(metaPath)) {
   try {
     const meta = JSON.parse(fs.readFileSync(metaPath, 'utf8'));
     if (meta.styleId && !requestedStyleId) styleId = meta.styleId;
+    if (!rawLoom && typeof (meta.loomText ?? meta.loom) === 'string') rawLoom = meta.loomText ?? meta.loom;
     if (typeof meta.showCaptions === 'boolean') showCaptions = meta.showCaptions;
     const metaScenes = Array.isArray(meta.scenes)
       ? meta.scenes
       : Object.entries(meta.scenes || {}).map(([id, value]) => ({ id, ...(value && typeof value === 'object' ? value : {}) }));
+    if (!rawLoom && metaScenes.length) {
+      rawLoom = metaScenes.map((scene, index) => {
+        const id = String(scene.id || scene.sceneId || ('S' + String(index + 1).padStart(2, '0')));
+        const start = Number(scene.start ?? scene.startSec ?? index * 5);
+        const end = Number(scene.end ?? scene.endSec ?? start + 5);
+        const media = String(scene.mediaPath || scene.media || '');
+        return id + '|' + start + '|' + end + '|0|0|0|0|' + media;
+      }).join('\n');
+    }
     if (metaScenes.length) {
       const directives = new Map(metaScenes.map((scene) => [String(scene.id || scene.sceneId || ''), scene]));
       const rebuilt = [];
@@ -66,6 +75,7 @@ if (fs.existsSync(metaPath)) {
     // Ignore malformed meta.json and continue with the requested/default style.
   }
 }
+const lines = rawLoom.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
 for (const line of lines) {
   if (line === '@SRT') { inSrt = true; continue; }
   if (line === '@ENDSRT') { inSrt = false; continue; }

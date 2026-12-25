@@ -21,7 +21,7 @@ export interface MainVideoProps {
 export const MainVideo: React.FC<MainVideoProps> = ({
   project: directProject,
   rawLoom,
-  styleId = 'second-look-classic',
+  styleId = 'bizgist-editorial',
   audioSrc,
   enableSfx = false,
   bgmSrc,
@@ -86,7 +86,7 @@ export const MainVideo: React.FC<MainVideoProps> = ({
         const mediaSrc = rawMediaPath
           ? rawMediaPath.replace(/^media\//i, 'job-media/').replace(/^\//, '')
           : mappedMedia;
-        const isEditorialMedia = ['documentary-pro','editorial-vox','vox-editorial','lemmino-noir','magnates-cinema','kurz-motion','fern-investigative','second-look-classic'].includes(styleId);
+        const isEditorialMedia = ['bizgist-editorial','documentary-pro','editorial-vox','vox-editorial','lemmino-noir','magnates-cinema','kurz-motion','fern-investigative','second-look-classic'].includes(styleId);
 
         const requestedSfx = scene.params?.sfx ?? active.params?.sfx;
         const sfxName = typeof requestedSfx === 'string' && ALLOWED_SFX.has(requestedSfx)

@@ -54,6 +54,7 @@ data class EditingStyle(
 
 object StudioCatalog {
     val styles: List<EditingStyle> = listOf(
+        EditingStyle("bizgist-editorial", "BizGist Editorial", "বিজগিস্ট ডকু", "Flagship Editorial", "সময় মাত্র ৪ মাস", Color(0xFF18222B), Color(0xFF080B0D), Color(0xFF111820), Color(0xFFFFFFFF), Color(0xFFEAB308)),
         EditingStyle("vox-editorial", "Vox Editorial", "ভক্স এডিটোরিয়াল", "Editorial", "তথ্যের আড়ালে আসল গল্প", Color(0xFF24211A), Color(0xFF080A0B), Color(0xFF171A19), Color(0xFFF8F4E8), Color(0xFFF5D547)),
         EditingStyle("lemmino-noir", "LEMMiNO Noir", "লেমিনো নোয়ার", "Cinematic Noir", "নীরবতার পেছনের রহস্য", Color(0xFF17191D), Color(0xFF020304), Color(0xFF101114), Color(0xFFFFFFFF), Color(0xFFE8E8E8)),
         EditingStyle("magnates-cinema", "Magnates Cinema", "ম্যাগনেটস সিনেমা", "Dark Gold", "একটি সাম্রাজ্যের উত্থান", Color(0xFF302315), Color(0xFF090607), Color(0xFF1A1110), Color(0xFFFFF8E8), Color(0xFFF5B841)),
@@ -63,7 +64,7 @@ object StudioCatalog {
     )
 
     private val fallbackStyle = EditingStyle(
-        "second-look-classic", "Clean Bangla Docu", "ক্লিন বাংলা ডকু", "Clean Documentary",
+        "bizgist-editorial", "BizGist Editorial", "বিজগিস্ট ডকু", "Flagship Editorial",
         "সত্যের খোঁজে", Color(0xFF252525), Color(0xFF080808), Color(0xFF151515),
         Color(0xFFFFFFFF), Color(0xFFE8B84B)
     )

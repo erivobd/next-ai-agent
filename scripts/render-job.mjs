@@ -37,7 +37,7 @@ const lines = rawLoom.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
 let inSrt = false;
 let srtWords = 0;
 const scenes = [];
-let styleId = requestedStyleId || 'second-look-classic';
+let styleId = requestedStyleId || 'bizgist-editorial';
 let showCaptions = true;
 if (fs.existsSync(metaPath)) {
   try {

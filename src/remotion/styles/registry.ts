@@ -1,6 +1,6 @@
 import React from 'react';
 import type { ParamValue } from '../../parser/types';
-import { EditorialSceneRenderer } from '../templates/EditorialTemplates';
+import { EditorialSceneRenderer, BizGistSceneRenderer } from '../templates/EditorialTemplates';
 import { PosterSceneRenderer } from '../templates/PosterTemplates';
 import { createProThemeRenderer } from '../templates/ProThemeTemplates';
 
@@ -11,6 +11,7 @@ export interface EditingStyleDefinition {
 }
 const editorial = (id: string): React.FC<StyleRendererProps> => (props) => React.createElement(EditorialSceneRenderer, { ...props, styleId: id });
 export const EDITING_STYLES: EditingStyleDefinition[] = [
+ {id:'bizgist-editorial',name:'বিজগিস্ট ডকু',badge:'Flagship Editorial',description:'Cinematic full-bleed documentary with archival labels, data graphics and bold Bengali headlines.',codexSummary:'BizGist flagship editorial documentary language',SceneRenderer:BizGistSceneRenderer},
  {id:'vox-editorial',name:'ভক্স এডিটোরিয়াল',badge:'Editorial',description:'Warm dark editorial scrim, animated yellow highlighter and restrained lower-third.',codexSummary:'Vox / Johnny Harris inspired editorial documentary language',SceneRenderer:editorial('vox-editorial')},
  {id:'lemmino-noir',name:'লেমিনো নোয়ার',badge:'Cinematic Noir',description:'2.39:1 letterbox, thin tracked typography, hypnotic drift and 35mm grain.',codexSummary:'LEMMiNO / ColdFusion inspired cinematic documentary language',SceneRenderer:editorial('lemmino-noir')},
  {id:'magnates-cinema',name:'ম্যাগনেটস সিনেমা',badge:'Dark Gold',description:'High-contrast gold and crimson, bold stat callouts and punchy zoom cuts.',codexSummary:'MagnatesMedia / James Jani inspired business documentary language',SceneRenderer:editorial('magnates-cinema')},

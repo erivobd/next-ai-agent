@@ -424,7 +424,7 @@ object CloudRenderer {
                             if (steps != null) for (stepIndex in 0 until steps.length()) {
                                 val step = steps.optJSONObject(stepIndex) ?: continue
                                 if (step.optString("conclusion") in listOf("failure", "cancelled", "timed_out", "action_required")) {
-                                    failedDetail = "Failed at: " + job.optString("name") + " / " + step.optString("name")
+                                    failedDetail = "Failed at: " + step.optString("name") + " (" + job.optString("name") + ")"
                                     break
                                 }
                             }

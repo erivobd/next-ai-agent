@@ -32,7 +32,7 @@ if (!fs.existsSync(loomPath)) {
   process.exit(1);
 }
 
-const rawLoom = fs.readFileSync(loomPath, 'utf8');
+let rawLoom = fs.readFileSync(loomPath, 'utf8');
 const lines = rawLoom.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
 let inSrt = false;
 let srtWords = 0;
@@ -44,6 +44,24 @@ if (fs.existsSync(metaPath)) {
     const meta = JSON.parse(fs.readFileSync(metaPath, 'utf8'));
     if (meta.styleId && !requestedStyleId) styleId = meta.styleId;
     if (typeof meta.showCaptions === 'boolean') showCaptions = meta.showCaptions;
+    const metaScenes = Array.isArray(meta.scenes)
+      ? meta.scenes
+      : Object.entries(meta.scenes || {}).map(([id, value]) => ({ id, ...(value && typeof value === 'object' ? value : {}) }));
+    if (metaScenes.length) {
+      const directives = new Map(metaScenes.map((scene) => [String(scene.id || scene.sceneId || ''), scene]));
+      const rebuilt = [];
+      for (const line of rawLoom.split(/\r?\n/)) {
+        rebuilt.push(line);
+        const match = line.trim().match(/^(S\d+)\s+/i) || line.trim().match(/^(S\d+)\|/i);
+        const scene = match ? directives.get(match[1]) : undefined;
+        if (!scene) continue;
+        for (const [field, directive] of [['template','TEMPLATE'],['tone','TONE'],['kicker','KICKER'],['archiveLabel','ARCHIVE_LABEL'],['credit','CREDIT']]) {
+          if (scene[field] !== undefined) rebuilt.push('@' + directive + ' ' + String(scene[field]));
+        }
+        if (scene.data !== undefined) rebuilt.push('@DATA ' + (typeof scene.data === 'string' ? scene.data : JSON.stringify(scene.data)));
+      }
+      rawLoom = rebuilt.join('\n');
+    }
   } catch {
     // Ignore malformed meta.json and continue with the requested/default style.
   }

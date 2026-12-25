@@ -105,6 +105,7 @@ fun MotionStudioApp(activity: MainActivity) {
     var mediaFiles by remember { mutableStateOf<Map<String, File>>(emptyMap()) }
     var sourceZipFile by remember { mutableStateOf<File?>(null) }
     var originalZipName by remember { mutableStateOf("MotionStudio.zip") }
+    var projectBaseName by rememberSaveable { mutableStateOf("MotionStudio") }
     var selectedZipUri by rememberSaveable { mutableStateOf<String?>(null) }
     var isRendering by rememberSaveable { mutableStateOf(false) }
     var renderProgress by rememberSaveable { mutableIntStateOf(0) }
@@ -223,6 +224,7 @@ fun MotionStudioApp(activity: MainActivity) {
                 mediaFiles = imported.mediaFiles
                 sourceZipFile = imported.sourceZipFile
                 originalZipName = imported.originalZipName
+                projectBaseName = imported.originalZipName.substringAfterLast("/").substringBeforeLast(".", imported.originalZipName)
                 bgmFile = imported.bgmFile
                 altMap = emptyMap()
                 tab = 0
@@ -365,7 +367,7 @@ fun MotionStudioApp(activity: MainActivity) {
                         onGoLibrary = { tab = 2; galleryRefreshKey++ },
                         onRenderFinished = { galleryRefreshKey++ }
                     )
-                    1 -> CreateScreen(duration, selectedStyle, ratio, script, loom, parsed, { loom = it; sourceZipFile = null; originalZipName = "MotionStudio.zip" }) { tab = 2 }
+                    1 -> CreateScreen(duration, selectedStyle, ratio, script, loom, parsed, { loom = it; sourceZipFile = null; selectedZipUri = null; projectBaseName = "MotionStudio"; originalZipName = "MotionStudio.zip" }) { tab = 2 }
                     2 -> LibraryScreen(galleryRefreshKey)
                     else -> SettingsScreen(
                         version = BuildConfig.VERSION_NAME,

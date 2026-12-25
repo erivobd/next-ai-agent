@@ -154,12 +154,13 @@ fun LibraryScreen(refreshKey: Int) {
     val scope = rememberCoroutineScope()
     var videos by remember { mutableStateOf<List<RenderedVideo>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
+    var loadError by remember { mutableStateOf<String?>(null) }
     var pendingDelete by remember { mutableStateOf<RenderedVideo?>(null) }
     var confirmDeleteAll by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
     var previewVideo by remember { mutableStateOf<RenderedVideo?>(null) }
     fun localFile(video: RenderedVideo) = File(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS), "MotionStudio/${video.name}")
-    suspend fun refresh() { loading = true; videos = runCatching { CloudRenderer.fetchRenderedVideos() }.getOrDefault(emptyList()); loading = false }
+    suspend fun refresh() { loading = true; videos = CloudRenderer.fetchRenderedVideos(); loadError = CloudRenderer.lastGalleryError; loading = false }
     LaunchedEffect(refreshKey) { refresh() }
     if (previewVideo != null) OnlineVideoPreviewDialog(previewVideo!!, onDismiss = { previewVideo = null })
 
@@ -171,7 +172,7 @@ fun LibraryScreen(refreshKey: Int) {
             val item = pendingDelete ?: return@TextButton
             scope.launch {
                 deleting = true
-                runCatching { CloudRenderer.deleteRenderedVideo(item.assetId) }.onSuccess {
+                runCatching { if (item.assetId > 0L) CloudRenderer.deleteRenderedVideo(item.assetId) else localFile(item).delete() }.onSuccess {
                     runCatching { localFile(item).delete() }; videos = videos.filterNot { it.assetId == item.assetId }
                     Toast.makeText(context, "ভিডিও মুছে ফেলা হয়েছে", Toast.LENGTH_SHORT).show()
                 }.onFailure { Toast.makeText(context, it.message ?: "মুছতে ব্যর্থ", Toast.LENGTH_LONG).show() }
@@ -208,6 +209,12 @@ fun LibraryScreen(refreshKey: Int) {
             OutlinedButton(onClick = { confirmDeleteAll = true }, enabled = videos.isNotEmpty() && !deleting,
                 border = BorderStroke(1.dp, Color(0xFFFF7777)), contentPadding = PaddingValues(horizontal = 9.dp, vertical = 5.dp),
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFFF7777))) { Text("সব মুছুন", fontSize = 11.sp) }
+        }
+        if (loadError != null) {
+            Text("GitHub Library লোড করা যায়নি: $loadError", color = Color(0xFFFF7777), fontSize = 12.sp)
+            OutlinedButton(onClick = { scope.launch { refresh() } }, enabled = !loading, modifier = Modifier.fillMaxWidth()) {
+                Text("আবার চেষ্টা করো", color = Color(0xFFFF7777))
+            }
         }
         if (videos.isEmpty()) Text(if (loading) "GitHub Release থেকে ভিডিও আনা হচ্ছে..." else "এখনো কোনো MP4 নেই। Home থেকে ক্লাউড রেন্ডার শুরু করো।", color = MutedMint)
         videos.forEach { video ->

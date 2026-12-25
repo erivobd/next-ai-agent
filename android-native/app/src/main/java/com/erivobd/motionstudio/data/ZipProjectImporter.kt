@@ -67,7 +67,7 @@ object ZipProjectImporter {
                 is String -> rawDuration.toDoubleOrNull()
                 else -> null
             }?.takeIf { it > 0.0 }
-            var loomText = loomFile?.readText(Charsets.UTF_8).orEmpty()
+            var loomText = loomFile?.readText(Charsets.UTF_8).orEmpty().ifBlank { metaJson?.optString("loomText").orEmpty().ifBlank { metaJson?.optString("loom").orEmpty() } }
             if (loomText.isBlank() && metaJson != null) {
                 val sceneEntries = mutableListOf<JSONObject>()
                 val sceneArray = metaJson.optJSONArray("scenes")

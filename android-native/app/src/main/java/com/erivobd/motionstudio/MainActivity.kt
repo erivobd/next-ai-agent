@@ -78,7 +78,6 @@ fun MotionStudioApp(activity: MainActivity) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var tab by remember { mutableIntStateOf(0) }
-    var settingsOpen by remember { mutableStateOf(false) }
     var galleryRefreshKey by remember { mutableIntStateOf(0) }
     var styleId by remember { mutableStateOf(StudioCatalog.styles.firstOrNull()?.id ?: "second-look-classic") }
     val settingsPrefs = remember { runCatching { context.getSharedPreferences("motionstudio_settings", android.content.Context.MODE_PRIVATE) }.getOrNull() }
@@ -100,6 +99,7 @@ fun MotionStudioApp(activity: MainActivity) {
     var duration by remember { mutableDoubleStateOf(15.0) }
     var mediaFiles by remember { mutableStateOf<Map<String, File>>(emptyMap()) }
     var sourceZipFile by remember { mutableStateOf<File?>(null) }
+    var originalZipName by remember { mutableStateOf("MotionStudio.zip") }
     var bgmFile by remember { mutableStateOf<File?>(null) }
     var update by remember { mutableStateOf<ReleaseUpdate?>(null) }
     var downloadProgress by remember { mutableStateOf<Float?>(null) }
@@ -170,6 +170,7 @@ fun MotionStudioApp(activity: MainActivity) {
         if (uri != null) {
             audioUri = uri
             sourceZipFile = null
+            originalZipName = "MotionStudio.zip"
             runCatching {
                 context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
                     val column = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
@@ -200,6 +201,7 @@ fun MotionStudioApp(activity: MainActivity) {
                 imported.audioDurationSec?.let { duration = it }
                 mediaFiles = imported.mediaFiles
                 sourceZipFile = imported.sourceZipFile
+                originalZipName = imported.originalZipName
                 bgmFile = imported.bgmFile
                 altMap = emptyMap()
                 tab = 0
@@ -250,89 +252,65 @@ fun MotionStudioApp(activity: MainActivity) {
         )
     }
 
-    if (settingsOpen) {
-        AlertDialog(
-            onDismissRequest = { settingsOpen = false },
-            containerColor = ForestSurface,
-            title = { Text("সেটিংস", color = Color.White, fontWeight = FontWeight.Black) },
-            text = {
-                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Text("অ্যাপ ভার্সন: v${BuildConfig.VERSION_NAME}", color = MutedMint)
-                    Text("ডিফল্ট ভিডিও অনুপাত", color = MutedMint)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf("16:9", "9:16").forEach { value ->
-                            FilterChip(selected = ratio == value, onClick = { ratio = value }, label = { Text(value) })
-                        }
-                    }
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text("ক্যাপশন দেখাও", color = Color.White, modifier = Modifier.weight(1f))
-                        Switch(checked = showCaptions, onCheckedChange = { showCaptions = it })
-                    }
-                    OutlinedButton(
-                        onClick = {
-                            checkForUpdates(force = true)
-                            Toast.makeText(context, "আপডেট চেক করা হচ্ছে", Toast.LENGTH_SHORT).show()
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text("আপডেট চেক করো") }
-                    OutlinedButton(
-                        onClick = {
-                            val clearedMb = runCatching {
-                                val before = context.cacheDir.walkTopDown().filter { it.isFile }.sumOf { it.length() }
-                                context.cacheDir.listFiles()?.filter { it.name.startsWith("motionstudio-project-") }
-                                    ?.forEach { file -> runCatching { file.deleteRecursively() } }
-                                val after = context.cacheDir.walkTopDown().filter { it.isFile }.sumOf { it.length() }
-                                (before - after).coerceAtLeast(0L) / 1048576L
-                            }.getOrDefault(0L)
-                            Toast.makeText(context, "ক্যাশ পরিষ্কার: " + clearedMb + " MB", Toast.LENGTH_LONG).show()
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text("ক্যাশ ক্লিয়ার করো") }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { settingsOpen = false }) {
-                    Text("বন্ধ করো", color = NeonLime)
-                }
-            }
-        )
-    }
 
     Scaffold(
         containerColor = ForestBg,
         topBar = {
-            Column {
-                TopAppBar(
-                    title = {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.size(34.dp).clip(RoundedCornerShape(10.dp)).background(NeonLime), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Movie, null, tint = ForestBg) }
-                            Column(Modifier.padding(start = 9.dp)) {
-                                Text("MotionStudio", fontWeight = FontWeight.Black, fontSize = 17.sp)
-                                Text("v" + BuildConfig.VERSION_NAME + " • " + selectedStyle.bnName, color = MutedMint, fontSize = 10.sp)
-                            }
+            TopAppBar(
+                title = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(36.dp).clip(RoundedCornerShape(12.dp)).background(NeonLime), contentAlignment = Alignment.Center) {
+                            Text("MS", color = ForestBg, fontWeight = FontWeight.Black, fontSize = 13.sp)
                         }
-                    },
-                    actions = {
-                        IconButton(onClick = { settingsOpen = true }) {
-                            Icon(Icons.Rounded.Settings, contentDescription = "সেটিংস", tint = NeonLime)
+                        Column(Modifier.padding(start = 10.dp)) {
+                            Text("MotionStudio", fontWeight = FontWeight.Black, fontSize = 17.sp)
+                            Text("v" + BuildConfig.VERSION_NAME + " • " + selectedStyle.bnName, color = MutedMint, fontSize = 10.sp)
                         }
-                        Row(Modifier.padding(end = 10.dp).background(ForestSurface, CircleShape).padding(3.dp)) {
-                            listOf("9:16", "16:9").forEach { value ->
-                                Text(value, Modifier.clip(CircleShape).background(if (ratio == value) NeonLime else Color.Transparent).clickable { ratio = value; sourceZipFile = null }.padding(horizontal = 9.dp, vertical = 5.dp), color = if (ratio == value) ForestBg else MutedMint, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                            }
+                    }
+                },
+                actions = {
+                    Row(Modifier.padding(end = 10.dp).background(ForestSurface, CircleShape).padding(3.dp)) {
+                        listOf("9:16", "16:9").forEach { value ->
+                            Text(value, Modifier.clip(CircleShape)
+                                .background(if (ratio == value) NeonLime else Color.Transparent)
+                                .clickable { ratio = value; sourceZipFile = null; originalZipName = "MotionStudio.zip" }
+                                .padding(horizontal = 9.dp, vertical = 5.dp),
+                                color = if (ratio == value) ForestBg else MutedMint, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         }
-                    },
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = ForestBg, titleContentColor = Color.White)
-                )
-
-            }
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = ForestBg, titleContentColor = Color.White)
+            )
         },
         bottomBar = {
-            NavigationBar(containerColor = ForestSurface, tonalElevation = 0.dp) {
-                val tabs = listOf(Triple("হোম", Icons.Rounded.Home, 0), Triple("প্রম্পট", Icons.Rounded.AutoAwesome, 1), Triple("লাইব্রেরি", Icons.Rounded.VideoLibrary, 2))
-                tabs.forEach { (label, icon, index) ->
-                    NavigationBarItem(selected = tab == index, onClick = { tab = index; if (index == 2) galleryRefreshKey++ }, icon = { Icon(icon, label) }, label = { Text(label, fontSize = 11.sp) },
-                        colors = NavigationBarItemDefaults.colors(selectedIconColor = NeonLime, selectedTextColor = NeonLime, indicatorColor = NeonLime.copy(alpha = .15f), unselectedIconColor = MutedMint, unselectedTextColor = MutedMint))
+            Box(Modifier.fillMaxWidth().background(ForestBg).padding(horizontal = 20.dp, vertical = 9.dp), contentAlignment = Alignment.Center) {
+                Row(
+                    Modifier.fillMaxWidth().clip(CircleShape).background(ForestSurface)
+                        .border(1.dp, ForestBorder, CircleShape).padding(5.dp),
+                    horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically
+                ) {
+                    val navItems = listOf(
+                        Triple("হোম", Icons.Rounded.Home, 0),
+                        Triple("প্রম্পট", Icons.Rounded.AutoAwesome, 1),
+                        Triple("লাইব্রেরি", Icons.Rounded.VideoLibrary, 2),
+                        Triple("সেটিংস", Icons.Rounded.Settings, 3)
+                    )
+                    navItems.forEach { (label, icon, index) ->
+                        val selected = tab == index
+                        Row(
+                            Modifier.weight(1f).clip(CircleShape)
+                                .background(if (selected) NeonLime else Color.Transparent)
+                                .clickable { tab = index; if (index == 2) galleryRefreshKey++ }
+                                .padding(vertical = 10.dp),
+                            horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(icon, contentDescription = label, tint = if (selected) ForestBg else MutedMint, modifier = Modifier.size(18.dp))
+                            if (selected) {
+                                Spacer(Modifier.width(5.dp))
+                                Text(label, color = ForestBg, fontSize = 10.sp, fontWeight = FontWeight.Black, maxLines = 1)
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -340,9 +318,40 @@ fun MotionStudioApp(activity: MainActivity) {
         Box(Modifier.fillMaxSize().padding(padding)) {
             AnimatedContent(tab, label = "tab-transition") { selected ->
                 when (selected) {
-                    0 -> HomeScreen(audioName, duration, ratio, selectedStyle, script, { script = it }, { picker.launch("audio/*") }, { zipPicker.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) }, { ratio = if (ratio == "9:16") "16:9" else "9:16"; sourceZipFile = null }, { tab = 0 }, { tab = 1 }, { tab = 2 }, { styleId = it }, project, loom, audioUri, mediaFiles, sourceZipFile, bgmFile, galleryRefreshKey) { id -> altMap = altMap.toMutableMap().apply { put(id, !(this[id] ?: false)) } }
-                    1 -> CreateScreen(duration, selectedStyle, ratio, script, loom, parsed, { loom = it; sourceZipFile = null }) { tab = 2 }
-                    else -> LibraryScreen(galleryRefreshKey)
+                    0 -> HomeScreen(
+                        originalZipName = originalZipName,
+                        hasProject = sourceZipFile?.exists() == true,
+                        loomText = loom,
+                        styleId = selectedStyle.id,
+                        aspectRatio = ratio,
+                        audioUri = audioUri,
+                        sourceZipFile = sourceZipFile,
+                        bgmFile = bgmFile,
+                        mediaFiles = mediaFiles,
+                        onPickZip = { zipPicker.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) },
+                        onGoPrompt = { tab = 1 },
+                        onGoLibrary = { tab = 2; galleryRefreshKey++ },
+                        onRenderFinished = { galleryRefreshKey++ }
+                    )
+                    1 -> CreateScreen(duration, selectedStyle, ratio, script, loom, parsed, { loom = it; sourceZipFile = null; originalZipName = "MotionStudio.zip" }) { tab = 2 }
+                    2 -> LibraryScreen(galleryRefreshKey)
+                    else -> SettingsScreen(
+                        version = BuildConfig.VERSION_NAME,
+                        aspectRatio = ratio,
+                        showCaptions = showCaptions,
+                        onAspectRatioChange = { ratio = it },
+                        onCaptionsChange = { showCaptions = it },
+                        onCheckUpdates = { checkForUpdates(force = true); Toast.makeText(context, "আপডেট চেক করা হচ্ছে", Toast.LENGTH_SHORT).show() },
+                        onClearCache = {
+                            val clearedMb = runCatching {
+                                val before = context.cacheDir.walkTopDown().filter { it.isFile }.sumOf { it.length() }
+                                context.cacheDir.listFiles()?.filter { it.name.startsWith("motionstudio-project-") || it.name.startsWith("motionstudio-imported") }?.forEach { it.deleteRecursively() }
+                                val after = context.cacheDir.walkTopDown().filter { it.isFile }.sumOf { it.length() }
+                                (before - after).coerceAtLeast(0L) / 1048576L
+                            }.getOrDefault(0L)
+                            Toast.makeText(context, "ক্যাশ পরিষ্কার: " + clearedMb + " MB", Toast.LENGTH_LONG).show()
+                        }
+                    )
                 }
             }
         }

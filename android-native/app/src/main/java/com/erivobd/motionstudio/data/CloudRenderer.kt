@@ -375,7 +375,7 @@ object CloudRenderer {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val dispatchStartedMs = prefs.getLong(ACTIVE_DISPATCH_STARTED, startedAt)
         val deadline = startedAt + MAX_RENDER_AGE_MS
-        var lastPercent = 0
+        var lastPercent = 28
         var matchedRunId = 0L
         var renderStartedMs = 0L
         var lastStatus = ""

@@ -80,11 +80,20 @@ jobs:
           ASPECT_RATIO: ${{ inputs.aspect_ratio }}
           OUTPUT_NAME: ${{ inputs.output_name }}
         run: node scripts/render-job.mjs --job "$JOB_ID" --style "$STYLE_ID" --aspect "$ASPECT_RATIO" --output-name "$OUTPUT_NAME"
+      - name: Resolve exact MP4 output path
+        id: output-path
+        env:
+          OUTPUT_NAME: ${{ inputs.output_name }}
+        run: |
+          set -euo pipefail
+          OUTPUT_FILE="$OUTPUT_NAME"
+          [[ "$OUTPUT_FILE" == *.mp4 ]] || OUTPUT_FILE="$OUTPUT_FILE.mp4"
+          echo "file=$OUTPUT_FILE" >> "$GITHUB_OUTPUT"
       - name: Upload rendered MP4
         uses: actions/upload-artifact@v4
         with:
           name: rendered-video-${{ inputs.job_id }}
-          path: out/${{ inputs.output_name }}.mp4
+          path: out/${{ steps.output-path.outputs.file }}
           retention-days: 7
       - name: Publish MP4 to rolling GitHub Release (--clobber)
         env:
@@ -95,7 +104,9 @@ jobs:
           if ! gh release view renders-latest >/dev/null 2>&1; then
             gh release create renders-latest --title "Rendered Videos" --notes "MotionStudio render outputs" --prerelease
           fi
-          gh release upload renders-latest "out/$OUTPUT_NAME.mp4" --clobber
+          OUTPUT_FILE="$OUTPUT_NAME"
+          [[ "$OUTPUT_FILE" == *.mp4 ]] || OUTPUT_FILE="$OUTPUT_FILE.mp4"
+          gh release upload renders-latest "out/$OUTPUT_FILE" --clobber
       - name: Remove temporary ZIP from render queue
         if: always() && inputs.queue_asset_id != ''
         env:

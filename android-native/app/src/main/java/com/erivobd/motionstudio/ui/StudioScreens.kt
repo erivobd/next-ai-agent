@@ -65,7 +65,7 @@ fun HomeScreen(
 ){
  val context=LocalContext.current;val scope=rememberCoroutineScope()
  var busy by remember{mutableStateOf(false)};var progress by remember{mutableIntStateOf(0)};var uploadPercent by remember{mutableIntStateOf(0)}
- var status by remember{mutableStateOf("")};var activeStep by remember{mutableStateOf("প্রজেক্ট প্রস্তুত")};var complete by remember{mutableStateOf(false)}
+ var status by remember{mutableStateOf("")};var activeStep by remember{mutableStateOf("প্রজেক্ট প্রস্তুত")};var complete by remember{mutableStateOf(false)};var renderError by remember{mutableStateOf<String?>(null)}
  Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),verticalArrangement=Arrangement.spacedBy(16.dp)){
  if(!hasProject){
   Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(28.dp),colors=CardDefaults.cardColors(containerColor=ForestSurface),border=BorderStroke(1.dp,ForestBorder)){
@@ -86,15 +86,15 @@ fun HomeScreen(
      Canvas(Modifier.fillMaxSize()){
       val sw=13.dp.toPx();val tl=androidx.compose.ui.geometry.Offset(sw,sw);val sz=androidx.compose.ui.geometry.Size(size.width-2*sw,size.height-2*sw);val stroke=androidx.compose.ui.graphics.drawscope.Stroke(sw,cap=androidx.compose.ui.graphics.StrokeCap.Round)
       drawArc(ForestBorder,150f,240f,false,topLeft=tl,size=sz,style=stroke)
-      drawArc(NeonLime,150f,240f*(progress.coerceIn(0,100)/100f),false,topLeft=tl,size=sz,style=stroke)
+      drawArc(if(renderError!=null)Color(0xFFFF4D4D) else NeonLime,150f,240f*(progress.coerceIn(0,100)/100f),false,topLeft=tl,size=sz,style=stroke)
      }
-     Column(horizontalAlignment=Alignment.CenterHorizontally){Text("$progress%",color=Color.White,fontSize=48.sp,fontWeight=FontWeight.Black);Text(if(complete)"COMPLETE" else if(busy)"RENDERING" else "READY",color=NeonLime,fontSize=10.sp,fontWeight=FontWeight.Black,letterSpacing=1.4.sp)}
+     Column(horizontalAlignment=Alignment.CenterHorizontally){Text("${if(renderError!=null) 0 else progress}%",color=if(renderError!=null)Color(0xFFFF4D4D) else Color.White,fontSize=48.sp,fontWeight=FontWeight.Black);Text(if(renderError!=null)"FAILED" else if(complete)"COMPLETE" else if(busy)"RENDERING" else "READY",color=if(renderError!=null)Color(0xFFFF4D4D) else NeonLime,fontSize=10.sp,fontWeight=FontWeight.Black,letterSpacing=1.4.sp)}
     }
-    Text(if(busy)activeStep else if(complete)"তোমার MP4 তৈরি হয়েছে" else "ক্লাউড রেন্ডার শুরু করতে প্রস্তুত",color=Color.White,fontWeight=FontWeight.Bold,textAlign=TextAlign.Center)
+    Text(if(renderError!=null)"রেন্ডার ব্যর্থ হয়েছে" else if(busy)activeStep else if(complete)"তোমার MP4 তৈরি হয়েছে" else "ক্লাউড রেন্ডার শুরু করতে প্রস্তুত",color=if(renderError!=null)Color(0xFFFF4D4D) else Color.White,fontWeight=FontWeight.Bold,textAlign=TextAlign.Center)
     if(busy){LinearProgressIndicator(progress={uploadPercent/100f},modifier=Modifier.fillMaxWidth(),color=NeonLime,trackColor=ForestBorder);Text("ZIP আপলোড: $uploadPercent%",color=MutedMint,fontSize=11.sp)}
-    if(status.isNotBlank())Text(status,color=MutedMint,fontSize=12.sp,textAlign=TextAlign.Center)
+    if(status.isNotBlank())Text(status,color=if(renderError!=null)Color(0xFFFF4D4D) else MutedMint,fontSize=12.sp,textAlign=TextAlign.Center)
     if(!busy&&!complete)Button(onClick={scope.launch{
-     busy=true;progress=0;uploadPercent=0;status="প্রজেক্ট প্রস্তুত হচ্ছে...";activeStep="ZIP আপলোড হচ্ছে"
+     renderError=null;busy=true;progress=0;uploadPercent=0;status="প্রজেক্ট প্রস্তুত হচ্ছে...";activeStep="ZIP আপলোড হচ্ছে"
      try{
       val job=CloudRenderer.uploadAndTriggerRender(context,loomText,styleId,aspectRatio,
        runCatching{context.getSharedPreferences("motionstudio_settings",Context.MODE_PRIVATE).getBoolean("show_captions",true)}.getOrDefault(true),
@@ -103,10 +103,11 @@ fun HomeScreen(
       progress=35;activeStep="GitHub Actions রেন্ডার করছে"
       val result=CloudRenderer.pollRenderJob(context,job.jobId,onStatus={status=it},onProgress={pct,label->progress=maxOf(35,pct);activeStep=label},expectedOutputName=job.outputName)
       if(result!=null){progress=100;complete=true;status="MP4 লাইব্রেরিতে যোগ হয়েছে";onRenderFinished()}else status="রেন্ডার এখনো শেষ হয়নি। পরে আবার চেক করো।"
-     }catch(error:Exception){status=error.message?:"রেন্ডার ব্যর্থ হয়েছে"}finally{busy=false}
+     }catch(error:Exception){renderError=error.message?: "ক্লাউড রেন্ডার ব্যর্থ হয়েছে";busy=false;progress=0;uploadPercent=0;activeStep="রেন্ডার ব্যর্থ হয়েছে";status=renderError!!}finally{busy=false}
     }},modifier=Modifier.fillMaxWidth().height(52.dp),shape=RoundedCornerShape(16.dp),colors=ButtonDefaults.buttonColors(containerColor=NeonLime,contentColor=ForestBg)){Icon(Icons.Rounded.PlayArrow,null);Spacer(Modifier.width(8.dp));Text("RENDER MP4",fontWeight=FontWeight.Black)}
     if(complete)OutlinedButton(onClick=onGoLibrary,modifier=Modifier.fillMaxWidth()){Text("লাইব্রেরিতে দেখো")}
-    OutlinedButton(onClick=onPickZip,modifier=Modifier.fillMaxWidth(),enabled=!busy){Text("অন্য ZIP বেছে নাও")}
+    if(renderError!=null)Button(onClick={scope.launch{renderError=null;busy=true;progress=0;uploadPercent=0;status="প্রজেক্ট প্রস্তুত হচ্ছে...";activeStep="ZIP আপলোড হচ্ছে";try{val job=CloudRenderer.uploadAndTriggerRender(context,loomText,styleId,aspectRatio,runCatching{context.getSharedPreferences("motionstudio_settings",Context.MODE_PRIVATE).getBoolean("show_captions",true)}.getOrDefault(true),audioUri,sourceZipFile,bgmFile,mediaFiles,originalZipName,{status=it},{sent,total->uploadPercent=((sent*100L)/total.coerceAtLeast(1L)).toInt().coerceIn(0,100);progress=uploadPercent*35/100});progress=35;activeStep="GitHub Actions রেন্ডার করছে";val result=CloudRenderer.pollRenderJob(context,job.jobId,onStatus={status=it},onProgress={pct,label->progress=maxOf(35,pct);activeStep=label},expectedOutputName=job.outputName);if(result!=null){progress=100;complete=true;status="MP4 লাইব্রেরিতে যোগ হয়েছে";onRenderFinished()}else{renderError="রেন্ডার এখনো শেষ হয়নি। পরে আবার চেষ্টা করো।";progress=0;status=renderError!!}}catch(error:Exception){renderError=error.message?:"ক্লাউড রেন্ডার ব্যর্থ হয়েছে";progress=0;uploadPercent=0;status=renderError!!}finally{busy=false}}},modifier=Modifier.fillMaxWidth().height(50.dp),shape=RoundedCornerShape(16.dp),colors=ButtonDefaults.buttonColors(containerColor=Color(0xFFFF4D4D),contentColor=Color.White)){Text("আবার চেষ্টা করো",fontWeight=FontWeight.Black)}
+    OutlinedButton(onClick=onPickZip,modifier=Modifier.fillMaxWidth(),enabled=true){Text("অন্য ZIP বেছে নাও",color=if(renderError!=null)Color(0xFFFF4D4D) else NeonLime)}
    }
   }
  }

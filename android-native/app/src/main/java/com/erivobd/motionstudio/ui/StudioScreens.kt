@@ -25,6 +25,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import kotlinx.coroutines.CoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -59,13 +61,13 @@ private val AI_OPTIONS = listOf(
 
 @Composable
 fun HomeScreen(
- originalZipName:String,hasProject:Boolean,loomText:String,styleId:String,aspectRatio:String,
+ renderScope: CoroutineScope, audioDurationSec: Double, originalZipName:String,hasProject:Boolean,loomText:String,styleId:String,aspectRatio:String,
  audioUri:Uri?,sourceZipFile:File?,bgmFile:File?,mediaFiles:Map<String,File>,
  onPickZip:()->Unit,onGoPrompt:()->Unit,onGoLibrary:()->Unit,onRenderFinished:()->Unit
 ){
- val context=LocalContext.current;val scope=rememberCoroutineScope()
- var busy by remember{mutableStateOf(false)};var progress by remember{mutableIntStateOf(0)};var uploadPercent by remember{mutableIntStateOf(0)}
- var status by remember{mutableStateOf("")};var activeStep by remember{mutableStateOf("প্রজেক্ট প্রস্তুত")};var complete by remember{mutableStateOf(false)};var renderError by remember{mutableStateOf<String?>(null)}
+ val context=LocalContext.current;val scope=renderScope
+ var busy by rememberSaveable{mutableStateOf(false)};var progress by rememberSaveable{mutableIntStateOf(0)};var uploadPercent by rememberSaveable{mutableIntStateOf(0)}
+ var status by rememberSaveable{mutableStateOf("")};var activeStep by rememberSaveable{mutableStateOf("প্রজেক্ট প্রস্তুত")};var complete by rememberSaveable{mutableStateOf(false)};var renderError by rememberSaveable{mutableStateOf<String?>(null)}
  Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),verticalArrangement=Arrangement.spacedBy(16.dp)){
  if(!hasProject){
   Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(28.dp),colors=CardDefaults.cardColors(containerColor=ForestSurface),border=BorderStroke(1.dp,ForestBorder)){
@@ -101,7 +103,7 @@ fun HomeScreen(
        audioUri,sourceZipFile,bgmFile,mediaFiles,originalZipName,
        {status=it},{sent,total->uploadPercent=((sent*100L)/total.coerceAtLeast(1L)).toInt().coerceIn(0,100);progress=uploadPercent*35/100})
       progress=35;activeStep="GitHub Actions রেন্ডার করছে"
-      val result=CloudRenderer.pollRenderJob(context,job.jobId,onStatus={status=it},onProgress={pct,label->progress=maxOf(35,pct);activeStep=label},expectedOutputName=job.outputName)
+      val result=CloudRenderer.pollRenderJob(context,job.jobId,onStatus={status=it},onProgress={pct,label->progress=maxOf(35,pct);activeStep=label},expectedOutputName=job.outputName,audioDurationSec=audioDurationSec)
       if(result!=null){progress=100;complete=true;status="MP4 লাইব্রেরিতে যোগ হয়েছে";onRenderFinished()}else{renderError="রেন্ডার এখনো শেষ হয়নি। পরে আবার চেষ্টা করো।";progress=0;uploadPercent=0;activeStep="রেন্ডার ব্যর্থ হয়েছে";status=renderError!!}
      }catch(error:Exception){renderError=error.message?: "ক্লাউড রেন্ডার ব্যর্থ হয়েছে";busy=false;progress=0;uploadPercent=0;activeStep="রেন্ডার ব্যর্থ হয়েছে";status=renderError!!}finally{busy=false}
     }},modifier=Modifier.fillMaxWidth().height(52.dp),shape=RoundedCornerShape(16.dp),colors=ButtonDefaults.buttonColors(containerColor=NeonLime,contentColor=ForestBg)){Icon(Icons.Rounded.PlayArrow,null);Spacer(Modifier.width(8.dp));Text("RENDER MP4",fontWeight=FontWeight.Black)}

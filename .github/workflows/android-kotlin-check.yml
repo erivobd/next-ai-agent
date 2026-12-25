@@ -5,6 +5,8 @@ on:
     branches: [main]
     paths:
       - "android-native/**"
+      - "scripts/render-job.mjs"
+      - ".github/workflows/render-video.yml"
       - ".github/workflows/android-kotlin-check.yml"
   pull_request:
     branches: [main]
@@ -20,6 +22,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Check render script syntax
+        run: node --check scripts/render-job.mjs
       - uses: actions/setup-java@v4
         with:
           distribution: temurin

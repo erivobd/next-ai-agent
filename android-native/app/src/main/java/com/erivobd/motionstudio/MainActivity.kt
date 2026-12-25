@@ -26,6 +26,8 @@ import androidx.compose.material.icons.rounded.*
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import kotlinx.coroutines.CoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -77,6 +79,8 @@ class MainActivity : ComponentActivity() {
 fun MotionStudioApp(activity: MainActivity) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val renderScope = scope
+    val tabStateHolder = rememberSaveableStateHolder()
     var tab by remember { mutableIntStateOf(0) }
     var galleryRefreshKey by remember { mutableIntStateOf(0) }
     var styleId by remember { mutableStateOf(StudioCatalog.styles.firstOrNull()?.id ?: "second-look-classic") }
@@ -322,8 +326,10 @@ fun MotionStudioApp(activity: MainActivity) {
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding)) {
             AnimatedContent(tab, label = "tab-transition") { selected ->
+                tabStateHolder.SaveableStateProvider(selected.toString()) {
                 when (selected) {
                     0 -> HomeScreen(
+                        renderScope = renderScope,
                         originalZipName = originalZipName,
                         hasProject = sourceZipFile?.exists() == true,
                         loomText = loom,
@@ -357,6 +363,7 @@ fun MotionStudioApp(activity: MainActivity) {
                             Toast.makeText(context, "ক্যাশ পরিষ্কার: " + clearedMb + " MB", Toast.LENGTH_LONG).show()
                         }
                     )
+                }
                 }
             }
         }

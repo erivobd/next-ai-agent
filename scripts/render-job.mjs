@@ -16,8 +16,6 @@ const requestedOutputName = getArg('--output-name', process.env.OUTPUT_NAME || '
 const safeOutputName = path.basename(requestedOutputName).replace(/\.mp4$/i, '').replace(/[^\p{L}\p{N}._-]+/gu, '-').replace(/^[-._]+|[-._]+$/g, '').slice(0, 72) || 'MotionStudio';
 const compositionId = aspect === '16:9' ? 'Main-16x9' : 'Main-9x16';
 const jobDir = path.resolve('jobs', jobId);
-const loomPath = path.join(jobDir, 'loom.txt');
-const metaPath = path.join(jobDir, 'meta.json');
 fs.mkdirSync(jobDir, { recursive: true });
 
 const zipCandidates = fs.readdirSync(jobDir).filter((name) => name.toLowerCase().endsWith('.zip')).map((name) => path.join(jobDir, name));
@@ -27,6 +25,26 @@ if (zipPath) {
   execFileSync('unzip', ['-o', zipPath, '-d', jobDir], { stdio: 'inherit' });
 }
 
+const findNamedFile = (root, predicate) => {
+  if (!fs.existsSync(root)) return null;
+  const stack = [root];
+  while (stack.length) {
+    const current = stack.pop();
+    for (const entry of fs.readdirSync(current, { withFileTypes: true })) {
+      const full = path.join(current, entry.name);
+      if (entry.isDirectory()) stack.push(full);
+      else if (entry.isFile() && predicate(entry.name)) return full;
+    }
+  }
+  return null;
+};
+const locatedLoom = findNamedFile(jobDir, (name) => name.toLowerCase() === 'loom.txt');
+const locatedMeta = findNamedFile(jobDir, (name) => name.toLowerCase() === 'meta.json');
+const projectRoot = path.dirname(locatedLoom || locatedMeta || jobDir);
+const loomPath = locatedLoom || path.join(projectRoot, 'loom.txt');
+const metaPath = locatedMeta && path.dirname(locatedMeta) === projectRoot
+  ? locatedMeta
+  : findNamedFile(projectRoot, (name) => name.toLowerCase() === 'meta.json');
 let rawLoom = fs.existsSync(loomPath) ? fs.readFileSync(loomPath, 'utf8') : '';
 let inSrt = false;
 let srtWords = 0;
@@ -101,7 +119,7 @@ const maxSceneEndSec = scenes.reduce((max, scene) => Math.max(max, scene.end || 
 const publicDir = path.resolve('public');
 fs.mkdirSync(publicDir, { recursive: true });
 const mediaManifest = {};
-const mediaDir = path.join(jobDir, 'media');
+const mediaDir = path.join(projectRoot, 'media');
 const targetMediaDir = path.join(publicDir, 'job-media');
 fs.rmSync(targetMediaDir, { recursive: true, force: true });
 fs.mkdirSync(targetMediaDir, { recursive: true });
@@ -147,13 +165,13 @@ function convertToMp3(source, target) {
   else execFileSync('ffmpeg', ['-y', '-i', source, '-vn', '-codec:a', 'libmp3lame', '-q:a', '2', target], { stdio: 'inherit' });
 }
 let audioSrc;
-const audioFile = fs.readdirSync(jobDir).map((name) => path.join(jobDir, name)).find((file) => fs.statSync(file).isFile() && /^audio\./i.test(path.basename(file)));
+const audioFile = findNamedFile(projectRoot, (name) => /^audio\./i.test(name));
 if (audioFile) {
   audioSrc = 'job-audio.mp3';
   convertToMp3(audioFile, path.join(publicDir, audioSrc));
 }
 let bgmSrc;
-const bgmFile = fs.readdirSync(jobDir).map((name) => path.join(jobDir, name)).find((file) => fs.statSync(file).isFile() && /^bgm\./i.test(path.basename(file)));
+const bgmFile = findNamedFile(projectRoot, (name) => /^bgm\./i.test(name));
 if (bgmFile) {
   bgmSrc = 'job-bgm.mp3';
   convertToMp3(bgmFile, path.join(publicDir, bgmSrc));

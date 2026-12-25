@@ -44,11 +44,16 @@ import com.erivobd.motionstudio.ui.theme.*
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
+    var darkTheme by mutableStateOf(true)
+    var englishUi by mutableStateOf(false)
     override fun onCreate(savedInstanceState: Bundle?) {
         installCrashScreenHandler()
         try {
             super.onCreate(savedInstanceState)
-            setContent { MotionStudioTheme { MotionStudioApp(this@MainActivity) } }
+            val prefs = getSharedPreferences("motionstudio_settings", MODE_PRIVATE)
+            darkTheme = runCatching { prefs.getBoolean("dark_theme", true) }.getOrDefault(true)
+            englishUi = runCatching { prefs.getBoolean("english_ui", false) }.getOrDefault(false)
+            setContent { MotionStudioTheme(darkTheme = darkTheme) { MotionStudioApp(this@MainActivity) } }
         } catch (throwable: Throwable) {
             openCrashScreen(throwable)
             android.os.Process.killProcess(android.os.Process.myPid())
@@ -314,7 +319,7 @@ fun MotionStudioApp(activity: MainActivity) {
                 ) {
                     val navItems = listOf(
                         Triple("হোম", Icons.Rounded.Home, 0),
-                        Triple("প্রম্পট", Icons.Rounded.AutoAwesome, 1),
+                        Triple("লাইভ", Icons.Rounded.GraphicEq, 1),
                         Triple("লাইব্রেরি", Icons.Rounded.VideoLibrary, 2),
                         Triple("সেটিংস", Icons.Rounded.Settings, 3)
                     )
@@ -363,18 +368,23 @@ fun MotionStudioApp(activity: MainActivity) {
                         bgmFile = bgmFile,
                         mediaFiles = mediaFiles,
                         onPickZip = { zipPicker.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) },
-                        onGoPrompt = { tab = 1 },
+                        onGoPrompt = { tab = 4 },
+                        onRenderStarted = { tab = 1 },
                         onGoLibrary = { tab = 2; galleryRefreshKey++ },
                         onRenderFinished = { galleryRefreshKey++ }
                     )
-                    1 -> CreateScreen(duration, selectedStyle, ratio, script, loom, parsed, { loom = it; sourceZipFile = null; selectedZipUri = null; projectBaseName = "MotionStudio"; originalZipName = "MotionStudio.zip" }) { tab = 2 }
+                    1 -> LiveRenderScreen(isRendering, renderProgress, renderStageLabel, completedVideo?.name ?: originalZipName.substringBeforeLast(".") + ".mp4", renderError, completedVideo, { tab = 0 }, { tab = 0 }, { completedVideo = null; renderError = null; selectedZipUri = null; sourceZipFile = null; originalZipName = "MotionStudio.zip"; tab = 0 }, { video -> runCatching { context.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(video.downloadUrl), "video/mp4")) } }, { video -> CloudRenderer.downloadMp4ToDevice(context, video.downloadUrl, video.name) })
                     2 -> LibraryScreen(galleryRefreshKey)
+                    4 -> CreateScreen(duration, selectedStyle, ratio, script, loom, parsed, { loom = it; sourceZipFile = null; selectedZipUri = null; projectBaseName = "MotionStudio"; originalZipName = "MotionStudio.zip" }) { tab = 0 }
                     else -> SettingsScreen(
                         version = BuildConfig.VERSION_NAME,
                         aspectRatio = ratio,
                         showCaptions = showCaptions,
                         onAspectRatioChange = { ratio = it },
                         onCaptionsChange = { showCaptions = it },
+                        darkTheme = activity.darkTheme, englishUi = activity.englishUi,
+                        onDarkThemeChange = { activity.darkTheme = it; runCatching { settingsPrefs?.edit()?.putBoolean("dark_theme", it)?.apply() } },
+                        onEnglishUiChange = { activity.englishUi = it; runCatching { settingsPrefs?.edit()?.putBoolean("english_ui", it)?.apply() } },
                         onCheckUpdates = { checkForUpdates(force = true); Toast.makeText(context, "আপডেট চেক করা হচ্ছে", Toast.LENGTH_SHORT).show() },
                         onClearCache = {
                             val clearedMb = runCatching {

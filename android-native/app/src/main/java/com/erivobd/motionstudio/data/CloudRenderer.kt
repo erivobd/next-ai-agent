@@ -247,7 +247,8 @@ object CloudRenderer {
         val uploadTemplate = releaseJson.optString("upload_url")
         if (uploadTemplate.isBlank()) throw IllegalStateException("GitHub upload URL পাওয়া যায়নি")
         val uploadUrl = uploadTemplate.substringBefore("{") + "?name=" + java.net.URLEncoder.encode(assetName, "UTF-8")
-        val uploaded = withNetworkRetry {
+        runCatching { UploadKeepAliveService.start(context) }
+        val uploaded = try { withNetworkRetry {
             val upload = connection(uploadUrl, "POST", readTimeoutMs = 300000)
             upload.doOutput = true
             upload.setRequestProperty("Content-Type", "application/zip")
@@ -268,12 +269,13 @@ object CloudRenderer {
                 }
                 JSONObject(body)
             } finally { upload.disconnect() }
-        }
+        } } finally { runCatching { UploadKeepAliveService.stop(context) } }
         val assetId = uploaded.optLong("id", 0L)
         val zipUrl = uploaded.optString("browser_download_url")
         if (assetId <= 0L || zipUrl.isBlank()) throw IllegalStateException("আপলোডের ZIP asset তথ্য পাওয়া যায়নি")
         onStatus("কিউতে আছে...")
         val dispatchStartedMs = System.currentTimeMillis()
+        runCatching { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putLong(ACTIVE_DISPATCH_STARTED, dispatchStartedMs).apply() }
         withNetworkRetry {
             val dispatch = connection("$API/actions/workflows/render-video.yml/dispatches", "POST")
             try {
@@ -297,8 +299,8 @@ object CloudRenderer {
     }
 
     suspend fun resolveDirectStreamUrl(video: RenderedVideo): String = withContext(Dispatchers.IO) {
-        if (video.assetId <= 0L) return@withContext video.downloadUrl
-        withNetworkRetry { val c = connection(API + "/releases/assets/" + video.assetId, "GET"); try { if (c.responseCode !in 200..299) throw IOException("MP4 stream URL HTTP " + c.responseCode); JSONObject(responseBody(c)).optString("browser_download_url").takeIf { it.startsWith("https://") } ?: video.downloadUrl } finally { c.disconnect() } }
+        val assetUrl = if (video.assetId <= 0L) video.downloadUrl else withNetworkRetry { val c = connection(API + "/releases/assets/" + video.assetId, "GET"); try { if (c.responseCode !in 200..299) throw IOException("MP4 stream URL HTTP " + c.responseCode); JSONObject(responseBody(c)).optString("browser_download_url").takeIf { it.startsWith("https://") } ?: video.downloadUrl } finally { c.disconnect() } }
+        runCatching { (URL(assetUrl).openConnection() as HttpURLConnection).apply { instanceFollowRedirects = true; requestMethod = "HEAD"; connectTimeout = 15000; readTimeout = 30000 }.let { conn -> try { conn.responseCode; conn.url.toString() } finally { conn.disconnect() } } }.getOrDefault(assetUrl)
     }
 
     suspend fun fetchRenderedVideos(): List<RenderedVideo> = withContext(Dispatchers.IO) {

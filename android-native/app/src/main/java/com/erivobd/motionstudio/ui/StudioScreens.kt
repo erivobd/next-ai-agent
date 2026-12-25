@@ -89,6 +89,7 @@ fun HomeScreen(
     mediaFiles: Map<String, File>,
     onPickZip: () -> Unit,
     onGoPrompt: () -> Unit,
+    onRenderStarted: () -> Unit,
     onGoLibrary: () -> Unit,
     onRenderFinished: () -> Unit
 ) {
@@ -96,6 +97,7 @@ fun HomeScreen(
     var status by rememberSaveable { mutableStateOf("") }
 
     fun startRender() {
+        onRenderStarted()
         renderScope.launch {
             onRenderErrorChange(null)
             onCompletedVideoChange(null)
@@ -124,7 +126,7 @@ fun HomeScreen(
                     context, job.jobId,
                     onStatus = { status = it },
                     onProgress = { pct, label ->
-                        onRenderProgressChange(maxOf(renderProgress, pct))
+                        onRenderProgressChange(pct.coerceIn(0, 100))
                         onRenderStageChange(label)
                     },
                     expectedOutputName = job.outputName,
@@ -163,7 +165,7 @@ fun HomeScreen(
             Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp), colors = CardDefaults.cardColors(containerColor = ForestSurface), border = BorderStroke(1.dp, ForestBorder)) {
                 Column(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(Color(0xFF20251B), ForestSurface))).padding(22.dp), verticalArrangement = Arrangement.spacedBy(15.dp)) {
                     Box(Modifier.size(56.dp).clip(RoundedCornerShape(17.dp)).background(NeonLime), contentAlignment = Alignment.Center) { Text("MS", color = ForestBg, fontWeight = FontWeight.Black, fontSize = 19.sp) }
-                    Text("MOTIONSTUDIO / 2.1.1", color = NeonLime, fontSize = 11.sp, fontWeight = FontWeight.Black, letterSpacing = 1.5.sp)
+                    Text("MOTIONSTUDIO / 2.2.0", color = NeonLime, fontSize = 11.sp, fontWeight = FontWeight.Black, letterSpacing = 1.5.sp)
                     Text("তোমার পরের ভিডিওটা\nএখান থেকেই শুরু।", color = Color.White, fontSize = 27.sp, lineHeight = 34.sp, fontWeight = FontWeight.Black)
                     Text("তোমার প্রজেক্ট ZIP আপলোড করো। আমরা অরিজিনাল ফাইলের নাম রেখেই MP4 তৈরি করব।", color = MutedMint, fontSize = 13.sp, lineHeight = 20.sp)
                     Button(onClick = onPickZip, modifier = Modifier.fillMaxWidth().height(54.dp), shape = RoundedCornerShape(16.dp), colors = ButtonDefaults.buttonColors(containerColor = NeonLime, contentColor = ForestBg)) {
@@ -224,6 +226,35 @@ fun HomeScreen(
     }
 }
 
+
+@Composable
+fun LiveRenderScreen(isRendering:Boolean,progress:Int,stage:String,filename:String,error:String?,video:RenderedVideo?,onRetry:()->Unit,onPickAnother:()->Unit,onNewProject:()->Unit,onPreview:(RenderedVideo)->Unit,onDownload:(RenderedVideo)->Unit){
+ val p=if(error!=null) 0 else progress.coerceIn(0,100)
+ val steps=listOf("ZIP আপলোড","GitHub কিউ","ভিডিও রেন্ডার","MP4 প্রকাশ")
+ val active=when{p<26->0;p<31->1;p<95->2;else->3}
+ Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),verticalArrangement=Arrangement.spacedBy(16.dp)){
+  Text("লাইভ রেন্ডার",color=Color.White,fontSize=23.sp,fontWeight=FontWeight.Black)
+  Card(colors=CardDefaults.cardColors(containerColor=ForestSurface),border=BorderStroke(1.dp,ForestBorder),shape=RoundedCornerShape(28.dp)){
+   Column(Modifier.fillMaxWidth().padding(20.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(14.dp)){
+    Box(Modifier.size(240.dp),contentAlignment=Alignment.Center){
+     Canvas(Modifier.fillMaxSize()){
+      val stroke=androidx.compose.ui.graphics.drawscope.Stroke(12.dp.toPx(),cap=androidx.compose.ui.graphics.StrokeCap.Round);val inset=14.dp.toPx();val arcSize=androidx.compose.ui.geometry.Size(size.width-inset*2,size.height-inset*2);val top=androidx.compose.ui.geometry.Offset(inset,inset)
+      drawArc(ForestBorder,150f,240f,false,topLeft=top,size=arcSize,style=stroke);drawArc(if(error!=null)Color(0xFFFF4D4D) else NeonLime,150f,240f*p/100f,false,topLeft=top,size=arcSize,style=stroke)
+      for(i in 0 until 60){val a=Math.toRadians(150.0+i*4.0);val r1=size.width*.43f;val r2=size.width*.47f;drawLine(if(i<=p*.6f)NeonLime else ForestBorder,androidx.compose.ui.geometry.Offset(size.width/2+kotlin.math.cos(a).toFloat()*r1,size.height/2+kotlin.math.sin(a).toFloat()*r1),androidx.compose.ui.geometry.Offset(size.width/2+kotlin.math.cos(a).toFloat()*r2,size.height/2+kotlin.math.sin(a).toFloat()*r2),2.dp.toPx())}
+     }
+     Column(horizontalAlignment=Alignment.CenterHorizontally){Text("$p%",color=if(error!=null)Color(0xFFFF4D4D) else Color.White,fontSize=50.sp,fontWeight=FontWeight.Black);Text(if(error!=null)"FAILED" else if(video!=null)"COMPLETE" else if(isRendering)"RENDERING" else "READY",color=if(error!=null)Color(0xFFFF4D4D) else NeonLime,fontWeight=FontWeight.Black)}
+    }
+    Text(filename,color=MutedMint,fontSize=12.sp,textAlign=TextAlign.Center)
+    Text(error?:stage,color=if(error!=null)Color(0xFFFF4D4D) else Color.White,fontWeight=FontWeight.Bold,textAlign=TextAlign.Center)
+    LinearProgressIndicator(progress={p/100f},modifier=Modifier.fillMaxWidth(),color=if(error!=null)Color(0xFFFF4D4D) else NeonLime,trackColor=ForestBorder)
+    steps.forEachIndexed{index,label->Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Icon(if(video!=null||index<active)Icons.Rounded.CheckCircle else if(index==active&&isRendering)Icons.Rounded.Sync else Icons.Rounded.RadioButtonUnchecked,null,tint=if(error!=null)Color(0xFFFF4D4D) else if(video!=null||index<active||index==active&&isRendering)NeonLime else MutedMint);Text(label,Modifier.weight(1f).padding(start=9.dp),color=if(index==active)Color.White else MutedMint,fontSize=13.sp)}}
+    if(video!=null&&p==100){Button(onClick={onPreview(video)},modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=NeonLime,contentColor=ForestBg)){Text("▶️ থিয়েটার প্রিভিউ")};OutlinedButton(onClick={onDownload(video)},modifier=Modifier.fillMaxWidth()){Text("⬇️ ডাউনলোড করো")};TextButton(onClick=onNewProject){Text("নতুন প্রজেক্ট",color=NeonLime)}}
+    if(error!=null){Button(onClick=onRetry,modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Color(0xFFFF4D4D),contentColor=Color.White)){Text("আবার চেষ্টা করো")};OutlinedButton(onClick=onPickAnother,modifier=Modifier.fillMaxWidth()){Text("অন্য ZIP বেছে নাও")}}
+   }
+  }
+ }
+}
+
 @Composable
 private fun QuickCard(modifier: Modifier, title: String, sub: String, icon: androidx.compose.ui.graphics.vector.ImageVector, click: () -> Unit) {
     Card(modifier.clickable { click() }, colors = CardDefaults.cardColors(containerColor = ForestSurface), border = BorderStroke(1.dp, ForestBorder), shape = RoundedCornerShape(16.dp)) {
@@ -269,6 +300,8 @@ fun LibraryScreen(refreshKey: Int) {
     var confirmDeleteAll by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
     var previewVideo by remember { mutableStateOf<RenderedVideo?>(null) }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    var filter by rememberSaveable { mutableStateOf("ALL") }
     fun localFile(video: RenderedVideo) = File(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS), "MotionStudio/${video.name}")
     suspend fun refresh() { loading = true; videos = CloudRenderer.fetchRenderedVideos(); loadError = CloudRenderer.lastGalleryError; loading = false }
     LaunchedEffect(refreshKey) { refresh() }
@@ -309,6 +342,7 @@ fun LibraryScreen(refreshKey: Int) {
         dismissButton = { TextButton(enabled = !deleting, onClick = { confirmDeleteAll = false }) { Text("বাতিল", color = MutedMint) } }
     )
 
+    val visibleVideos = videos.filter { it.name.contains(searchQuery, true) && filter != "RENDERING" }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text("লাইব্রেরি", Modifier.weight(1f), color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Black)
@@ -320,6 +354,8 @@ fun LibraryScreen(refreshKey: Int) {
                 border = BorderStroke(1.dp, Color(0xFFFF7777)), contentPadding = PaddingValues(horizontal = 9.dp, vertical = 5.dp),
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFFF7777))) { Text("সব মুছুন", fontSize = 11.sp) }
         }
+        OutlinedTextField(value=searchQuery,onValueChange={searchQuery=it},modifier=Modifier.fillMaxWidth(),singleLine=true,placeholder={Text("ভিডিও বা প্রজেক্ট খুঁজো...")})
+        Row(horizontalArrangement=Arrangement.spacedBy(7.dp)){listOf("ALL" to "সব","COMPLETED" to "সম্পন্ন","RENDERING" to "চলমান").forEach{(key,label)->FilterChip(selected=filter==key,onClick={filter=key},label={Text("$label (${if(key=="ALL"||key=="COMPLETED")videos.size else 0})")})}}
         if (loadError != null) {
             Text("GitHub Library লোড করা যায়নি: $loadError", color = Color(0xFFFF7777), fontSize = 12.sp)
             OutlinedButton(onClick = { scope.launch { refresh() } }, enabled = !loading, modifier = Modifier.fillMaxWidth()) {
@@ -327,7 +363,7 @@ fun LibraryScreen(refreshKey: Int) {
             }
         }
         if (videos.isEmpty()) Text(if (loading) "GitHub Release থেকে ভিডিও আনা হচ্ছে..." else "এখনো কোনো MP4 নেই। Home থেকে ক্লাউড রেন্ডার শুরু করো।", color = MutedMint)
-        videos.forEach { video ->
+        visibleVideos.forEach { video ->
             val file = runCatching { localFile(video) }.getOrElse { File(context.cacheDir, "unavailable-${video.assetId}") }
             val localFileExists = runCatching { file.isFile }.getOrDefault(false)
             Card(colors = CardDefaults.cardColors(containerColor = ForestSurface), border = BorderStroke(1.dp, ForestBorder), shape = RoundedCornerShape(18.dp)) {
@@ -649,15 +685,19 @@ private fun highlight(raw: String, accent: Color) = buildAnnotatedString {
 }
 
 @Composable
-fun SettingsScreen(version:String,aspectRatio:String,showCaptions:Boolean,onAspectRatioChange:(String)->Unit,onCaptionsChange:(Boolean)->Unit,onCheckUpdates:()->Unit,onClearCache:()->Unit){
+fun SettingsScreen(version:String,aspectRatio:String,showCaptions:Boolean,onAspectRatioChange:(String)->Unit,onCaptionsChange:(Boolean)->Unit,onCheckUpdates:()->Unit,onClearCache:()->Unit,darkTheme:Boolean,englishUi:Boolean,onDarkThemeChange:(Boolean)->Unit,onEnglishUiChange:(Boolean)->Unit){
  Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
-  Text("সেটিংস",color=Color.White,fontSize=24.sp,fontWeight=FontWeight.Black)
+  Text(if(englishUi)"Settings" else "সেটিংস",color=Color.White,fontSize=24.sp,fontWeight=FontWeight.Black)
   Card(colors=CardDefaults.cardColors(containerColor=ForestSurface),border=BorderStroke(1.dp,ForestBorder),shape=RoundedCornerShape(22.dp)){Column(Modifier.fillMaxWidth().padding(18.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
-   Text("APP VERSION",color=NeonLime,fontSize=10.sp,fontWeight=FontWeight.Black);Text("MotionStudio v$version",color=Color.White,fontSize=17.sp,fontWeight=FontWeight.Bold);Divider(color=ForestBorder);Text("ডিফল্ট ভিডিও অনুপাত",color=MutedMint)
+   Text("APP VERSION",color=NeonLime,fontSize=10.sp,fontWeight=FontWeight.Black);Text("MotionStudio v$version",color=Color.White,fontSize=17.sp,fontWeight=FontWeight.Bold);Divider(color=ForestBorder)
+   Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text(if(englishUi)"Dark Obsidian / Light" else "ডার্ক অবসিডিয়ান / লাইট",color=Color.White,modifier=Modifier.weight(1f));Switch(checked=darkTheme,onCheckedChange=onDarkThemeChange)}
+   Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text(if(englishUi)"বাংলা / English" else "অ্যাপ ভাষা: বাংলা / English",color=Color.White,modifier=Modifier.weight(1f));Switch(checked=englishUi,onCheckedChange=onEnglishUiChange)}
+   Divider(color=ForestBorder);Text(if(englishUi)"Default aspect ratio" else "ডিফল্ট ভিডিও অনুপাত",color=MutedMint)
    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){listOf("16:9","9:16").forEach{v->FilterChip(selected=aspectRatio==v,onClick={onAspectRatioChange(v)},label={Text(v)})}}
-   Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text("ক্যাপশন দেখাও",color=Color.White,modifier=Modifier.weight(1f));Switch(checked=showCaptions,onCheckedChange=onCaptionsChange)}
+   Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text(if(englishUi)"Captions" else "ক্যাপশন দেখাও",color=Color.White,modifier=Modifier.weight(1f));Switch(checked=showCaptions,onCheckedChange=onCaptionsChange)}
+   Text(if(englishUi)"Cloud: GitHub Actions" else "ক্লাউড: GitHub Actions",color=MutedMint,fontSize=12.sp)
   }}
-  Button(onClick=onCheckUpdates,modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=NeonLime,contentColor=ForestBg)){Icon(Icons.Rounded.SystemUpdate,null);Spacer(Modifier.width(8.dp));Text("আপডেট চেক করো")}
-  OutlinedButton(onClick=onClearCache,modifier=Modifier.fillMaxWidth()){Icon(Icons.Rounded.DeleteSweep,null);Spacer(Modifier.width(8.dp));Text("ক্যাশ পরিষ্কার করো")}
+  Button(onClick=onCheckUpdates,modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=NeonLime,contentColor=ForestBg)){Icon(Icons.Rounded.SystemUpdate,null);Spacer(Modifier.width(8.dp));Text(if(englishUi)"Check for updates" else "আপডেট চেক করো")}
+  OutlinedButton(onClick=onClearCache,modifier=Modifier.fillMaxWidth()){Icon(Icons.Rounded.DeleteSweep,null);Spacer(Modifier.width(8.dp));Text(if(englishUi)"Clear cache" else "ক্যাশ ক্লিয়ার করো")}
  }
 }

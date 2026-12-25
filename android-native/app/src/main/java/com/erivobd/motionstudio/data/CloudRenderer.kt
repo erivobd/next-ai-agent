@@ -28,7 +28,7 @@ import java.util.zip.ZipOutputStream
 data class RenderedVideo(val assetId: Long, val name: String, val sizeBytes: Long, val downloadUrl: String, val updatedAt: String) {
     val sizeMb: Double get() = sizeBytes.toDouble() / 1048576.0
 }
-data class RenderQueueJob(val jobId: String, val queueAssetId: Long, val zipUrl: String)
+data class RenderQueueJob(val jobId: String, val queueAssetId: Long, val zipUrl: String, val outputName: String)
 data class RenderJobResult(val jobId: String, val video: RenderedVideo?)
 
 object CloudRenderer {
@@ -183,13 +183,17 @@ object CloudRenderer {
         sourceZipFile: File?,
         bgmFile: File?,
         mediaFiles: Map<String, File>,
-        onStatus: (String) -> Unit
+        originalZipName: String = "MotionStudio.zip",
+        onStatus: (String) -> Unit,
+        onUploadProgress: (Long, Long) -> Unit = { _, _ -> }
     ): RenderQueueJob = withContext(Dispatchers.IO) {
         token()
         onStatus("প্রজেক্ট ZIP প্রস্তুত হচ্ছে...")
         val zipFile = prepareProjectZip(context, loomText, styleId, aspectRatio, showCaptions, audioUri, sourceZipFile, bgmFile, mediaFiles)
         val jobStartedAt = System.currentTimeMillis()
         val jobId = "job-$jobStartedAt"
+        val safeBase = originalZipName.substringAfterLast('/').substringAfterLast('\\').substringBeforeLast('.', originalZipName).replace(Regex("[^A-Za-z0-9._-]+"), "-").trim('-', '.', '_').take(72).ifBlank { "MotionStudio" }
+        val outputName = "$safeBase.mp4"
         val assetName = "$jobId.zip"
 
         onStatus("GitHub-এ ZIP আপলোড হচ্ছে...")
@@ -242,9 +246,13 @@ object CloudRenderer {
             upload.setRequestProperty("Content-Type", "application/zip")
             upload.setFixedLengthStreamingMode(zipFile.length())
             try {
-                BufferedInputStream(FileInputStream(zipFile), 8192).use { input ->
-                    BufferedOutputStream(upload.outputStream, 8192).use { output -> input.copyTo(output, 8192) }
-                }
+                val totalBytes = zipFile.length().coerceAtLeast(1L); var sentBytes = 0L
+                onUploadProgress(0L, totalBytes)
+                BufferedInputStream(FileInputStream(zipFile), 64 * 1024).use { input -> BufferedOutputStream(upload.outputStream, 64 * 1024).use { output ->
+                    val buffer = ByteArray(64 * 1024)
+                    while (true) { val count = input.read(buffer); if (count < 0) break; output.write(buffer, 0, count); sentBytes += count; onUploadProgress(sentBytes.coerceAtMost(totalBytes), totalBytes) }
+                    output.flush()
+                } }
                 val code = upload.responseCode
                 val body = responseBody(upload)
                 if (code !in 200..299) {
@@ -266,7 +274,7 @@ object CloudRenderer {
                 val payload = JSONObject().put("ref", "main").put("inputs",
                     JSONObject().put("job_id", jobId).put("zip_url", zipUrl)
                         .put("queue_asset_id", assetId.toString()).put("style_id", styleId)
-                        .put("aspect_ratio", aspectRatio)).toString()
+                        .put("aspect_ratio", aspectRatio).put("output_name", outputName)).toString()
                 dispatch.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
                 val dispatchCode = dispatch.responseCode
                 val dispatchBody = responseBody(dispatch)
@@ -277,7 +285,11 @@ object CloudRenderer {
             } finally { dispatch.disconnect() }
         }
         saveActiveJob(context, jobId, jobStartedAt)
-        RenderQueueJob(jobId, assetId, zipUrl)
+        RenderQueueJob(jobId, assetId, zipUrl, outputName)
+    }
+
+    suspend fun resolveDirectStreamUrl(video: RenderedVideo): String = withContext(Dispatchers.IO) {
+        withNetworkRetry { val c = connection(API + "/releases/assets/" + video.assetId, "GET"); try { if (c.responseCode !in 200..299) throw IOException("MP4 stream URL HTTP " + c.responseCode); JSONObject(responseBody(c)).optString("browser_download_url").takeIf { it.startsWith("https://") } ?: video.downloadUrl } finally { c.disconnect() } }
     }
 
     suspend fun fetchRenderedVideos(): List<RenderedVideo> = withContext(Dispatchers.IO) {
@@ -331,16 +343,19 @@ object CloudRenderer {
         context: Context,
         jobId: String,
         startedAt: Long = System.currentTimeMillis(),
-        onStatus: (String) -> Unit
+        onStatus: (String) -> Unit,
+        onProgress: (Int, String) -> Unit = { _, _ -> },
+        expectedOutputName: String? = null
     ): RenderedVideo? = withContext(Dispatchers.IO) {
         val deadline = startedAt + MAX_RENDER_AGE_MS
         var lastStatus = ""
         while (System.currentTimeMillis() < deadline) {
             try {
                 val videos = fetchRenderedVideos()
-                videos.firstOrNull { it.name.contains(jobId, ignoreCase = true) }?.let {
+                videos.firstOrNull { if (expectedOutputName.isNullOrBlank()) it.name.contains(jobId, ignoreCase = true) else it.name.equals(expectedOutputName, ignoreCase = true) }?.let {
                     clearActiveJob(context)
                     onStatus("সম্পন্ন!")
+                    onProgress(100, "রেন্ডার সম্পন্ন")
                     return@withContext it
                 }
                 val runStatus = withNetworkRetry {
@@ -352,16 +367,11 @@ object CloudRenderer {
                             return@withNetworkRetry ""
                         }
                         val runs = JSONObject(responseBody(runsConnection)).optJSONArray("workflow_runs")
-                        var status = ""
-                        if (runs != null) {
-                            for (i in 0 until runs.length()) {
-                                val run = runs.optJSONObject(i) ?: continue
-                                if (i == 0) {
-                                    status = run.optString("status")
-                                    if (status == "completed" && run.optString("conclusion") != "success") status = "failed"
-                                    break
-                                }
-                            }
+                        var status = ""; var runId = 0L
+                        if (runs != null) for (i in 0 until runs.length()) { val run = runs.optJSONObject(i) ?: continue; status = run.optString("status"); runId = run.optLong("id"); if (status == "completed" && run.optString("conclusion") != "success") status = "failed"; break }
+                        if (runId > 0L) runCatching {
+                            val jc = connection(API + "/actions/runs/" + runId + "/jobs?per_page=20", "GET")
+                            try { if (jc.responseCode in 200..299) { val jobs = JSONObject(responseBody(jc)).optJSONArray("jobs"); val steps = jobs?.optJSONObject(0)?.optJSONArray("steps"); if (steps != null && steps.length() > 0) { var total=0; var done=0; var active="GitHub Actions কাজ করছে..."; for (j in 0 until steps.length()) { val step=steps.optJSONObject(j) ?: continue; if (step.optString("status")!="skipped") { total++; if(step.optString("status")=="completed") done++; if(step.optString("status")=="in_progress") active=step.optString("name",active) } }; onProgress(if(total>0)(done*100/total).coerceIn(1,96) else 5,active) } } } finally { jc.disconnect() }
                         }
                         status
                     } finally { runsConnection.disconnect() }
@@ -381,6 +391,7 @@ object CloudRenderer {
         }
         clearActiveJob(context)
         onStatus("২০ মিনিট পার হয়েছে: MP4 এখনো পাওয়া যায়নি")
+        onProgress(0, "রেন্ডার সময়সীমা শেষ")
         null
     }
 

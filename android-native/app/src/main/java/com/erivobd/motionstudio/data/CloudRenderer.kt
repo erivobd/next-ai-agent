@@ -284,7 +284,7 @@ object CloudRenderer {
                 val payload = JSONObject().put("ref", "main").put("inputs",
                     JSONObject().put("job_id", jobId).put("zip_url", zipUrl)
                         .put("queue_asset_id", assetId.toString()).put("style_id", styleId)
-                        .put("aspect_ratio", aspectRatio).put("output_name", outputName)).toString()
+                        .put("aspect_ratio", aspectRatio).put("output_name", safeBase)).toString()
                 dispatch.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
                 val dispatchCode = dispatch.responseCode
                 val dispatchBody = responseBody(dispatch)
@@ -407,10 +407,38 @@ object CloudRenderer {
                 } finally { runConn.disconnect() }
                 val runStatus = run.optString("status")
                 val conclusion = run.optString("conclusion")
-                if (runStatus == "completed" && (conclusion == "failure" || conclusion == "cancelled")) {
+                if (runStatus == "completed" && conclusion != "success") {
+                    val failureDetail = runCatching {
+                        val jobsConn = connection("$API/actions/runs/$matchedRunId/jobs", "GET")
+                        val jobs = try {
+                            if (jobsConn.responseCode !in 200..299) throw IOException("Jobs HTTP ${jobsConn.responseCode}")
+                            JSONObject(responseBody(jobsConn)).optJSONArray("jobs")
+                        } finally { jobsConn.disconnect() }
+                        var failedDetail = ""
+                        if (jobs != null) for (jobIndex in 0 until jobs.length()) {
+                            val job = jobs.optJSONObject(jobIndex) ?: continue
+                            val jobConclusion = job.optString("conclusion")
+                            val steps = job.optJSONArray("steps")
+                            if (steps != null) for (stepIndex in 0 until steps.length()) {
+                                val step = steps.optJSONObject(stepIndex) ?: continue
+                                if (step.optString("conclusion") in listOf("failure", "cancelled", "timed_out", "action_required")) {
+                                    failedDetail = "Failed at: " + job.optString("name") + " / " + step.optString("name")
+                                    break
+                                }
+                            }
+                            if (failedDetail.isNotBlank()) break
+                            if (jobConclusion in listOf("failure", "cancelled", "timed_out", "action_required")) {
+                                failedDetail = "Failed at: " + job.optString("name")
+                                break
+                            }
+                        }
+                        failedDetail.ifBlank { "GitHub Actions conclusion: $conclusion (run #$matchedRunId)" }
+                    }.getOrElse { "GitHub Actions conclusion: $conclusion (run #$matchedRunId); failure details unavailable: " + it.message.orEmpty() }
                     clearActiveJob(context)
-                    val msg = if (conclusion == "cancelled") "রেন্ডার বাতিল হয়েছে" else "GitHub Actions রেন্ডার ব্যর্থ হয়েছে"
-                    onStatus(msg); onProgress(0, msg); return@withContext null
+                    val safeDetail = failureDetail.replace(token(), "[REDACTED]")
+                    onStatus("রেন্ডার সম্পন্ন হয়নি")
+                    onProgress(lastPercent, "রেন্ডার ব্যর্থ হয়েছে")
+                    throw IllegalStateException(safeDetail)
                 }
                 if (runStatus == "queued") {
                     lastPercent = maxOf(lastPercent, 30); onProgress(lastPercent, "কিউতে যুক্ত হয়েছে"); onStatus("কিউতে যুক্ত হয়েছে")
@@ -459,7 +487,7 @@ object CloudRenderer {
             }
             delay(4_000)
         }
-        clearActiveJob(context); onStatus("২০ মিনিট পার হয়েছে: MP4 পাওয়া যায়নি"); onProgress(0, "রেন্ডার সময়সীমা শেষ"); null
+        clearActiveJob(context); onStatus("২০ মিনিট পার হয়েছে: MP4 পাওয়া যায়নি"); onProgress(lastPercent, "রেন্ডার সময়সীমা শেষ"); null
     }
 
     fun downloadMp4ToDevice(context: Context, url: String, fileName: String): Boolean = try {

@@ -23,6 +23,11 @@ on:
         required: false
         default: 'documentary-pro'
         type: string
+      output_name:
+        description: 'Original ZIP filename, without extension, used for MP4 output'
+        required: false
+        default: 'MotionStudio'
+        type: string
       aspect_ratio:
         description: 'Video format (9:16 or 16:9)'
         required: true
@@ -73,23 +78,24 @@ jobs:
           JOB_ID: ${{ inputs.job_id }}
           STYLE_ID: ${{ inputs.style_id }}
           ASPECT_RATIO: ${{ inputs.aspect_ratio }}
-        run: node scripts/render-job.mjs --job "$JOB_ID" --style "$STYLE_ID" --aspect "$ASPECT_RATIO"
+          OUTPUT_NAME: ${{ inputs.output_name }}
+        run: node scripts/render-job.mjs --job "$JOB_ID" --style "$STYLE_ID" --aspect "$ASPECT_RATIO" --output-name "$OUTPUT_NAME"
       - name: Upload rendered MP4
         uses: actions/upload-artifact@v4
         with:
           name: rendered-video-${{ inputs.job_id }}
-          path: out/${{ inputs.job_id }}.mp4
+          path: out/${{ inputs.output_name }}.mp4
           retention-days: 7
-      - name: Publish MP4 to rolling GitHub Release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: renders-latest
-          name: Rendered Videos
-          files: out/${{ inputs.job_id }}.mp4
-          overwrite_files: true
-          make_latest: false
+      - name: Publish MP4 to rolling GitHub Release (--clobber)
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          OUTPUT_NAME: ${{ inputs.output_name }}
+        run: |
+          set -euo pipefail
+          if ! gh release view renders-latest >/dev/null 2>&1; then
+            gh release create renders-latest --title "Rendered Videos" --notes "MotionStudio render outputs" --prerelease
+          fi
+          gh release upload renders-latest "out/$OUTPUT_NAME.mp4" --clobber
       - name: Remove temporary ZIP from render queue
         if: always() && inputs.queue_asset_id != ''
         env:

@@ -227,7 +227,7 @@ object LoomParser {
         return """
 You are a senior Bangla documentary film director and motion-graphics editor. The attached Bangla voice-over audio is the single source of truth.
 
-Create a complete downloadable ZIP named project.zip, ready for MotionStudio v2.0.0.
+Create a complete downloadable ZIP named project.zip, ready for MotionStudio v2.2.1.
 - Include loom.txt, meta.json, audio.mp3, optional bgm.mp3 and media/.
 - Transcribe every spoken word in order with millisecond-accurate start/end times in @SRT ... @ENDSRT using start|end|word.
 - Create continuous @LOOM v1 scenes with sceneId|start|end|templateId|headline|subtext|extra|mediaPath and an @ALT backup for every scene.

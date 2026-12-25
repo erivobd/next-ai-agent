@@ -102,7 +102,7 @@ fun HomeScreen(
        {status=it},{sent,total->uploadPercent=((sent*100L)/total.coerceAtLeast(1L)).toInt().coerceIn(0,100);progress=uploadPercent*35/100})
       progress=35;activeStep="GitHub Actions রেন্ডার করছে"
       val result=CloudRenderer.pollRenderJob(context,job.jobId,onStatus={status=it},onProgress={pct,label->progress=maxOf(35,pct);activeStep=label},expectedOutputName=job.outputName)
-      if(result!=null){progress=100;complete=true;status="MP4 লাইব্রেরিতে যোগ হয়েছে";onRenderFinished()}else status="রেন্ডার এখনো শেষ হয়নি। পরে আবার চেক করো।"
+      if(result!=null){progress=100;complete=true;status="MP4 লাইব্রেরিতে যোগ হয়েছে";onRenderFinished()}else{renderError="রেন্ডার এখনো শেষ হয়নি। পরে আবার চেষ্টা করো।";progress=0;uploadPercent=0;activeStep="রেন্ডার ব্যর্থ হয়েছে";status=renderError!!}
      }catch(error:Exception){renderError=error.message?: "ক্লাউড রেন্ডার ব্যর্থ হয়েছে";busy=false;progress=0;uploadPercent=0;activeStep="রেন্ডার ব্যর্থ হয়েছে";status=renderError!!}finally{busy=false}
     }},modifier=Modifier.fillMaxWidth().height(52.dp),shape=RoundedCornerShape(16.dp),colors=ButtonDefaults.buttonColors(containerColor=NeonLime,contentColor=ForestBg)){Icon(Icons.Rounded.PlayArrow,null);Spacer(Modifier.width(8.dp));Text("RENDER MP4",fontWeight=FontWeight.Black)}
     if(complete)OutlinedButton(onClick=onGoLibrary,modifier=Modifier.fillMaxWidth()){Text("লাইব্রেরিতে দেখো")}

@@ -108,6 +108,7 @@ fun HomeScreen(
             onUploadPercentChange(0)
             onRenderStageChange("ZIP আপলোড হচ্ছে")
             status = "প্রজেক্ট প্রস্তুত হচ্ছে..."
+            var zipUploaded = false
             try {
                 val job = CloudRenderer.uploadAndTriggerRender(
                     context, loomText, styleId, aspectRatio,
@@ -118,6 +119,7 @@ fun HomeScreen(
                         val pct = ((sent * 100L) / total.coerceAtLeast(1L)).toInt().coerceIn(0, 100)
                         onUploadPercentChange(pct)
                         onRenderProgressChange(pct * 25 / 100)
+                        if (sent >= total && total > 0L) zipUploaded = true
                     }
                 )
                 onActiveJobIdChange(job.jobId)
@@ -142,14 +144,19 @@ fun HomeScreen(
                     onRenderFinished()
                 } else {
                     onActiveJobIdChange(null)
-                    onRenderErrorChange("রেন্ডার সম্পন্ন হয়নি। আবার চেষ্টা করো।")
+                    onRenderErrorChange(status.takeIf { it.isNotBlank() } ?: "রেন্ডার সম্পন্ন হয়নি। আবার চেষ্টা করো।")
                     onRenderStageChange("রেন্ডার ব্যর্থ হয়েছে")
                     status = "ক্লাউড রেন্ডার ব্যর্থ হয়েছে"
                 }
             } catch (error: Exception) {
                 onActiveJobIdChange(null)
-                onRenderErrorChange(error.message ?: "ক্লাউড রেন্ডার ব্যর্থ হয়েছে")
-                onRenderStageChange("রেন্ডার ব্যর্থ হয়েছে")
+                if (zipUploaded) {
+                    onRenderProgressChange(26)
+                    onRenderStageChange("GitHub কিউতে পাঠানো ব্যর্থ")
+                } else {
+                    onRenderStageChange("রেন্ডার ব্যর্থ হয়েছে")
+                }
+                onRenderErrorChange(CloudRenderer.redactSensitive(error.message ?: "ক্লাউড রেন্ডার ব্যর্থ হয়েছে"))
                 status = error.message ?: "ক্লাউড রেন্ডার ব্যর্থ হয়েছে"
             } finally {
                 onIsRenderingChange(false)

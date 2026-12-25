@@ -10,6 +10,7 @@ import android.net.Uri
 import android.widget.Toast
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -57,49 +58,59 @@ private val AI_OPTIONS = listOf(
 )
 
 @Composable
-fun HomeScreen(audioName: String, audioDuration: Double, aspectRatio: String, selectedStyle: EditingStyle, scriptHint: String, onScriptChange: (String) -> Unit, onPickAudio: () -> Unit, onPickZip: () -> Unit, onToggleAspect: () -> Unit, onGoStyles: () -> Unit, onGoCreate: () -> Unit, onGoEditor: () -> Unit, onSelectStyle: (String) -> Unit, project: ParsedLoomProject, loomText: String, audioUri: Uri?, mediaFiles: Map<String, File>, sourceZipFile: File?, bgmFile: File?, galleryRefreshKey: Int, onToggleAlt: (String) -> Unit) {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Card(shape = RoundedCornerShape(24.dp), border = BorderStroke(1.dp, ForestBorder), colors = CardDefaults.cardColors(containerColor = ForestCard)) {
-            Column(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(Color(0xFF10382B), ForestSurface))).padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("স্বাগতম স্টুডিওতে", color = NeonLime, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                Text("নতুন ভিডিও বানাও", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Black)
-                Text("ভয়েস-ওভার দাও, স্টাইল বাছো, আর AI দিয়ে অ্যানিমেটেড ভিডিও তৈরি করো।", color = MutedMint, fontSize = 13.sp)
-                Button(onClick = onPickZip, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = NeonLime, contentColor = ForestBg)) {
-                    Icon(Icons.Rounded.FolderZip, null)
-                    Spacer(Modifier.width(8.dp))
-                    Text("প্রজেক্ট ZIP ইমপোর্ট করো (.zip)", fontWeight = FontWeight.Black)
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Button(onClick = onGoCreate, colors = ButtonDefaults.buttonColors(containerColor = NeonLime, contentColor = ForestBg)) { Text("শুরু করো", fontWeight = FontWeight.Black); Icon(Icons.Rounded.ArrowForward, null) }
-                    OutlinedButton(onClick = onGoEditor, border = BorderStroke(1.dp, ForestBorder)) { Icon(Icons.Rounded.VideoLibrary, null, tint = NeonLime); Text("MP4 গ্যালারি") }
-                }
-            }
-        }
-        Card(shape = RoundedCornerShape(20.dp), border = BorderStroke(1.dp, ForestBorder), colors = CardDefaults.cardColors(containerColor = ForestSurface)) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text("ভয়েস-ওভার অডিও", fontWeight = FontWeight.Bold); Text(String.format(Locale.US, "%.1fs", audioDuration), color = NeonLime) }
-                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(ForestBg).clickable { onPickAudio() }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Rounded.AudioFile, null, tint = NeonLime, modifier = Modifier.size(32.dp))
-                    Column(Modifier.weight(1f).padding(start = 12.dp)) { Text(audioName.ifBlank { "অডিও ফাইল সিলেক্ট করো" }, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis); Text("MP3, WAV, M4A", color = MutedMint, fontSize = 11.sp) }
-                    Icon(Icons.Rounded.Upload, null, tint = NeonLime)
-                }
-            }
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            QuickCard(Modifier.weight(1f), if (aspectRatio == "9:16") "Reels / Shorts" else "YouTube", aspectRatio, Icons.Rounded.Smartphone, onToggleAspect)
-            QuickCard(Modifier.weight(1f), selectedStyle.bnName, "৬টি স্টাইল", Icons.Rounded.Palette, onGoStyles)
-        }
-        Text("ডকুমেন্টারি এডিটিং স্টাইল", color = NeonLime, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-            items(StudioCatalog.styles) { style ->
-                StylePreviewCard(style, style.id == selectedStyle.id, { onSelectStyle(style.id) }, Modifier.width(142.dp), true)
-            }
-        }
-        EditorScreen(project, selectedStyle, aspectRatio, loomText, audioUri, mediaFiles, sourceZipFile, bgmFile, galleryRefreshKey, onSelectStyle, onToggleAlt, embedded = true)
-        Card(shape = RoundedCornerShape(20.dp), colors = CardDefaults.cardColors(containerColor = ForestSurface), border = BorderStroke(1.dp, ForestBorder)) {
-            Column(Modifier.padding(16.dp)) { Text("স্ক্রিপ্ট (ঐচ্ছিক)", fontWeight = FontWeight.Bold); Spacer(Modifier.height(8.dp)); OutlinedTextField(scriptHint, onScriptChange, modifier = Modifier.fillMaxWidth(), minLines = 3, maxLines = 5, placeholder = { Text("স্ক্রিপ্ট এখানে পেস্ট করো...", color = MutedMint) }) }
-        }
+fun HomeScreen(
+ originalZipName:String,hasProject:Boolean,loomText:String,styleId:String,aspectRatio:String,
+ audioUri:Uri?,sourceZipFile:File?,bgmFile:File?,mediaFiles:Map<String,File>,
+ onPickZip:()->Unit,onGoPrompt:()->Unit,onGoLibrary:()->Unit,onRenderFinished:()->Unit
+){
+ val context=LocalContext.current;val scope=rememberCoroutineScope()
+ var busy by remember{mutableStateOf(false)};var progress by remember{mutableIntStateOf(0)};var uploadPercent by remember{mutableIntStateOf(0)}
+ var status by remember{mutableStateOf("")};var activeStep by remember{mutableStateOf("প্রজেক্ট প্রস্তুত")};var complete by remember{mutableStateOf(false)}
+ Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),verticalArrangement=Arrangement.spacedBy(16.dp)){
+ if(!hasProject){
+  Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(28.dp),colors=CardDefaults.cardColors(containerColor=ForestSurface),border=BorderStroke(1.dp,ForestBorder)){
+   Column(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(Color(0xFF20251B),ForestSurface))).padding(22.dp),verticalArrangement=Arrangement.spacedBy(15.dp)){
+    Box(Modifier.size(56.dp).clip(RoundedCornerShape(17.dp)).background(NeonLime),contentAlignment=Alignment.Center){Text("MS",color=ForestBg,fontWeight=FontWeight.Black,fontSize=19.sp)}
+    Text("MOTIONSTUDIO / 2.1.0",color=NeonLime,fontSize=11.sp,fontWeight=FontWeight.Black,letterSpacing=1.5.sp)
+    Text("তোমার পরের ভিডিওটা\nএখান থেকেই শুরু।",color=Color.White,fontSize=27.sp,lineHeight=34.sp,fontWeight=FontWeight.Black)
+    Text("তোমার প্রজেক্ট ZIP আপলোড করো। আমরা অরিজিনাল ফাইলের নাম রেখেই MP4 তৈরি করব।",color=MutedMint,fontSize=13.sp,lineHeight=20.sp)
+    Button(onClick=onPickZip,modifier=Modifier.fillMaxWidth().height(54.dp),shape=RoundedCornerShape(16.dp),colors=ButtonDefaults.buttonColors(containerColor=NeonLime,contentColor=ForestBg)){Icon(Icons.Rounded.FolderZip,null);Spacer(Modifier.width(8.dp));Text("প্রজেক্ট ZIP আপলোড",fontWeight=FontWeight.Black)}
+    OutlinedButton(onClick=onGoPrompt,modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(16.dp)){Icon(Icons.Rounded.AutoAwesome,null,tint=NeonLime);Spacer(Modifier.width(8.dp));Text("প্রম্পট তৈরি করো")}
+   }
+  }
+ }else{
+  Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(26.dp),colors=CardDefaults.cardColors(containerColor=ForestSurface),border=BorderStroke(1.dp,ForestBorder)){
+   Column(Modifier.fillMaxWidth().padding(20.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(12.dp)){
+    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text("PROJECT READY",color=NeonLime,fontWeight=FontWeight.Black,fontSize=10.sp,letterSpacing=1.3.sp);Text(originalZipName,color=Color.White,fontWeight=FontWeight.Bold,maxLines=1,overflow=TextOverflow.Ellipsis)};Icon(Icons.Rounded.CheckCircle,null,tint=NeonLime,modifier=Modifier.size(25.dp))}
+    Box(Modifier.size(232.dp),contentAlignment=Alignment.Center){
+     Canvas(Modifier.fillMaxSize()){
+      val sw=13.dp.toPx();val tl=androidx.compose.ui.geometry.Offset(sw,sw);val sz=androidx.compose.ui.geometry.Size(size.width-2*sw,size.height-2*sw);val stroke=androidx.compose.ui.graphics.drawscope.Stroke(sw,cap=androidx.compose.ui.graphics.StrokeCap.Round)
+      drawArc(ForestBorder,150f,240f,false,topLeft=tl,size=sz,style=stroke)
+      drawArc(NeonLime,150f,240f*(progress.coerceIn(0,100)/100f),false,topLeft=tl,size=sz,style=stroke)
+     }
+     Column(horizontalAlignment=Alignment.CenterHorizontally){Text("$progress%",color=Color.White,fontSize=48.sp,fontWeight=FontWeight.Black);Text(if(complete)"COMPLETE" else if(busy)"RENDERING" else "READY",color=NeonLime,fontSize=10.sp,fontWeight=FontWeight.Black,letterSpacing=1.4.sp)}
     }
+    Text(if(busy)activeStep else if(complete)"তোমার MP4 তৈরি হয়েছে" else "ক্লাউড রেন্ডার শুরু করতে প্রস্তুত",color=Color.White,fontWeight=FontWeight.Bold,textAlign=TextAlign.Center)
+    if(busy){LinearProgressIndicator(progress={uploadPercent/100f},modifier=Modifier.fillMaxWidth(),color=NeonLime,trackColor=ForestBorder);Text("ZIP আপলোড: $uploadPercent%",color=MutedMint,fontSize=11.sp)}
+    if(status.isNotBlank())Text(status,color=MutedMint,fontSize=12.sp,textAlign=TextAlign.Center)
+    if(!busy&&!complete)Button(onClick={scope.launch{
+     busy=true;progress=0;uploadPercent=0;status="প্রজেক্ট প্রস্তুত হচ্ছে...";activeStep="ZIP আপলোড হচ্ছে"
+     try{
+      val job=CloudRenderer.uploadAndTriggerRender(context,loomText,styleId,aspectRatio,
+       runCatching{context.getSharedPreferences("motionstudio_settings",Context.MODE_PRIVATE).getBoolean("show_captions",true)}.getOrDefault(true),
+       audioUri,sourceZipFile,bgmFile,mediaFiles,originalZipName,
+       {status=it},{sent,total->uploadPercent=((sent*100L)/total.coerceAtLeast(1L)).toInt().coerceIn(0,100);progress=uploadPercent*35/100})
+      progress=35;activeStep="GitHub Actions রেন্ডার করছে"
+      val result=CloudRenderer.pollRenderJob(context,job.jobId,onStatus={status=it},onProgress={pct,label->progress=maxOf(35,pct);activeStep=label},expectedOutputName=job.outputName)
+      if(result!=null){progress=100;complete=true;status="MP4 লাইব্রেরিতে যোগ হয়েছে";onRenderFinished()}else status="রেন্ডার এখনো শেষ হয়নি। পরে আবার চেক করো।"
+     }catch(error:Exception){status=error.message?:"রেন্ডার ব্যর্থ হয়েছে"}finally{busy=false}
+    }},modifier=Modifier.fillMaxWidth().height(52.dp),shape=RoundedCornerShape(16.dp),colors=ButtonDefaults.buttonColors(containerColor=NeonLime,contentColor=ForestBg)){Icon(Icons.Rounded.PlayArrow,null);Spacer(Modifier.width(8.dp));Text("RENDER MP4",fontWeight=FontWeight.Black)}
+    if(complete)OutlinedButton(onClick=onGoLibrary,modifier=Modifier.fillMaxWidth()){Text("লাইব্রেরিতে দেখো")}
+    OutlinedButton(onClick=onPickZip,modifier=Modifier.fillMaxWidth(),enabled=!busy){Text("অন্য ZIP বেছে নাও")}
+   }
+  }
+ }
+ }
 }
 
 @Composable
@@ -145,9 +156,11 @@ fun LibraryScreen(refreshKey: Int) {
     var pendingDelete by remember { mutableStateOf<RenderedVideo?>(null) }
     var confirmDeleteAll by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
+    var previewVideo by remember { mutableStateOf<RenderedVideo?>(null) }
     fun localFile(video: RenderedVideo) = File(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS), "MotionStudio/${video.name}")
     suspend fun refresh() { loading = true; videos = runCatching { CloudRenderer.fetchRenderedVideos() }.getOrDefault(emptyList()); loading = false }
     LaunchedEffect(refreshKey) { refresh() }
+    if (previewVideo != null) OnlineVideoPreviewDialog(previewVideo!!, onDismiss = { previewVideo = null })
 
     if (pendingDelete != null) AlertDialog(
         onDismissRequest = { if (!deleting) pendingDelete = null }, containerColor = ForestSurface,
@@ -209,6 +222,7 @@ fun LibraryScreen(refreshKey: Int) {
                         IconButton(onClick = { pendingDelete = video }, enabled = !deleting) { Icon(Icons.Rounded.Delete, "মুছুন", tint = Color(0xFFFF7777)) }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
+                        OutlinedButton(onClick={previewVideo=video},modifier=Modifier.weight(1f),contentPadding=PaddingValues(horizontal=8.dp,vertical=8.dp)){Icon(Icons.Rounded.PlayCircle,null,tint=NeonLime,modifier=Modifier.size(16.dp));Spacer(Modifier.width(4.dp));Text("প্রিভিউ",fontSize=11.sp)}
                         Button(onClick = {
                             val ok = CloudRenderer.downloadMp4ToDevice(context, video.downloadUrl, video.name)
                             Toast.makeText(context, if (ok) "ডাউনলোড শুরু হয়েছে" else "ডাউনলোড শুরু করা যায়নি", Toast.LENGTH_LONG).show()
@@ -236,6 +250,17 @@ fun LibraryScreen(refreshKey: Int) {
             }
         }
     }
+}
+
+@Composable
+fun OnlineVideoPreviewDialog(video:RenderedVideo,onDismiss:()->Unit){
+ var streamUrl by remember(video.assetId){mutableStateOf(video.downloadUrl)};var loading by remember(video.assetId){mutableStateOf(true)}
+ LaunchedEffect(video.assetId){streamUrl=runCatching{CloudRenderer.resolveDirectStreamUrl(video)}.getOrDefault(video.downloadUrl);loading=false}
+ AlertDialog(onDismissRequest=onDismiss,containerColor=ForestSurface,title={Text(video.name,color=Color.White,fontWeight=FontWeight.Bold,maxLines=1,overflow=TextOverflow.Ellipsis)},text={Column(verticalArrangement=Arrangement.spacedBy(10.dp)){
+  if(loading)Box(Modifier.fillMaxWidth().height(190.dp),contentAlignment=Alignment.Center){CircularProgressIndicator(color=NeonLime)}
+  else androidx.compose.ui.viewinterop.AndroidView(modifier=Modifier.fillMaxWidth().aspectRatio(16f/9f).clip(RoundedCornerShape(12.dp)),factory={ctx->android.widget.VideoView(ctx).apply{val controller=android.widget.MediaController(ctx);controller.setAnchorView(this);setMediaController(controller);setVideoURI(Uri.parse(streamUrl));setOnPreparedListener{it.isLooping=false;start()}}},update={view->if(view.tag!=streamUrl){view.tag=streamUrl;view.setVideoURI(Uri.parse(streamUrl))}})
+  Text(String.format(Locale.US,"%.2f MB • online stream",video.sizeMb),color=MutedMint,fontSize=11.sp)
+ }},confirmButton={TextButton(onClick=onDismiss){Text("বন্ধ",color=NeonLime)}})
 }
 
 @Composable
@@ -495,4 +520,18 @@ private fun highlight(raw: String, accent: Color) = buildAnnotatedString {
         cursor = match.range.last + 1
     }
     append(raw.substring(cursor))
+}
+
+@Composable
+fun SettingsScreen(version:String,aspectRatio:String,showCaptions:Boolean,onAspectRatioChange:(String)->Unit,onCaptionsChange:(Boolean)->Unit,onCheckUpdates:()->Unit,onClearCache:()->Unit){
+ Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
+  Text("সেটিংস",color=Color.White,fontSize=24.sp,fontWeight=FontWeight.Black)
+  Card(colors=CardDefaults.cardColors(containerColor=ForestSurface),border=BorderStroke(1.dp,ForestBorder),shape=RoundedCornerShape(22.dp)){Column(Modifier.fillMaxWidth().padding(18.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
+   Text("APP VERSION",color=NeonLime,fontSize=10.sp,fontWeight=FontWeight.Black);Text("MotionStudio v$version",color=Color.White,fontSize=17.sp,fontWeight=FontWeight.Bold);Divider(color=ForestBorder);Text("ডিফল্ট ভিডিও অনুপাত",color=MutedMint)
+   Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){listOf("16:9","9:16").forEach{v->FilterChip(selected=aspectRatio==v,onClick={onAspectRatioChange(v)},label={Text(v)})}}
+   Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text("ক্যাপশন দেখাও",color=Color.White,modifier=Modifier.weight(1f));Switch(checked=showCaptions,onCheckedChange=onCaptionsChange)}
+  }}
+  Button(onClick=onCheckUpdates,modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=NeonLime,contentColor=ForestBg)){Icon(Icons.Rounded.SystemUpdate,null);Spacer(Modifier.width(8.dp));Text("আপডেট চেক করো")}
+  OutlinedButton(onClick=onClearCache,modifier=Modifier.fillMaxWidth()){Icon(Icons.Rounded.DeleteSweep,null);Spacer(Modifier.width(8.dp));Text("ক্যাশ পরিষ্কার করো")}
+ }
 }

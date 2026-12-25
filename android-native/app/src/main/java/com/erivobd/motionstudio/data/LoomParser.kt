@@ -235,7 +235,10 @@ Create a complete downloadable ZIP named project.zip, ready for MotionStudio v2.
 - For the remaining 50–70% of scenes, create distinct high-resolution AI-generated still images and include them as media/S<n>.jpg (or .png). Do not use a still image in place of an available relevant stock video for the required 30–50% video share.
 - Include a copyright-free background music file named bgm.mp3 at the ZIP root. Keep the narration as audio.mp3. Ensure project.zip physically contains loom.txt, meta.json, audio.mp3, bgm.mp3, and the media/ folder with the referenced MP4/JPG assets. Never provide only URLs or instructions instead of the actual media files.
 - No watermarks, repeated assets, blank media, raw template IDs, channel labels, chapter labels, or production notes on the rendered canvas.
-- Choose visual direction: "$styleName". Supported styles: vox-editorial (warm editorial highlighter), lemmino-noir (2.39:1 cinematic noir), magnates-cinema (dark gold/crimson stats), kurz-motion (midnight indigo glass), fern-investigative (teal/amber dossier), second-look-classic (clean Bengali documentary).
+- Choose visual direction: "$styleName". Supported styles: bizgist-editorial (BizGist flagship full-bleed cinematic editorial with archival labels, tone colors, kicker pills and data graphics), vox-editorial, lemmino-noir, magnates-cinema, kurz-motion, fern-investigative, second-look-classic.
+- Default style when no style is specified: bizgist-editorial (বিজগিস্ট ডকু).
+- For each scene, optionally append @TEMPLATE editorial|dot-matrix|comparison-bars|route-map|stamp-debunk, @TONE white|gold|crimson, @KICKER "short text", @ARCHIVE_LABEL "context", @CREDIT "source" and @DATA {JSON payload} lines immediately after the scene line.
+- For meta.json, keep styleId/aspectRatio/showCaptions and optionally include scenes as an array or object keyed by scene ID, with template/tone/kicker/archiveLabel/credit/data fields.
 - Render aspect ratio: "$aspectRatio". Captions preference: ${if (showCaptions) "ON" else "OFF"}.
 - meta.json must include exactly these keys: {"styleId":"$styleName","aspectRatio":"$aspectRatio","showCaptions":$showCaptions}.
 - Keep all visible copy concise, natural Bengali, and synchronized to narration. The media must remain full-bleed and broadcast-ready.

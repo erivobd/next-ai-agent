@@ -451,10 +451,18 @@ fun EditorScreen(project: ParsedLoomProject, selectedStyle: EditingStyle, aspect
                             message = "প্রজেক্ট ZIP প্রস্তুত হচ্ছে..."
                             try {
                                 val job = CloudRenderer.uploadAndTriggerRender(
-                                    context, loomText, selectedStyle.id, aspectRatio, runCatching { context.getSharedPreferences("motionstudio_settings", Context.MODE_PRIVATE).getBoolean("show_captions", true) }.getOrDefault(true), audioUri, sourceZipFile, bgmFile, mediaFiles
-                                ) { status -> scope.launch { message = status } }
+                                    context, loomText, selectedStyle.id, aspectRatio,
+                                    runCatching { context.getSharedPreferences("motionstudio_settings", Context.MODE_PRIVATE).getBoolean("show_captions", true) }.getOrDefault(true),
+                                    audioUri, sourceZipFile, bgmFile, mediaFiles,
+                                    originalZipName = sourceZipFile?.name ?: "MotionStudio.zip",
+                                    onStatus = { status -> scope.launch { message = status } }
+                                )
                                 message = "কিউতে আছে..."
-                                val rendered = CloudRenderer.pollRenderJob(context, job.jobId) { status -> scope.launch { message = status } }
+                                val rendered = CloudRenderer.pollRenderJob(
+                                    context, job.jobId,
+                                    onStatus = { status -> scope.launch { message = status } },
+                                    expectedOutputName = job.outputName
+                                )
                                 renderedVideos = CloudRenderer.fetchRenderedVideos()
                                 message = if (rendered != null) "সম্পন্ন! MP4 গ্যালারিতে যোগ হয়েছে।" else "রেন্ডার এখনো শেষ হয়নি। পরে রিফ্রেশ করো।"
                             } catch (error: Exception) {

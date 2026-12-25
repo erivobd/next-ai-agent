@@ -438,7 +438,15 @@ object CloudRenderer {
                             "completed" -> { lastPercent = maxOf(lastPercent, 95); onProgress(lastPercent, "MP4 প্রকাশ করা হচ্ছে..."); onStatus("MP4 প্রকাশ করা হচ্ছে...") }
                             else -> {
                                 lastPercent = maxOf(lastPercent, prepPercent.coerceIn(31,55))
-                                val active = before.firstOrNull { it.optString("status") == "in_progress" }?.optString("name") ?: "রেন্ডার প্রস্তুতি চলছে..."
+                                val rawActive = before.firstOrNull { it.optString("status") == "in_progress" }?.optString("name").orEmpty()
+                                val active = when {
+                                    rawActive.contains("checkout", true) -> "সোর্স কোড প্রস্তুত হচ্ছে..."
+                                    rawActive.contains("download", true) -> "প্রজেক্ট ZIP ডাউনলোড হচ্ছে..."
+                                    rawActive.contains("install", true) || rawActive.contains("dependency", true) -> "রেন্ডার ডিপেন্ডেন্সি প্রস্তুত হচ্ছে..."
+                                    rawActive.contains("setup", true) -> "রেন্ডার পরিবেশ প্রস্তুত হচ্ছে..."
+                                    rawActive.isNotBlank() -> rawActive
+                                    else -> "রেন্ডার প্রস্তুতি চলছে..."
+                                }
                                 onProgress(lastPercent, active); onStatus(active)
                             }
                         }

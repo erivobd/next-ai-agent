@@ -293,7 +293,7 @@ fun StylePreviewCard(style: EditingStyle, selected: Boolean, onClick: () -> Unit
 }
 
 @Composable
-fun LibraryScreen(refreshKey: Int, onVideoCountChange: (Int) -> Unit = {}) {
+fun LibraryScreen(refreshKey: Int, onVideoCountChange: (Int) -> Unit = {}, isRendering: Boolean = false, activeName: String = "") {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var videos by remember { mutableStateOf<List<RenderedVideo>>(emptyList()) }
@@ -366,7 +366,9 @@ fun LibraryScreen(refreshKey: Int, onVideoCountChange: (Int) -> Unit = {}) {
                 Text("আবার চেষ্টা করো", color = Color(0xFFFF7777))
             }
         }
-        if (videos.isEmpty()) Text(if (loading) "GitHub Release থেকে ভিডিও আনা হচ্ছে..." else "এখনো কোনো MP4 নেই। Home থেকে ক্লাউড রেন্ডার শুরু করো।", color = MutedMint)
+        if ((filter == "ALL" || filter == "RENDERING") && isRendering && activeName.contains(searchQuery, true)) Card(colors = CardDefaults.cardColors(containerColor = ForestSurface), border = BorderStroke(1.dp, NeonLime), shape = RoundedCornerShape(18.dp)) { Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) { CircularProgressIndicator(Modifier.size(22.dp), color = NeonLime, strokeWidth = 2.dp); Column(Modifier.weight(1f).padding(start = 12.dp)) { Text(activeName, color = Color.White, fontWeight = FontWeight.Bold); Text("চলমান রেন্ডার • ${" "}", color = NeonLime, fontSize = 11.sp) } } }
+        if (filter == "RENDERING" && !isRendering) Text("এখন কোনো রেন্ডার চলছে না।", color = MutedMint)
+        if (videos.isEmpty() && filter != "RENDERING") Text(if (loading) "GitHub Release থেকে ভিডিও আনা হচ্ছে..." else "এখনো কোনো MP4 নেই। Home থেকে ক্লাউড রেন্ডার শুরু করো।", color = MutedMint)
         visibleVideos.forEach { video ->
             val file = runCatching { localFile(video) }.getOrElse { File(context.cacheDir, "unavailable-${video.assetId}") }
             val localFileExists = runCatching { file.isFile }.getOrDefault(false)

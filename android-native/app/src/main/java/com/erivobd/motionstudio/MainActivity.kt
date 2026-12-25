@@ -377,7 +377,7 @@ fun MotionStudioApp(activity: MainActivity) {
                         onRenderFinished = { galleryRefreshKey++ }
                     )
                     1 -> LiveRenderScreen(isRendering, renderProgress, renderStageLabel, completedVideo?.name ?: originalZipName.substringBeforeLast(".") + ".mp4", renderError, completedVideo, { tab = 0 }, { tab = 0 }, { completedVideo = null; renderError = null; selectedZipUri = null; sourceZipFile = null; originalZipName = "MotionStudio.zip"; tab = 0 }, { video -> runCatching { context.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(video.downloadUrl), "video/mp4")) } }, { video -> CloudRenderer.downloadMp4ToDevice(context, video.downloadUrl, video.name) })
-                    2 -> LibraryScreen(galleryRefreshKey, onVideoCountChange = { libraryVideoCount = it })
+                    2 -> LibraryScreen(galleryRefreshKey, onVideoCountChange = { libraryVideoCount = it }, isRendering = isRendering, activeName = originalZipName.substringBeforeLast(".") + ".mp4")
                     4 -> CreateScreen(duration, selectedStyle, ratio, script, loom, parsed, { loom = it; sourceZipFile = null; selectedZipUri = null; projectBaseName = "MotionStudio"; originalZipName = "MotionStudio.zip" }) { tab = 0 }
                     else -> SettingsScreen(
                         version = BuildConfig.VERSION_NAME,

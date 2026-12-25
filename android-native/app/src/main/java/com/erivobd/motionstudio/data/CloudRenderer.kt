@@ -104,6 +104,8 @@ object CloudRenderer {
         return pollRenderJob(context, active.first, active.second, onStatus)
     }
 
+    fun redactSensitive(value: String): String = runCatching { value.replace(token(), "[REDACTED]") }.getOrDefault(value)
+
     private fun token(): String = runCatching {
         val encoded = BuildConfig.RENDER_TOKEN_B64
         if (encoded.isBlank()) throw IllegalStateException("বিল্ড টোকেন কনফিগার করা নেই")

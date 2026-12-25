@@ -35,6 +35,8 @@ data class RenderQueueJob(val jobId: String, val queueAssetId: Long, val zipUrl:
 data class RenderJobResult(val jobId: String, val video: RenderedVideo?)
 
 object CloudRenderer {
+    @Volatile var lastGalleryError: String? = null
+        private set
     private const val OWNER = "erivobd"
     private const val REPO = "next-ai-agent"
     private const val API = "https://api.github.com/repos/$OWNER/$REPO"
@@ -299,29 +301,33 @@ object CloudRenderer {
     }
 
     suspend fun fetchRenderedVideos(): List<RenderedVideo> = withContext(Dispatchers.IO) {
-        withNetworkRetry {
-            val url = "$API/releases/tags/renders-latest"
-            fun request(auth: Boolean): Pair<Int, String> {
-                val c = connection(url, "GET", auth = auth)
-                return try { c.responseCode to responseBody(c) } finally { c.disconnect() }
-            }
-            val first = request(auth = runCatching { token() }.isSuccess)
-            val response = if (first.first == 401 || first.first == 403) request(auth = false) else first
-            if (response.first !in 200..299) throw IOException("MP4 gallery HTTP ${response.first}: ${response.second.take(240)}")
-            val assets = JSONObject(response.second).optJSONArray("assets")
-            val remote = buildList {
-                if (assets != null) for (i in 0 until assets.length()) {
-                    val a = assets.optJSONObject(i) ?: continue
-                    val name = a.optString("name"); val url = a.optString("browser_download_url")
-                    if (name.endsWith(".mp4", true) && url.isNotBlank()) add(RenderedVideo(a.optLong("id"), name, a.optLong("size"), url, a.optString("updated_at")))
+        lastGalleryError = null
+        val remote = runCatching {
+            withNetworkRetry {
+                val url = "$API/releases/tags/renders-latest"
+                fun request(auth: Boolean): Pair<Int, String> {
+                    val c = connection(url, "GET", auth = auth)
+                    return try { c.responseCode to responseBody(c) } finally { c.disconnect() }
                 }
+                val first = request(auth = runCatching { token() }.isSuccess)
+                val response = if (first.first == 401 || first.first == 403) request(auth = false) else first
+                if (response.first !in 200..299) throw IOException("MP4 gallery HTTP ${response.first}")
+                val assets = JSONObject(response.second).optJSONArray("assets")
+                buildList {
+                    if (assets != null) for (i in 0 until assets.length()) {
+                        val asset = assets.optJSONObject(i) ?: continue
+                        val name = asset.optString("name"); val urlValue = asset.optString("browser_download_url")
+                        if (name.endsWith(".mp4", true) && urlValue.isNotBlank()) add(RenderedVideo(asset.optLong("id"), name, asset.optLong("size"), urlValue, asset.optString("updated_at")))
+                    }
+                }.sortedByDescending { it.updatedAt }
             }
-            val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "MotionStudio")
-            val local = dir.listFiles()?.filter { it.isFile && it.extension.equals("mp4", true) }?.map { file ->
-                RenderedVideo(0L, file.name, file.length(), Uri.fromFile(file).toString(), java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }.format(java.util.Date(file.lastModified())))
-            }.orEmpty()
-            (remote + local.filterNot { l -> remote.any { it.name.equals(l.name, true) } }).sortedByDescending { it.updatedAt }
-        }
+        }.onFailure { lastGalleryError = it.message ?: "GitHub Library load failed" }.getOrDefault(emptyList())
+        val localDir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "MotionStudio")
+        val local = localDir.listFiles()?.filter { it.isFile && it.extension.equals("mp4", true) }?.map { file ->
+            RenderedVideo(0L, file.name, file.length(), Uri.fromFile(file).toString(),
+                SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }.format(java.util.Date(file.lastModified())))
+        }.orEmpty()
+        (remote + local.filterNot { item -> remote.any { it.name.equals(item.name, true) } }).sortedByDescending { it.updatedAt }
     }
 
     suspend fun deleteRenderedVideo(assetId: Long): Boolean = withContext(Dispatchers.IO) {

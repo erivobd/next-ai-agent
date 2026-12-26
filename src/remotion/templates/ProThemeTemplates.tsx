@@ -1,5 +1,5 @@
 import React from 'react';
-import { AbsoluteFill, interpolate, spring, useCurrentFrame, useVideoConfig } from 'remotion';
+import { Easing, AbsoluteFill, interpolate, spring, useCurrentFrame, useVideoConfig } from 'remotion';
 import type { ParamValue } from '../../parser/types';
 import { parseListItem, parseRichText } from '../../parser/loomParser';
 import { DynamicIcon } from './IconResolver';

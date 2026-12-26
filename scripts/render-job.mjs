@@ -54,11 +54,13 @@ let rawLoom = fs.existsSync(loomPath) ? fs.readFileSync(loomPath, 'utf8') : (pre
 let inSrt = false;
 let srtWords = 0;
 const scenes = [];
+let metaConfig = {};
 let styleId = requestedStyleId || preloadedProps?.styleId || 'bizgist-editorial';
 let showCaptions = preloadedProps?.showCaptions !== false;
 if (metaPath && fs.existsSync(metaPath)) {
   try {
     const meta = JSON.parse(fs.readFileSync(metaPath, 'utf8'));
+    metaConfig = meta && typeof meta === 'object' ? meta : {};
     if (meta.styleId && !requestedStyleId) styleId = meta.styleId;
     if (!rawLoom && typeof (meta.loomText ?? meta.loom) === 'string') rawLoom = meta.loomText ?? meta.loom;
     if (typeof meta.showCaptions === 'boolean') showCaptions = meta.showCaptions;
@@ -105,23 +107,28 @@ for (const line of lines) {
     if (/^\d+(?:\.\d+)?\|\d+(?:\.\d+)?\|.+/.test(line) ||
         /^\d+(?:\.\d+)?\s+\d+(?:\.\d+)?\s+.+/.test(line)) srtWords += 1;
   }
+  if (/^@TEMPLATE\\s+/i.test(line)) {
+    if (scenes.length) scenes[scenes.length - 1].templateId = line.replace(/^@TEMPLATE\\s+/i, '').trim().replace(/^["']|["']$/g, '');
+    continue;
+  }
   if (line.startsWith('@') || line.startsWith('#')) continue;
   const fields = line.split('|');
   if (fields.length >= 8 && /^S\d+$/i.test(fields[0].trim())) {
     const start = Number(fields[1]);
     const end = Number(fields[2]);
-    if (Number.isFinite(end)) scenes.push({ id: fields[0].trim(), start, end, mediaPath: fields.slice(7).join('|').trim() });
+    if (Number.isFinite(end)) scenes.push({ id: fields[0].trim(), start, end, templateId: fields[3].trim(), mediaPath: fields.slice(7).join('|').trim() });
   } else {
     const match = line.match(/^(S\d+)\s+([0-9:.]+)-([0-9:.]+)\s+([A-Z]\d+)/i);
     if (match) {
       const toSec = (value) => value.includes(':') ? value.split(':').reduce((sum, part) => sum * 60 + Number(part), 0) : Number(value);
-      scenes.push({ id: match[1], start: toSec(match[2]), end: toSec(match[3]), mediaPath: '' });
+      scenes.push({ id: match[1], start: toSec(match[2]), end: toSec(match[3]), templateId: match[4], mediaPath: '' });
     }
   }
 }
 const maxSceneEndSec = scenes.reduce((max, scene) => Math.max(max, scene.end || 0), 0);
 
-const fps = 30;
+const fps = metaConfig.fps === 24 ? 24 : 30;
+const enableSfx = metaConfig.enableSfx !== false;
 const publicDir = path.resolve('public');
 const preparedDir = path.resolve('prepared-project');
 const outDir = path.resolve('out');
@@ -198,7 +205,7 @@ function prepareProject() {
   const workerCount = durationSec <= 45 ? 2 : durationSec <= 120 ? 5 : 10;
   const totalChunks = Math.min(workerCount, totalFrames);
   const props={
-    rawLoom,styleId,audioSrc,bgmSrc,mediaManifest,enableSfx:true,showCaptions,
+    rawLoom,styleId,audioSrc,bgmSrc,mediaManifest,enableSfx,showCaptions,
     totalDurationSec:durationSec,aspectRatio:aspect,compositionId:aspect==='16:9'?'Main-16x9':'Main-9x16',
     fps,totalFrames,durationSec,normalizedScenes,totalChunks,outputName:safeOutputName+'.mp4',
   };
@@ -211,6 +218,7 @@ function prepareProject() {
   emitOutput('matrix_json',JSON.stringify(matrix));
   emitOutput('total_chunks',totalChunks);
   emitOutput('total_frames',totalFrames);
+  emitOutput('fps',fps);
   emitOutput('output_name',props.outputName);
   console.log('Prepared '+totalFrames+' frames in '+totalChunks+' contiguous chunks; '+normalizedScenes.length+' scenes; '+mediaFiles.length+' media files.');
   return props;
@@ -234,7 +242,7 @@ async function renderFrames(props,startFrame,endFrame,outputLocation,muted) {
   const { bundle } = await import('@remotion/bundler');
   const { renderMedia, selectComposition } = await import('@remotion/renderer');
   const inputProps={
-    rawLoom:props.rawLoom,styleId:props.styleId,audioSrc:props.audioSrc,bgmSrc:props.bgmSrc,
+    rawLoom:props.rawLoom,styleId:props.styleId,audioSrc:props.audioSrc,bgmSrc:props.bgmSrc,fps:props.fps,
     mediaManifest:props.mediaManifest||{},enableSfx:props.enableSfx!==false,
     showCaptions:props.showCaptions!==false,totalDurationSec:props.totalDurationSec,
   };
@@ -249,28 +257,70 @@ async function renderFrames(props,startFrame,endFrame,outputLocation,muted) {
   });
 }
 function mergeChunks(props) {
-  const chunks=walkFiles(chunkDir).filter(file=>/^chunk-\d+\.mp4$/i.test(path.basename(file)))
-    .sort((a,b)=>Number(path.basename(a).match(/\d+/)[0])-Number(path.basename(b).match(/\d+/)[0]));
+  const chunks=walkFiles(chunkDir).filter(file=>/^chunk-\\d+\\.mp4$/i.test(path.basename(file)))
+    .sort((a,b)=>Number(path.basename(a).match(/\\d+/)[0])-Number(path.basename(b).match(/\\d+/)[0]));
   if(chunks.length!==props.totalChunks) throw new Error('Expected '+props.totalChunks+' chunks but found '+chunks.length);
   const concatPath=path.resolve('chunks.txt');
-  fs.writeFileSync(concatPath,chunks.map(file=>"file '"+path.resolve(file).replace(/'/g,"'\\''")+"'").join('\n')+'\n');
+  fs.writeFileSync(concatPath,chunks.map(file=>"file '"+path.resolve(file).replace(/'/g,"'\\''")+"'").join('\\n')+'\\n');
   const silentVideo=path.resolve('merged-video-only.mp4');
   execFileSync('ffmpeg',['-y','-f','concat','-safe','0','-i',concatPath,'-c','copy',silentVideo],{stdio:'inherit'});
+
   const finalPath=path.join(outDir,props.outputName||'MotionStudio.mp4');
   const voice=path.join(preparedDir,'audio.mp3');
   const bgm=path.join(preparedDir,'bgm.mp3');
   const args=['-y','-i',silentVideo];
-  if(fs.existsSync(voice)) {
-    args.push('-i',voice);
-    if(fs.existsSync(bgm)) args.push('-stream_loop','-1','-i',bgm,'-filter_complex','[1:a]volume=1.0[voice];[2:a]volume=0.18[bgm];[voice][bgm]amix=inputs=2:duration=first:dropout_transition=0[aout]','-map','0:v:0','-map','[aout]');
-    else args.push('-map','0:v:0','-map','1:a:0');
-  } else if(fs.existsSync(bgm)) args.push('-stream_loop','-1','-i',bgm,'-map','0:v:0','-map','1:a:0');
-  else args.push('-map','0:v:0');
+  let nextInput=1;
+  let voiceIndex=-1,bgmIndex=-1;
+  if(fs.existsSync(voice)){voiceIndex=nextInput++;args.push('-i',voice);}
+  if(fs.existsSync(bgm)){bgmIndex=nextInput++;args.push('-stream_loop','-1','-i',bgm);}
+
+  const events=[];
+  if(props.enableSfx!==false){
+    const ordered=(props.normalizedScenes||[]).slice().sort((a,b)=>a.start-b.start);
+    for(let i=1;i<ordered.length;i++){
+      const scene=ordered[i];
+      if(scene.start>0) events.push({time:scene.start,kind:'whoosh'});
+      if(String(scene.templateId||'').toLowerCase()==='stamp-debunk') events.push({time:scene.start,kind:'thud'});
+    }
+  }
+  const labels=[];
+  for(let i=0;i<events.length;i++){
+    const ev=events[i],duration=ev.kind==='thud'?0.62:0.48;
+    const source=ev.kind==='thud'
+      ? 'sine=frequency=68:sample_rate=48000:duration='+duration+',volume=0.18,afade=t=out:st=0.12:d=0.5'
+      : 'anoisesrc=color=pink:sample_rate=48000:amplitude=0.18:duration='+duration+',highpass=f=260,lowpass=f=4800,afade=t=in:d=0.04,afade=t=out:st=0.16:d=0.32';
+    args.push('-f','lavfi','-i',source);
+    const delay=Math.max(0,Math.round(ev.time*1000));
+    const label='fx'+i;
+    labels.push('['+label+']');
+    args.push(); 
+  }
+  const filters=[];
+  if(voiceIndex>=0) filters.push('['+voiceIndex+':a]aresample=48000,volume=1.0[voice]');
+  if(bgmIndex>=0) filters.push('['+bgmIndex+':a]aresample=48000,volume=0.28[bgmbase]');
+  if(voiceIndex>=0&&bgmIndex>=0){
+    filters.push('[bgmbase][voice]sidechaincompress=threshold=0.035:ratio=5:attack=25:release=350[ducked]');
+  }
+  const mixInputs=[];
+  if(voiceIndex>=0) mixInputs.push('[voice]');
+  if(bgmIndex>=0) mixInputs.push(voiceIndex>=0?'[ducked]':'[bgmbase]');
+  for(let i=0;i<events.length;i++){
+    const inputIndex=nextInput+i,delay=Math.max(0,Math.round(events[i].time*1000));
+    filters.push('['+inputIndex+':a]adelay='+delay+'|'+delay+',volume=0.1[fx'+i+']');
+    mixInputs.push('[fx'+i+']');
+  }
+  const hasAudio=mixInputs.length>0;
+  if(hasAudio){
+    filters.push(mixInputs.join('')+'amix=inputs='+mixInputs.length+':duration=first:dropout_transition=0,loudnorm=I=-14:TP=-1.5:LRA=11[aout]');
+    args.push('-filter_complex',filters.join(';'),'-map','0:v:0','-map','[aout]');
+  }else{
+    args.push('-map','0:v:0','-an');
+  }
   args.push('-c:v','copy');
-  if(fs.existsSync(voice)||fs.existsSync(bgm)) args.push('-c:a','aac','-b:a','192k');
-  args.push('-movflags','+faststart','-shortest',finalPath);
+  if(hasAudio) args.push('-c:a','aac','-b:a','192k');
+  args.push('-movflags','+faststart','-t',String(props.durationSec||0),'-shortest',finalPath);
   execFileSync('ffmpeg',args,{stdio:'inherit'});
-  console.log('Final MP4: '+finalPath);
+  console.log('Final MP4: '+finalPath+' ('+(props.fps||30)+' fps, '+(hasAudio?'audio mastered':'silent')+')');
 }
 if(mode==='prepare') {
   prepareProject();

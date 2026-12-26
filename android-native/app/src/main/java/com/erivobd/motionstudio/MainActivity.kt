@@ -91,7 +91,7 @@ fun MotionStudioApp(activity: MainActivity) {
     val tabStateHolder = rememberSaveableStateHolder()
     var tab by remember { mutableIntStateOf(0) }
     var galleryRefreshKey by remember { mutableIntStateOf(0) }
-    var libraryVideoCount by remember { mutableIntStateOf(0) }
+    var libraryVideoCount by remember { mutableIntStateOf(0) }\n    var workerProgress by remember { mutableStateOf<List<WorkerRenderProgress>>(emptyList()) }
     var theaterPreview by remember { mutableStateOf<RenderedVideo?>(null) }
     val settingsPrefs = remember { runCatching { context.getSharedPreferences("motionstudio_settings", android.content.Context.MODE_PRIVATE) }.getOrNull() }
     var styleId by remember(settingsPrefs) { mutableStateOf(runCatching { settingsPrefs?.getString("selected_style_id", "bizgist-editorial") ?: "bizgist-editorial" }.getOrDefault("bizgist-editorial")) }
@@ -387,9 +387,27 @@ fun MotionStudioApp(activity: MainActivity) {
                         onRenderStarted = { tab = 1 },
                         onGoLibrary = { tab = 2; galleryRefreshKey++ },
                         onRenderFinished = { galleryRefreshKey++ },
-                        onPreview = { video -> theaterPreview = video }
+                        onPreview = { video -> theaterPreview = video },\n                        onWorkers = { workerProgress = it }
                     )
-                    1 -> LiveRenderScreen(isRendering, renderProgress, renderStageLabel, completedVideo?.name ?: originalZipName.substringBeforeLast(".") + ".mp4", renderError, completedVideo, { tab = 0 }, { tab = 0 }, { completedVideo = null; renderError = null; selectedZipUri = null; sourceZipFile = null; originalZipName = "MotionStudio.zip"; tab = 0 }, { video -> theaterPreview = video }, { video -> CloudRenderer.downloadMp4ToDevice(context, video.downloadUrl, video.name) })
+                    1 -> LiveRenderScreen(
+                        isRendering, renderProgress, renderStageLabel,
+                        completedVideo?.name ?: originalZipName.substringBeforeLast(".") + ".mp4",
+                        renderError, completedVideo, workerProgress,
+                        { tab = 0 }, { tab = 0 },
+                        { completedVideo = null; renderError = null; selectedZipUri = null; sourceZipFile = null; originalZipName = "MotionStudio.zip"; tab = 0 },
+                        { video -> theaterPreview = video },
+                        { video -> CloudRenderer.downloadMp4ToDevice(context, video.downloadUrl, video.name) },
+                        {
+                            scope.launch {
+                                runCatching { CloudRenderer.cancelActiveRender(context) }.onSuccess { cancelled ->
+                                    isRendering = false
+                                    activeJobId = null
+                                    renderError = if (cancelled) "Render job cancelled" else "সক্রিয় GitHub render run পাওয়া যায়নি"
+                                    renderStageLabel = "রেন্ডার বাতিল হয়েছে"
+                                }.onFailure { error -> Toast.makeText(context, error.message ?: "Cancel failed", Toast.LENGTH_LONG).show() }
+                            }
+                        }
+                    )
                     2 -> LibraryScreen(galleryRefreshKey, onVideoCountChange = { libraryVideoCount = it }, isRendering = isRendering, activeName = originalZipName.substringBeforeLast(".") + ".mp4", onPreviewVideo = { theaterPreview = it })
                     3 -> GuideScreen(
                         selectedStyleId = selectedStyle.id,

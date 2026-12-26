@@ -389,6 +389,7 @@ fun MotionStudioApp(activity: MainActivity) {
                         onGoLibrary = { tab = 2; galleryRefreshKey++ },
                         onRenderFinished = { galleryRefreshKey++ },
                         onPreview = { video -> theaterPreview = video },
+                        recentRefreshKey = galleryRefreshKey,
                         onWorkers = { workerProgress = it }
                     )
                     1 -> LiveRenderScreen(

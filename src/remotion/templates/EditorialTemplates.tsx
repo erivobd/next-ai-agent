@@ -124,7 +124,7 @@ const EditorialCard: React.FC<{
 
   const y = interpolate(enter, [0, 1], [42, 0]);
   const scale = interpolate(enter, [0, 1], [0.92, 1]);
-  const opacity = interpolate(enter, [0, 0.35], [0, 1], { extrapolateRight: 'clamp' });
+  const opacity = interpolate(enter, [0, 0.35], [0, 1], { extrapolateRight: 'clamp', easing: Easing.bezier(0.22, 1, 0.36, 1) });
 
   return (
     <div

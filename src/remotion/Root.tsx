@@ -38,7 +38,7 @@ export const RemotionRoot: React.FC = () => {
         id="Main-16x9"
         component={MainVideo}
         durationInFrames={90}
-        fps={FPS}
+        fps={DEFAULT_FPS}
         width={1920}
         height={1080}
         defaultProps={{ rawLoom: DEFAULT_LOOM, styleId: 'poster-collage' }}

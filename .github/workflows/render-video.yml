@@ -119,22 +119,28 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - name: Restore npm and Remotion Chromium cache
+      - name: Restore npm and Remotion cache
+        id: npm-cache
         uses: actions/cache@v4
         with:
           path: |
             ~/.npm
             ~/.cache/remotion
-          key: render-worker-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ hashFiles('src/remotion/**') }}
+            node_modules
+            node_modules/.remotion
+          key: render-worker-${{ runner.os }}-${{ hashFiles('package.json') }}-${{ hashFiles('package-lock.json') }}-${{ hashFiles('src/remotion/**') }}
           restore-keys: |
-            render-worker-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
-      - name: Install dependencies
+            render-worker-${{ runner.os }}-${{ hashFiles('package.json') }}-
+      - name: Install dependencies when cache is unavailable
+        if: steps.npm-cache.outputs.cache-hit != 'true' || !hashFiles('package.json')
         run: |
-          npm ci --no-audit --no-fund || {
-            echo 'npm ci unavailable (for example, no lockfile); performing a clean npm install.'
-            rm -rf node_modules
-            npm install --no-audit --no-fund
-          }
+          if [ ! -d node_modules ] || [ "${{ steps.npm-cache.outputs.cache-hit }}" != "true" ]; then
+            npm ci --no-audit --no-fund || {
+              echo 'npm ci unavailable (for example, no lockfile); performing a clean npm install.'
+              rm -rf node_modules
+              npm install --no-audit --no-fund
+            }
+          fi
       - name: Ensure Remotion Chromium
         run: npx remotion browser ensure
       - name: Download prepared project

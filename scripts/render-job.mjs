@@ -54,6 +54,7 @@ let rawLoom = fs.existsSync(loomPath) ? fs.readFileSync(loomPath, 'utf8') : (pre
 let inSrt = false;
 let srtWords = 0;
 const scenes = [];
+let pendingTemplateId = '';
 let metaConfig = {};
 let styleId = requestedStyleId || preloadedProps?.styleId || 'bizgist-editorial';
 let showCaptions = preloadedProps?.showCaptions !== false;
@@ -114,7 +115,9 @@ for (const line of lines) {
         /^\d+(?:\.\d+)?\s+\d+(?:\.\d+)?\s+.+/.test(line)) srtWords += 1;
   }
   if (/^@TEMPLATE\s+/i.test(line)) {
-    if (scenes.length) scenes[scenes.length - 1].templateId = line.replace(/^@TEMPLATE\s+/i, '').trim().replace(/^["']|["']$/g, '');
+    const value = line.replace(/^@TEMPLATE\s+/i, '').trim().replace(/^["']|["']$/g, '');
+    if (scenes.length) scenes[scenes.length - 1].templateId = value;
+    else pendingTemplateId = value;
     continue;
   }
   if (line.startsWith('@') || line.startsWith('#')) continue;
@@ -122,12 +125,14 @@ for (const line of lines) {
   if (fields.length >= 8 && /^S\d+$/i.test(fields[0].trim())) {
     const start = Number(fields[1]);
     const end = Number(fields[2]);
-    if (Number.isFinite(end)) scenes.push({ id: fields[0].trim(), start, end, templateId: fields[3].trim(), mediaPath: fields.slice(7).join('|').trim() });
+    if (Number.isFinite(end)) scenes.push({ id: fields[0].trim(), start, end, templateId: pendingTemplateId || fields[3].trim(), mediaPath: fields.slice(7).join('|').trim() });
+    pendingTemplateId = '';
   } else {
     const match = line.match(/^(S\d+)\s+([0-9:.]+)-([0-9:.]+)\s+([A-Z]\d+)/i);
     if (match) {
       const toSec = (value) => value.includes(':') ? value.split(':').reduce((sum, part) => sum * 60 + Number(part), 0) : Number(value);
-      scenes.push({ id: match[1], start: toSec(match[2]), end: toSec(match[3]), templateId: match[4], mediaPath: '' });
+      scenes.push({ id: match[1], start: toSec(match[2]), end: toSec(match[3]), templateId: pendingTemplateId || match[4], mediaPath: '' });
+      pendingTemplateId = '';
     }
   }
 }

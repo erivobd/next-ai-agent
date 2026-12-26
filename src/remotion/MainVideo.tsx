@@ -32,6 +32,15 @@ const SceneTransition: React.FC<{ kind: number; children: React.ReactNode }> = (
   );
 };
 
+const SceneCamera: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const frame = useCurrentFrame();
+  const { fps } = useVideoConfig();
+  const progress = interpolate(frame, [0, fps * 3], [0, 1], {
+    extrapolateLeft: 'clamp', extrapolateRight: 'clamp', easing: Easing.bezier(0.22, 1, 0.36, 1),
+  });
+  return <AbsoluteFill style={{ transform: 'scale(' + (1.035 - 0.035 * progress) + ') translateX(' + ((progress - 0.5) * 0.5) + '%)', transformOrigin: 'center center' }}>{children}</AbsoluteFill>;
+};
+
 export interface MainVideoProps {
   project?: ParsedLoomProject;
   rawLoom?: string;
@@ -137,7 +146,7 @@ export const MainVideo: React.FC<MainVideoProps> = ({
         return (
           <Sequence key={scene.id} from={from} durationInFrames={durationInFrames}>
             {index === 0 ? <AbsoluteFill>
-              <SceneComp templateId={active.templateId} params={active.params} mediaSrc={isEditorialMedia ? mediaSrc : undefined} styleId={styleId} />
+              {renderedScene}
               {!isEditorialMedia && mediaManifest[scene.id] && (
                 <AbsoluteFill style={{ opacity: 0.58 }}>
                   {mediaManifest[scene.id].type === 'video'
@@ -148,7 +157,7 @@ export const MainVideo: React.FC<MainVideoProps> = ({
             </AbsoluteFill> : (
               <SceneTransition kind={(index - 1) % 3}>
                 <AbsoluteFill>
-              <SceneComp templateId={active.templateId} params={active.params} mediaSrc={isEditorialMedia ? mediaSrc : undefined} styleId={styleId} />
+              {renderedScene}
               {!isEditorialMedia && mediaManifest[scene.id] && (
                 <AbsoluteFill style={{ opacity: 0.58 }}>
                   {mediaManifest[scene.id].type === 'video'

@@ -12,6 +12,10 @@ function getArg(flag, fallback) {
 }
 
 const mode = getArg('--mode', 'single');
+const preparedPropsPath = path.resolve('prepared-project', 'render-props.json');
+const preloadedProps = ['chunk', 'merge'].includes(mode) && fs.existsSync(preparedPropsPath)
+  ? JSON.parse(fs.readFileSync(preparedPropsPath, 'utf8'))
+  : null;
 const jobId = getArg('--job', process.env.INPUT_JOB_ID || 'demo');
 const aspect = getArg('--aspect', '9:16');
 const requestedStyleId = getArg('--style', process.env.INPUT_STYLE_ID || process.env.STYLE_ID || '');
@@ -48,13 +52,13 @@ const loomPath = locatedLoom || path.join(projectRoot, 'loom.txt');
 const metaPath = locatedMeta && path.dirname(locatedMeta) === projectRoot
   ? locatedMeta
   : findNamedFile(projectRoot, (name) => name.toLowerCase() === 'meta.json');
-let rawLoom = fs.existsSync(loomPath) ? fs.readFileSync(loomPath, 'utf8') : '';
+let rawLoom = fs.existsSync(loomPath) ? fs.readFileSync(loomPath, 'utf8') : (preloadedProps?.rawLoom || '');
 let inSrt = false;
 let srtWords = 0;
 const scenes = [];
-let styleId = requestedStyleId || 'bizgist-editorial';
-let showCaptions = true;
-if (fs.existsSync(metaPath)) {
+let styleId = requestedStyleId || preloadedProps?.styleId || 'bizgist-editorial';
+let showCaptions = preloadedProps?.showCaptions !== false;
+if (metaPath && fs.existsSync(metaPath)) {
   try {
     const meta = JSON.parse(fs.readFileSync(metaPath, 'utf8'));
     if (meta.styleId && !requestedStyleId) styleId = meta.styleId;

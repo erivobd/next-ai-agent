@@ -102,7 +102,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - name: Restore node_modules and Remotion Chromium cache
+      - name: Restore npm and Remotion Chromium cache
         uses: actions/cache@v4
         with:
           path: |

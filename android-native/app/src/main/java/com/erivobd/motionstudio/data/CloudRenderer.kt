@@ -463,6 +463,20 @@ object CloudRenderer {
                             onProgress(lastPercent, "GitHub কিউ")
                             onStatus("প্রজেক্ট প্রস্তুত হচ্ছে...")
                         }
+                        mergeJob != null && mergeJob.optString("status") in listOf("queued", "in_progress") &&
+                            chunkJobs.isNotEmpty() && chunkJobs.all {
+                                it.optString("status") == "completed" && it.optString("conclusion") == "success"
+                            } -> {
+                            val steps = mergeJob.optJSONArray("steps")
+                            val stepCount = steps?.length() ?: 0
+                            val completedSteps = if (steps == null) 0 else (0 until steps.length()).count {
+                                steps.optJSONObject(it)?.optString("status") == "completed"
+                            }
+                            val mergePercent = 86 + if (stepCount == 0) 0 else completedSteps * 12 / stepCount
+                            lastPercent = maxOf(lastPercent, mergePercent.coerceIn(86,98))
+                            onProgress(lastPercent, "MP4 প্রকাশ")
+                            onStatus("MP4 প্রকাশ করা হচ্ছে...")
+                        }
                         chunkJobs.isNotEmpty() -> {
                             val totalChunks = chunkJobs.size
                             val completedChunks = chunkJobs.count {

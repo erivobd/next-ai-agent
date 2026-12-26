@@ -239,11 +239,12 @@ fun HomeScreen(
 fun LiveRenderScreen(isRendering:Boolean,progress:Int,stage:String,filename:String,error:String?,video:RenderedVideo?,onRetry:()->Unit,onPickAnother:()->Unit,onNewProject:()->Unit,onPreview:(RenderedVideo)->Unit,onDownload:(RenderedVideo)->Unit){
  val p=progress.coerceIn(0,100)
  val steps=listOf("ZIP আপলোড","GitHub কিউ","ভিডিও রেন্ডার","MP4 প্রকাশ")
- val active=when{p<26->0;p<31->1;p<95->2;else->3}
+ val active=when{p<15->0;p<25->1;p<86->2;else->3}
  val failedStep=if(error==null)-1 else when {
-  error.contains("Publish MP4",true) || error.contains("release upload",true) || p>=95 -> 3
-  error.startsWith("Failed at:",true) -> 2
-  p<26 -> 0
+  error.contains("merge-and-publish",true) || error.contains("Publish MP4",true) || error.contains("release upload",true) || p>=86 -> 3
+  error.contains("render-chunk",true) -> 2
+  error.contains("(prepare)",true) || error.contains("prepare",true) || p in 15..24 -> 1
+  p<15 -> 0
   else -> 1
  }
  Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),verticalArrangement=Arrangement.spacedBy(16.dp)){

@@ -1,5 +1,5 @@
 import React from 'react';
-import { AbsoluteFill, Img, OffthreadVideo, interpolate, spring, staticFile, useCurrentFrame, useVideoConfig } from 'remotion';
+import { Easing, AbsoluteFill, Img, OffthreadVideo, interpolate, spring, staticFile, useCurrentFrame, useVideoConfig } from 'remotion';
 import type { ParamValue } from '../../parser/types';
 import { parseListItem, parseRichText } from '../../parser/loomParser';
 import { DynamicIcon } from './IconResolver';
@@ -69,7 +69,7 @@ const HighlighterText: React.FC<{
   const segments = parseRichText(text);
   const sweep = interpolate(frame, [6, 22], [0, 100], {
     extrapolateLeft: 'clamp',
-    extrapolateRight: 'clamp',
+    extrapolateRight: 'clamp', easing: Easing.bezier(0.22, 1, 0.36, 1),
   });
 
   return (
@@ -293,7 +293,7 @@ export const EditorialSceneRenderer: React.FC<EditorialProps> = ({ templateId, p
         const label = str(params.label);
         const progress = interpolate(frame, [4, 34], [0, target], {
           extrapolateLeft: 'clamp',
-          extrapolateRight: 'clamp',
+          extrapolateRight: 'clamp', easing: Easing.bezier(0.22, 1, 0.36, 1),
         });
         return (
           <EditorialCard light={true} tilt={0.8}>

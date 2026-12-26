@@ -53,10 +53,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - name: Install FFmpeg (ffprobe)
+      - name: Verify preinstalled FFmpeg tools
         run: |
-          sudo apt-get update
-          sudo apt-get install -y ffmpeg
+          command -v ffmpeg
+          command -v ffprobe
       - name: Download queued project ZIP
         if: ${{ inputs.zip_url != '' }}
         env:
@@ -75,6 +75,23 @@ jobs:
           ASPECT_RATIO: ${{ inputs.aspect_ratio }}
           OUTPUT_NAME: ${{ inputs.output_name }}
         run: node scripts/render-job.mjs --mode=prepare --job "$JOB_ID" --style "$STYLE_ID" --aspect "$ASPECT_RATIO" --output-name "$OUTPUT_NAME"
+      - name: Download Bengali fonts once for all render workers
+        run: |
+          set -euo pipefail
+          mkdir -p prepared-project/fonts
+          curl --fail --location --retry 3 --retry-delay 1 --connect-timeout 10 --max-time 20 \
+            https://raw.githubusercontent.com/google/fonts/main/ofl/hindsiliguri/HindSiliguri-Regular.ttf \
+            -o prepared-project/fonts/HindSiliguri-Regular.ttf
+          curl --fail --location --retry 3 --retry-delay 1 --connect-timeout 10 --max-time 20 \
+            https://raw.githubusercontent.com/google/fonts/main/ofl/hindsiliguri/HindSiliguri-Bold.ttf \
+            -o prepared-project/fonts/HindSiliguri-Bold.ttf
+          curl --fail --location --retry 3 --retry-delay 1 --connect-timeout 10 --max-time 20 \
+            https://raw.githubusercontent.com/notofonts/noto-sans-bengali/main/unhinted/ttf/NotoSansBengali-Regular.ttf \
+            -o prepared-project/fonts/NotoSansBengali-Regular.ttf
+          curl --fail --location --retry 3 --retry-delay 1 --connect-timeout 10 --max-time 20 \
+            https://raw.githubusercontent.com/notofonts/noto-sans-bengali/main/unhinted/ttf/NotoSansBengali-Bold.ttf \
+            -o prepared-project/fonts/NotoSansBengali-Bold.ttf
+          test "$(find prepared-project/fonts -maxdepth 1 -type f -name '*.ttf' | wc -l)" -eq 4
       - name: Upload prepared project
         uses: actions/upload-artifact@v4
         with:
@@ -92,6 +109,7 @@ jobs:
   render-chunk:
     needs: prepare
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     strategy:
       fail-fast: true
       max-parallel: 10
@@ -118,20 +136,19 @@ jobs:
             rm -rf node_modules
             npm install --no-audit --no-fund
           }
-      - name: Install FFmpeg and Bengali fonts
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y ffmpeg fonts-beng fonts-noto-core fontconfig
-          fc-cache -fv
       - name: Ensure Remotion Chromium
         run: npx remotion browser ensure
-      - name: Generate royalty-free sound effects
-        run: node scripts/generate-sfx.mjs
       - name: Download prepared project
         uses: actions/download-artifact@v4
         with:
           name: prepared-project
           path: prepared-project
+      - name: Install bundled Bengali fonts (no network)
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.local/share/fonts"
+          cp prepared-project/fonts/*.ttf "$HOME/.local/share/fonts/"
+          fc-cache -f
       - name: Render assigned frame shard
         env:
           START_FRAME: ${{ matrix.shard.startFrame }}

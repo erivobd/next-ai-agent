@@ -13,7 +13,7 @@ const SceneTransition: React.FC<{ kind: number; children: React.ReactNode }> = (
     extrapolateLeft: 'clamp', extrapolateRight: 'clamp', easing: Easing.out(Easing.cubic),
   });
   const scale = 1.03 - 0.03 * progress;
-  const flash = kind === 1 ? Math.sin(Math.PI * progress) * 0.28 : 0;
+  const flash = kind === 1 ? Math.sin(Math.PI * progress) : 0;
   return (
     <AbsoluteFill style={{
       opacity: progress,

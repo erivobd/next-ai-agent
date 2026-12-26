@@ -238,18 +238,18 @@ fun LiveRenderScreen(isRendering:Boolean,progress:Int,stage:String,filename:Stri
   else -> 1
  }
  Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),verticalArrangement=Arrangement.spacedBy(16.dp)){
-  Text("লাইভ রেন্ডার",color=Color.White,fontSize=23.sp,fontWeight=FontWeight.Black)
+  Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(4.dp)){Text("LIVE RENDER",color=NeonLime,fontSize=11.sp,fontWeight=FontWeight.Black,letterSpacing=1.4.sp);Text(filename,color=Color(0xFFF5F7F4),fontSize=16.sp,fontWeight=FontWeight.Bold,maxLines=1,overflow=TextOverflow.Ellipsis);Text(if(workers.isEmpty()) "10x Cloud Node Cluster" else "${workers.size}x Cloud Node Cluster",color=MutedMint,fontSize=11.sp)}
   Card(colors=CardDefaults.cardColors(containerColor=ForestSurface),border=BorderStroke(1.dp,ForestBorder),shape=RoundedCornerShape(28.dp)){
    Column(Modifier.fillMaxWidth().padding(20.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(14.dp)){
     Box(Modifier.size(240.dp),contentAlignment=Alignment.Center){
      Canvas(Modifier.fillMaxSize()){
       val stroke=androidx.compose.ui.graphics.drawscope.Stroke(12.dp.toPx(),cap=androidx.compose.ui.graphics.StrokeCap.Round);val inset=14.dp.toPx();val arcSize=androidx.compose.ui.geometry.Size(size.width-inset*2,size.height-inset*2);val top=androidx.compose.ui.geometry.Offset(inset,inset)
-      drawArc(ForestBorder,150f,240f,false,topLeft=top,size=arcSize,style=stroke);drawArc(if(error!=null)Color(0xFFFF4D4D) else NeonLime,150f,240f*p/100f,false,topLeft=top,size=arcSize,style=stroke)
-      for(i in 0 until 60){val a=Math.toRadians(150.0+i*4.0);val r1=size.width*.43f;val r2=size.width*.47f;drawLine(if(i<=p*.6f)NeonLime else ForestBorder,androidx.compose.ui.geometry.Offset(size.width/2+kotlin.math.cos(a).toFloat()*r1,size.height/2+kotlin.math.sin(a).toFloat()*r1),androidx.compose.ui.geometry.Offset(size.width/2+kotlin.math.cos(a).toFloat()*r2,size.height/2+kotlin.math.sin(a).toFloat()*r2),2.dp.toPx())}
+      drawArc(ForestBorder,-90f,360f,false,topLeft=top,size=arcSize,style=stroke);drawArc(if(error!=null)Color(0xFFEF4444) else NeonLime,-90f,360f*p/100f,false,topLeft=top,size=arcSize,style=stroke)
+      for(i in 0 until 60){val a=Math.toRadians(-90.0+i*6.0);val r1=size.width*.43f;val r2=size.width*.47f;drawLine(if(i<=p*.6f)NeonLime else ForestBorder,androidx.compose.ui.geometry.Offset(size.width/2+kotlin.math.cos(a).toFloat()*r1,size.height/2+kotlin.math.sin(a).toFloat()*r1),androidx.compose.ui.geometry.Offset(size.width/2+kotlin.math.cos(a).toFloat()*r2,size.height/2+kotlin.math.sin(a).toFloat()*r2),2.dp.toPx())}
      }
      Column(horizontalAlignment=Alignment.CenterHorizontally){Text("$p%",color=if(error!=null)Color(0xFFFF4D4D) else Color.White,fontSize=50.sp,fontWeight=FontWeight.Black);Text(if(error!=null)"FAILED" else if(video!=null)"COMPLETE" else if(isRendering)"RENDERING" else "READY",color=if(error!=null)Color(0xFFFF4D4D) else NeonLime,fontWeight=FontWeight.Black)}
     }
-    Text(filename,color=MutedMint,fontSize=12.sp,textAlign=TextAlign.Center)
+    
     Text(if(error!=null)"রেন্ডার সম্পন্ন হয়নি। আবার চেষ্টা করো।" else stage,color=if(error!=null)Color(0xFFFF4D4D) else Color.White,fontWeight=FontWeight.Bold,textAlign=TextAlign.Center)
     if(error!=null) Text(error,color=MutedMint,fontSize=10.sp,textAlign=TextAlign.Center,lineHeight=14.sp)
     if(workers.isNotEmpty()) {
@@ -386,8 +386,16 @@ fun LibraryScreen(refreshKey: Int, onVideoCountChange: (Int) -> Unit = {}, isRen
                 border = BorderStroke(1.dp, Color(0xFFFF7777)), contentPadding = PaddingValues(horizontal = 9.dp, vertical = 5.dp),
                 colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFFF7777))) { Text("সব মুছুন", fontSize = 11.sp) }
         }
-        OutlinedTextField(value=searchQuery,onValueChange={searchQuery=it},modifier=Modifier.fillMaxWidth(),singleLine=true,placeholder={Text("ভিডিও বা প্রজেক্ট খুঁজো...")})
-        Row(horizontalArrangement=Arrangement.spacedBy(7.dp)){listOf("ALL" to "সব","COMPLETED" to "সম্পন্ন","RENDERING" to "চলমান").forEach{(key,label)->FilterChip(selected=filter==key,onClick={filter=key},label={Text("$label (${if(key=="ALL"||key=="COMPLETED")videos.size else 0})")})}}
+        OutlinedTextField(value=searchQuery,onValueChange={searchQuery=it},modifier=Modifier.fillMaxWidth().height(54.dp),singleLine=true,shape=CircleShape,placeholder={Text("Search projects, renders...",fontSize=12.sp)},leadingIcon={Icon(Icons.Rounded.Search,null,tint=MutedMint)},colors=OutlinedTextFieldDefaults.colors(focusedBorderColor=NeonLime,unfocusedBorderColor=Color(0xFF333934),focusedContainerColor=ForestSurface,unfocusedContainerColor=ForestSurface))
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(18.dp)) {
+            listOf("ALL" to "ALL","COMPLETED" to "COMPLETED","RENDERING" to "RENDERING").forEach { (key,label) ->
+                Column(Modifier.clickable { filter=key }.padding(vertical=7.dp),horizontalAlignment=Alignment.CenterHorizontally) {
+                    Text(label,color=if(filter==key)Color(0xFFF5F7F4) else MutedMint,fontSize=10.sp,fontWeight=FontWeight.Black)
+                    Spacer(Modifier.height(7.dp))
+                    Box(Modifier.width(54.dp).height(2.dp).clip(CircleShape).background(if(filter==key)NeonLime else Color.Transparent))
+                }
+            }
+        }
         if (loadError != null) {
             Text("GitHub Library লোড করা যায়নি: $loadError", color = Color(0xFFFF7777), fontSize = 12.sp)
             OutlinedButton(onClick = { scope.launch { refresh() } }, enabled = !loading, modifier = Modifier.fillMaxWidth()) {

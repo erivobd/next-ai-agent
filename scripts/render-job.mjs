@@ -195,7 +195,8 @@ function prepareProject() {
   if(audioFile) { convertToMp3(audioFile,path.join(preparedDir,'audio.mp3')); audioSrc='job-audio.mp3'; }
   let bgmSrc;
   if(bgmFile) { convertToMp3(bgmFile,path.join(preparedDir,'bgm.mp3')); bgmSrc='job-bgm.mp3'; }
-  const totalChunks=Math.min(10,Math.max(1,Math.ceil(totalFrames/90)));
+  const workerCount = durationSec <= 45 ? 2 : durationSec <= 120 ? 5 : 10;
+  const totalChunks = Math.min(workerCount, totalFrames);
   const props={
     rawLoom,styleId,audioSrc,bgmSrc,mediaManifest,enableSfx:true,showCaptions,
     totalDurationSec:durationSec,aspectRatio:aspect,compositionId:aspect==='16:9'?'Main-16x9':'Main-9x16',
@@ -243,6 +244,7 @@ async function renderFrames(props,startFrame,endFrame,outputLocation,muted) {
   fs.mkdirSync(path.dirname(path.resolve(outputLocation)),{recursive:true});
   await renderMedia({
     composition,serveUrl,codec:'h264',pixelFormat:'yuv420p',
+    imageFormat:'jpeg',jpegQuality:85,x264Preset:'veryfast',concurrency:'100%',
     outputLocation:path.resolve(outputLocation),inputProps,frames:[startFrame,endFrame],muted,
   });
 }

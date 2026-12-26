@@ -93,7 +93,8 @@ fun HomeScreen(
     onRenderStarted: () -> Unit,
     onGoLibrary: () -> Unit,
     onRenderFinished: () -> Unit,
-    onPreview: (RenderedVideo) -> Unit
+    onPreview: (RenderedVideo) -> Unit,
+    onWorkers: (List<WorkerRenderProgress>) -> Unit
 ) {
     val context = LocalContext.current
     var status by rememberSaveable { mutableStateOf("") }
@@ -136,7 +137,8 @@ fun HomeScreen(
                         onRenderStageChange(label)
                     },
                     expectedOutputName = job.outputName,
-                    audioDurationSec = audioDurationSec
+                    audioDurationSec = audioDurationSec,
+                    onWorkers = onWorkers
                 )
                 if (result != null) {
                     onRenderProgressChange(100)
@@ -224,7 +226,7 @@ fun HomeScreen(
 
 
 @Composable
-fun LiveRenderScreen(isRendering:Boolean,progress:Int,stage:String,filename:String,error:String?,video:RenderedVideo?,onRetry:()->Unit,onPickAnother:()->Unit,onNewProject:()->Unit,onPreview:(RenderedVideo)->Unit,onDownload:(RenderedVideo)->Unit){
+fun LiveRenderScreen(isRendering:Boolean,progress:Int,stage:String,filename:String,error:String?,video:RenderedVideo?,workers:List<WorkerRenderProgress>,onRetry:()->Unit,onPickAnother:()->Unit,onNewProject:()->Unit,onPreview:(RenderedVideo)->Unit,onDownload:(RenderedVideo)->Unit,onCancel:()->Unit){
  val p=progress.coerceIn(0,100)
  val steps=listOf("ZIP আপলোড","GitHub কিউ","ভিডিও রেন্ডার","MP4 প্রকাশ")
  val active=when{p<15->0;p<25->1;p<86->2;else->3}
@@ -250,6 +252,24 @@ fun LiveRenderScreen(isRendering:Boolean,progress:Int,stage:String,filename:Stri
     Text(filename,color=MutedMint,fontSize=12.sp,textAlign=TextAlign.Center)
     Text(if(error!=null)"রেন্ডার সম্পন্ন হয়নি। আবার চেষ্টা করো।" else stage,color=if(error!=null)Color(0xFFFF4D4D) else Color.White,fontWeight=FontWeight.Bold,textAlign=TextAlign.Center)
     if(error!=null) Text(error,color=MutedMint,fontSize=10.sp,textAlign=TextAlign.Center,lineHeight=14.sp)
+    if(workers.isNotEmpty()) {
+     Text("10x CLOUD NODE CLUSTER",color=MutedMint,fontSize=10.sp,fontWeight=FontWeight.Black,letterSpacing=1.sp,modifier=Modifier.align(Alignment.Start))
+     workers.chunked(2).forEach { pair ->
+      Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+       pair.forEach { worker ->
+        Column(Modifier.weight(1f).background(Color(0xFF263029),RoundedCornerShape(11.dp)).padding(9.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
+         Row(verticalAlignment=Alignment.CenterVertically) {
+          Text(worker.name.replace("render-chunk","Worker"),Modifier.weight(1f),color=Color(0xFFF5F7F4),fontSize=10.sp,fontWeight=FontWeight.Bold,maxLines=1,overflow=TextOverflow.Ellipsis)
+          Text(worker.status,color=if(worker.status=="Fail")CrimsonAccent else NeonLime,fontSize=9.sp,fontWeight=FontWeight.Black)
+         }
+         LinearProgressIndicator(progress={worker.percent/100f},modifier=Modifier.fillMaxWidth().height(4.dp),color=if(worker.status=="Fail")CrimsonAccent else NeonLime,trackColor=ForestBorder)
+         worker.failedAt?.let { Text("Failed at: $it",color=CrimsonAccent,fontSize=9.sp,lineHeight=12.sp) }
+        }
+       }
+       if(pair.size==1) Spacer(Modifier.weight(1f))
+      }
+     }
+    }
     LinearProgressIndicator(progress={p/100f},modifier=Modifier.fillMaxWidth(),color=if(error!=null)Color(0xFFFF4D4D) else NeonLime,trackColor=ForestBorder)
     steps.forEachIndexed{index,label->
      val completed=video!=null || (error!=null && index<failedStep) || (error==null && index<active)
@@ -260,6 +280,7 @@ fun LiveRenderScreen(isRendering:Boolean,progress:Int,stage:String,filename:Stri
       Text(label,Modifier.weight(1f).padding(start=9.dp),color=if(failed)Color(0xFFFF4D4D) else if(completed||running)Color.White else MutedMint,fontSize=13.sp)
      }
     }
+    if(isRendering){OutlinedButton(onClick=onCancel,modifier=Modifier.fillMaxWidth(),border=BorderStroke(1.dp,CrimsonAccent),colors=ButtonDefaults.outlinedButtonColors(contentColor=CrimsonAccent)){Text("× Cancel Render Job",fontWeight=FontWeight.Bold)}}
     if(video!=null&&p==100){Button(onClick={onPreview(video)},modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=NeonLime,contentColor=ForestBg)){Text("▶️ থিয়েটার প্রিভিউ")};OutlinedButton(onClick={onDownload(video)},modifier=Modifier.fillMaxWidth()){Text("⬇️ ডাউনলোড করো")};TextButton(onClick=onNewProject){Text("নতুন প্রজেক্ট",color=NeonLime)}}
     if(error!=null){Button(onClick=onRetry,modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Color(0xFFFF4D4D),contentColor=Color.White)){Text("আবার চেষ্টা করো")};OutlinedButton(onClick=onPickAnother,modifier=Modifier.fillMaxWidth()){Text("অন্য ZIP বেছে নাও")}}
    }

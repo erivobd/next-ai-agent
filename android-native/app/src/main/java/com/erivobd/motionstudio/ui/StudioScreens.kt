@@ -173,7 +173,7 @@ fun HomeScreen(
             Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(28.dp), colors = CardDefaults.cardColors(containerColor = ForestSurface), border = BorderStroke(1.dp, ForestBorder)) {
                 Column(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(Color(0xFF20251B), ForestSurface))).padding(22.dp), verticalArrangement = Arrangement.spacedBy(15.dp)) {
                     Box(Modifier.size(56.dp).clip(RoundedCornerShape(17.dp)).background(NeonLime), contentAlignment = Alignment.Center) { Text("MS", color = ForestBg, fontWeight = FontWeight.Black, fontSize = 19.sp) }
-                    Text("MOTIONSTUDIO / 2.4.0", color = NeonLime, fontSize = 11.sp, fontWeight = FontWeight.Black, letterSpacing = 1.5.sp)
+                    Text("MOTIONSTUDIO / 2.5.0", color = NeonLime, fontSize = 11.sp, fontWeight = FontWeight.Black, letterSpacing = 1.5.sp)
                     Text("তোমার পরের ভিডিওটা\nএখান থেকেই শুরু।", color = Color.White, fontSize = 27.sp, lineHeight = 34.sp, fontWeight = FontWeight.Black)
                     Text("তোমার প্রজেক্ট ZIP আপলোড করো। আমরা অরিজিনাল ফাইলের নাম রেখেই MP4 তৈরি করব।", color = MutedMint, fontSize = 13.sp, lineHeight = 20.sp)
                     Button(onClick = onPickZip, modifier = Modifier.fillMaxWidth().height(54.dp), shape = RoundedCornerShape(16.dp), colors = ButtonDefaults.buttonColors(containerColor = NeonLime, contentColor = ForestBg)) {

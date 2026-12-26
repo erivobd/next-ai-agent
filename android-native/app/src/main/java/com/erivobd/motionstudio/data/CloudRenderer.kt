@@ -484,7 +484,7 @@ object CloudRenderer {
                             }
                             val workerPercent = 25 + completedChunks * 60 / totalChunks.coerceAtLeast(1)
                             lastPercent = maxOf(lastPercent, workerPercent.coerceIn(25,85))
-                            val workerStatus = "\${totalChunks}টি ওয়ার্কার কাজ করছে (\${completedChunks}/\${totalChunks} সম্পন্ন)"
+                            val workerStatus = "${totalChunks}টি ওয়ার্কার কাজ করছে (${completedChunks}/${totalChunks} সম্পন্ন)"
                             onProgress(lastPercent, workerStatus)
                             onStatus(workerStatus)
                         }

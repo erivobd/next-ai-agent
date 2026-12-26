@@ -68,13 +68,13 @@ if (metaPath && fs.existsSync(metaPath)) {
       ? meta.scenes
       : Object.entries(meta.scenes || {}).map(([id, value]) => ({ id, ...(value && typeof value === 'object' ? value : {}) }));
     if (!rawLoom && metaScenes.length) {
-      rawLoom = metaScenes.map((scene, index) => {
+      rawLoom = '@LOOM v1 #prj:META\n' + metaScenes.map((scene, index) => {
         const id = String(scene.id || scene.sceneId || ('S' + String(index + 1).padStart(2, '0')));
         const start = Number(scene.start ?? scene.startSec ?? index * 5);
         const end = Number(scene.end ?? scene.endSec ?? start + 5);
         const media = String(scene.mediaPath || scene.media || '');
-        return id + '|' + start + '|' + end + '|0|0|0|0|' + media;
-      }).join('\n');
+        return id + '|' + start + '|' + end + '|' + String(scene.template || scene.templateId || 'X401') + '|' + String(scene.title || '') + '|' + String(scene.sub || '') + '|' + String(scene.extra || '') + '|' + media;
+      }).join('\n') + '\n@END';
     }
     if (metaScenes.length) {
       const directives = new Map(metaScenes.map((scene) => [String(scene.id || scene.sceneId || ''), scene]));
@@ -107,8 +107,8 @@ for (const line of lines) {
     if (/^\d+(?:\.\d+)?\|\d+(?:\.\d+)?\|.+/.test(line) ||
         /^\d+(?:\.\d+)?\s+\d+(?:\.\d+)?\s+.+/.test(line)) srtWords += 1;
   }
-  if (/^@TEMPLATE\\s+/i.test(line)) {
-    if (scenes.length) scenes[scenes.length - 1].templateId = line.replace(/^@TEMPLATE\\s+/i, '').trim().replace(/^["']|["']$/g, '');
+  if (/^@TEMPLATE\s+/i.test(line)) {
+    if (scenes.length) scenes[scenes.length - 1].templateId = line.replace(/^@TEMPLATE\s+/i, '').trim().replace(/^["']|["']$/g, '');
     continue;
   }
   if (line.startsWith('@') || line.startsWith('#')) continue;
@@ -257,11 +257,11 @@ async function renderFrames(props,startFrame,endFrame,outputLocation,muted) {
   });
 }
 function mergeChunks(props) {
-  const chunks=walkFiles(chunkDir).filter(file=>/^chunk-\\d+\\.mp4$/i.test(path.basename(file)))
-    .sort((a,b)=>Number(path.basename(a).match(/\\d+/)[0])-Number(path.basename(b).match(/\\d+/)[0]));
+  const chunks=walkFiles(chunkDir).filter(file=>/^chunk-\d+\.mp4$/i.test(path.basename(file)))
+    .sort((a,b)=>Number(path.basename(a).match(/\d+/)[0])-Number(path.basename(b).match(/\d+/)[0]));
   if(chunks.length!==props.totalChunks) throw new Error('Expected '+props.totalChunks+' chunks but found '+chunks.length);
   const concatPath=path.resolve('chunks.txt');
-  fs.writeFileSync(concatPath,chunks.map(file=>"file '"+path.resolve(file).replace(/'/g,"'\\''")+"'").join('\\n')+'\\n');
+  fs.writeFileSync(concatPath,chunks.map(file=>"file '"+path.resolve(file).replace(/'/g,"'\\''")+"'").join('\n')+'\n');
   const silentVideo=path.resolve('merged-video-only.mp4');
   execFileSync('ffmpeg',['-y','-f','concat','-safe','0','-i',concatPath,'-c','copy',silentVideo],{stdio:'inherit'});
 
@@ -269,53 +269,48 @@ function mergeChunks(props) {
   const voice=path.join(preparedDir,'audio.mp3');
   const bgm=path.join(preparedDir,'bgm.mp3');
   const args=['-y','-i',silentVideo];
-  let nextInput=1;
-  let voiceIndex=-1,bgmIndex=-1;
+  let nextInput=1,voiceIndex=-1,bgmIndex=-1;
   if(fs.existsSync(voice)){voiceIndex=nextInput++;args.push('-i',voice);}
   if(fs.existsSync(bgm)){bgmIndex=nextInput++;args.push('-stream_loop','-1','-i',bgm);}
 
   const events=[];
   if(props.enableSfx!==false){
     const ordered=(props.normalizedScenes||[]).slice().sort((a,b)=>a.start-b.start);
-    for(let i=1;i<ordered.length;i++){
+    for(let i=0;i<ordered.length;i++){
       const scene=ordered[i];
-      if(scene.start>0) events.push({time:scene.start,kind:'whoosh'});
+      if(i>0&&scene.start>0) events.push({time:scene.start,kind:'whoosh'});
       if(String(scene.templateId||'').toLowerCase()==='stamp-debunk') events.push({time:scene.start,kind:'thud'});
     }
   }
-  const labels=[];
+  const filters=[],mixInputs=[];
+  if(voiceIndex>=0) filters.push('['+voiceIndex+':a]aresample=48000,volume=1.0[voice]');
+  if(bgmIndex>=0) filters.push('['+bgmIndex+':a]aresample=48000,volume=0.28[bgmbase]');
+  if(voiceIndex>=0&&bgmIndex>=0) filters.push('[bgmbase][voice]sidechaincompress=threshold=0.035:ratio=5:attack=25:release=350[ducked]');
+  if(voiceIndex>=0) mixInputs.push('[voice]');
+  if(bgmIndex>=0) mixInputs.push(voiceIndex>=0?'[ducked]':'[bgmbase]');
+
   for(let i=0;i<events.length;i++){
     const ev=events[i],duration=ev.kind==='thud'?0.62:0.48;
     const source=ev.kind==='thud'
       ? 'sine=frequency=68:sample_rate=48000:duration='+duration+',volume=0.18,afade=t=out:st=0.12:d=0.5'
       : 'anoisesrc=color=pink:sample_rate=48000:amplitude=0.18:duration='+duration+',highpass=f=260,lowpass=f=4800,afade=t=in:d=0.04,afade=t=out:st=0.16:d=0.32';
     args.push('-f','lavfi','-i',source);
-    const delay=Math.max(0,Math.round(ev.time*1000));
-    const label='fx'+i;
-    labels.push('['+label+']');
-    args.push(); 
-  }
-  const filters=[];
-  if(voiceIndex>=0) filters.push('['+voiceIndex+':a]aresample=48000,volume=1.0[voice]');
-  if(bgmIndex>=0) filters.push('['+bgmIndex+':a]aresample=48000,volume=0.28[bgmbase]');
-  if(voiceIndex>=0&&bgmIndex>=0){
-    filters.push('[bgmbase][voice]sidechaincompress=threshold=0.035:ratio=5:attack=25:release=350[ducked]');
-  }
-  const mixInputs=[];
-  if(voiceIndex>=0) mixInputs.push('[voice]');
-  if(bgmIndex>=0) mixInputs.push(voiceIndex>=0?'[ducked]':'[bgmbase]');
-  for(let i=0;i<events.length;i++){
-    const inputIndex=nextInput+i,delay=Math.max(0,Math.round(events[i].time*1000));
+    const inputIndex=nextInput++,delay=Math.max(0,Math.round(ev.time*1000));
     filters.push('['+inputIndex+':a]adelay='+delay+'|'+delay+',volume=0.1[fx'+i+']');
     mixInputs.push('[fx'+i+']');
   }
+
+  if(events.length){
+    const silenceIndex=nextInput++;
+    args.push('-f','lavfi','-t',String(props.durationSec||5),'-i','anullsrc=channel_layout=stereo:sample_rate=48000');
+    filters.push('['+silenceIndex+':a]anull[silence]');
+    mixInputs.push('[silence]');
+  }
   const hasAudio=mixInputs.length>0;
   if(hasAudio){
-    filters.push(mixInputs.join('')+'amix=inputs='+mixInputs.length+':duration=first:dropout_transition=0,loudnorm=I=-14:TP=-1.5:LRA=11[aout]');
+    filters.push(mixInputs.join('')+'amix=inputs='+mixInputs.length+':duration=longest:dropout_transition=0,loudnorm=I=-14:TP=-1.5:LRA=11[aout]');
     args.push('-filter_complex',filters.join(';'),'-map','0:v:0','-map','[aout]');
-  }else{
-    args.push('-map','0:v:0','-an');
-  }
+  }else args.push('-map','0:v:0','-an');
   args.push('-c:v','copy');
   if(hasAudio) args.push('-c:a','aac','-b:a','192k');
   args.push('-movflags','+faststart','-t',String(props.durationSec||0),'-shortest',finalPath);

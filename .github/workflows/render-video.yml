@@ -132,7 +132,6 @@ jobs:
           restore-keys: |
             render-worker-${{ runner.os }}-${{ hashFiles('package.json') }}-
       - name: Install dependencies when cache is unavailable
-        if: steps.npm-cache.outputs.cache-hit != 'true' || !hashFiles('package.json')
         run: |
           if [ ! -d node_modules ] || [ "${{ steps.npm-cache.outputs.cache-hit }}" != "true" ]; then
             npm ci --no-audit --no-fund || {

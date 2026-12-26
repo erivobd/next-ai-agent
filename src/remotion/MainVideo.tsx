@@ -4,13 +4,13 @@ import { parseLoomBundle } from '../parser/loomParser';
 import type { ParsedLoomProject } from '../parser/types';
 import { Captions } from './Captions';
 import { getStyleById } from './styles/registry';
+import { ProCinemaScene, PRO_CINEMA_TEMPLATE_IDS } from './templates/ProCinemaModules';
 
-const ALLOWED_SFX = new Set(['whoosh', 'pop', 'click', 'ding', 'impact']);
 const SCENE_TRANSITION_FRAMES = 12;
 const SceneTransition: React.FC<{ kind: number; children: React.ReactNode }> = ({ kind, children }) => {
   const frame = useCurrentFrame();
   const progress = interpolate(frame, [0, SCENE_TRANSITION_FRAMES], [0, 1], {
-    extrapolateLeft: 'clamp', extrapolateRight: 'clamp', easing: Easing.out(Easing.cubic),
+    extrapolateLeft: 'clamp', extrapolateRight: 'clamp', easing: Easing.bezier(0.22, 1, 0.36, 1),
   });
   const scale = 1.03 - 0.03 * progress;
   const flash = kind === 1 ? Math.sin(Math.PI * progress) : 0;
@@ -42,6 +42,7 @@ export interface MainVideoProps {
   mediaManifest?: Record<string, { type: 'video' | 'image'; file: string }>;
   showCaptions?: boolean;
   totalDurationSec?: number;
+  fps?: number;
 }
 
 export const MainVideo: React.FC<MainVideoProps> = ({
@@ -112,6 +113,13 @@ export const MainVideo: React.FC<MainVideoProps> = ({
           scene.useAlt && scene.alt
             ? { templateId: scene.alt.templateId, params: scene.alt.params, mediaPath: scene.alt.mediaPath }
             : { templateId: scene.templateId, params: scene.params, mediaPath: scene.mediaPath };
+        const sceneTemplateId = typeof active.params?.template === 'string' ? active.params.template : active.templateId;
+        const nestedData = active.params?.data;
+        const sceneData = {
+          ...active.params,
+          ...(nestedData && typeof nestedData === 'object' && !Array.isArray(nestedData) ? nestedData : {}),
+        };
+        const isProCinema = PRO_CINEMA_TEMPLATE_IDS.includes(sceneTemplateId.toLowerCase());
 
         const rawMediaPath = typeof active.params?.mediaPath === 'string'
           ? active.params.mediaPath
@@ -121,11 +129,10 @@ export const MainVideo: React.FC<MainVideoProps> = ({
           ? rawMediaPath.replace(/^media\//i, 'job-media/').replace(/^\//, '')
           : mappedMedia;
         const isEditorialMedia = ['bizgist-editorial','documentary-pro','editorial-vox','vox-editorial','lemmino-noir','magnates-cinema','kurz-motion','fern-investigative','second-look-classic'].includes(styleId);
+        const renderedScene = isProCinema
+          ? <ProCinemaScene templateId={sceneTemplateId} data={sceneData} />
+          : <SceneComp templateId={active.templateId} params={active.params} mediaSrc={isEditorialMedia ? mediaSrc : undefined} styleId={styleId} />;
 
-        const requestedSfx = scene.params?.sfx ?? active.params?.sfx;
-        const sfxName = typeof requestedSfx === 'string' && ALLOWED_SFX.has(requestedSfx)
-          ? requestedSfx
-          : 'whoosh';
 
         return (
           <Sequence key={scene.id} from={from} durationInFrames={durationInFrames}>
@@ -151,9 +158,6 @@ export const MainVideo: React.FC<MainVideoProps> = ({
               )}
             </AbsoluteFill>
               </SceneTransition>
-            )}
-            {enableSfx && (index > 0 || requestedSfx) && (
-              <Audio src={staticFile(`sfx/${sfxName}.wav`)} volume={0.45} />
             )}
           </Sequence>
         );

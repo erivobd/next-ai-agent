@@ -95,6 +95,8 @@ fun HomeScreen(
     onRenderFinished: () -> Unit,
     onPreview: (RenderedVideo) -> Unit,
     recentRefreshKey: Int,
+    autoStartRequested: Boolean,
+    onAutoStartConsumed: () -> Unit,
     onWorkers: (List<WorkerRenderProgress>) -> Unit
 ) {
     val context = LocalContext.current
@@ -167,6 +169,13 @@ fun HomeScreen(
             } finally {
                 onIsRenderingChange(false)
             }
+        }
+    }
+
+    LaunchedEffect(autoStartRequested, hasProject, isRendering) {
+        if (autoStartRequested && hasProject && !isRendering) {
+            onAutoStartConsumed()
+            startRender()
         }
     }
 

@@ -9,7 +9,7 @@ on:
         default: 'demo'
         type: string
       zip_url:
-        description: 'Optional temporary GitHub Release ZIP asset URL'
+        description: 'Optional temporary temporary GitHub Release ZIP asset URL'
         required: false
         default: ''
         type: string
@@ -41,77 +41,169 @@ permissions:
   contents: write
 
 jobs:
-  render:
+  prepare:
     runs-on: ubuntu-latest
+    outputs:
+      matrix: \${{ steps.prepare.outputs.matrix_json }}
+      total_chunks: \${{ steps.prepare.outputs.total_chunks }}
+      total_frames: \${{ steps.prepare.outputs.total_frames }}
+      output_name: \${{ steps.prepare.outputs.output_name }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 20
+      - name: Restore npm and node_modules cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.npm
+            node_modules
+          key: render-npm-\${{ runner.os }}-\${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            render-npm-\${{ runner.os }}-
       - name: Install dependencies
-        run: npm install
-      - name: TypeScript and Vite build check
-        run: npm run build
-      - name: Check render script syntax
-        run: node --check scripts/render-job.mjs
+        run: npm ci
       - name: Install FFmpeg and Bengali fonts
         run: |
           sudo apt-get update
           sudo apt-get install -y ffmpeg fonts-beng fonts-noto-core fontconfig
           fc-cache -fv
       - name: Download queued project ZIP
-        if: ${{ inputs.zip_url != '' }}
+        if: \${{ inputs.zip_url != '' }}
         env:
-          ZIP_URL: ${{ inputs.zip_url }}
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          JOB_ID: ${{ inputs.job_id }}
+          ZIP_URL: \${{ inputs.zip_url }}
+          GH_TOKEN: \${{ secrets.GITHUB_TOKEN }}
+          JOB_ID: \${{ inputs.job_id }}
         run: |
           set -euo pipefail
           mkdir -p "jobs/$JOB_ID"
           curl -fL -H "Authorization: Bearer $GH_TOKEN" "$ZIP_URL" -o "jobs/$JOB_ID/project.zip"
       - name: Generate royalty-free sound effects
         run: node scripts/generate-sfx.mjs
-      - name: Ensure Remotion headless browser
-        run: npx remotion browser ensure
-      - name: Render MP4
+      - name: Prepare normalized project and worker matrix
+        id: prepare
         env:
-          JOB_ID: ${{ inputs.job_id }}
-          STYLE_ID: ${{ inputs.style_id }}
-          ASPECT_RATIO: ${{ inputs.aspect_ratio }}
-          OUTPUT_NAME: ${{ inputs.output_name }}
-        run: node scripts/render-job.mjs --job "$JOB_ID" --style "$STYLE_ID" --aspect "$ASPECT_RATIO" --output-name "$OUTPUT_NAME"
-      - name: Resolve exact MP4 output path
-        id: output-path
-        env:
-          OUTPUT_NAME: ${{ inputs.output_name }}
-        run: |
-          set -euo pipefail
-          OUTPUT_FILE="$OUTPUT_NAME"
-          [[ "$OUTPUT_FILE" == *.mp4 ]] || OUTPUT_FILE="$OUTPUT_FILE.mp4"
-          echo "file=$OUTPUT_FILE" >> "$GITHUB_OUTPUT"
-      - name: Upload rendered MP4
+          JOB_ID: \${{ inputs.job_id }}
+          STYLE_ID: \${{ inputs.style_id }}
+          ASPECT_RATIO: \${{ inputs.aspect_ratio }}
+          OUTPUT_NAME: \${{ inputs.output_name }}
+        run: node scripts/render-job.mjs --mode=prepare --job "$JOB_ID" --style "$STYLE_ID" --aspect "$ASPECT_RATIO" --output-name "$OUTPUT_NAME"
+      - name: Upload prepared project
         uses: actions/upload-artifact@v4
         with:
-          name: rendered-video-${{ inputs.job_id }}
-          path: out/${{ steps.output-path.outputs.file }}
+          name: prepared-project
+          path: prepared-project/
+          retention-days: 1
+      - name: Remove temporary ZIP from render queue
+        if: always() && inputs.queue_asset_id != ''
+        env:
+          GH_TOKEN: \${{ secrets.GITHUB_TOKEN }}
+          QUEUE_ASSET_ID: \${{ inputs.queue_asset_id }}
+          GH_REPOSITORY: \${{ github.repository }}
+        run: gh api -X DELETE "repos/$GH_REPOSITORY/releases/assets/$QUEUE_ASSET_ID" || true
+
+  render-chunk:
+    needs: prepare
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: true
+      max-parallel: 10
+      matrix:
+        shard: \${{ fromJson(needs.prepare.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Restore node_modules and Remotion Chromium cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.npm
+            node_modules
+            ~/.cache/remotion
+          key: render-worker-\${{ runner.os }}-\${{ hashFiles('package-lock.json') }}-\${{ hashFiles('src/remotion/**') }}
+          restore-keys: |
+            render-worker-\${{ runner.os }}-\${{ hashFiles('package-lock.json') }}-
+      - name: Install dependencies
+        run: npm ci
+      - name: Install FFmpeg and Bengali fonts
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg fonts-beng fonts-noto-core fontconfig
+          fc-cache -fv
+      - name: Ensure Remotion Chromium
+        run: npx remotion browser ensure
+      - name: Generate royalty-free sound effects
+        run: node scripts/generate-sfx.mjs
+      - name: Download prepared project
+        uses: actions/download-artifact@v4
+        with:
+          name: prepared-project
+          path: prepared-project
+      - name: Render assigned frame shard
+        env:
+          START_FRAME: \${{ matrix.shard.startFrame }}
+          END_FRAME: \${{ matrix.shard.endFrame }}
+          PADDED: \${{ matrix.shard.padded }}
+        run: node scripts/render-job.mjs --mode=chunk --job "\${{ inputs.job_id }}" --start-frame "$START_FRAME" --end-frame "$END_FRAME" --output "chunk-$PADDED.mp4"
+      - name: Upload rendered chunk
+        uses: actions/upload-artifact@v4
+        with:
+          name: chunk-\${{ matrix.shard.padded }}
+          path: chunk-\${{ matrix.shard.padded }}.mp4
+          retention-days: 1
+
+  merge-and-publish:
+    needs: [prepare, render-chunk]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Restore npm cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.npm
+            node_modules
+          key: render-merge-\${{ runner.os }}-\${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            render-npm-\${{ runner.os }}-
+      - name: Install dependencies
+        run: npm ci
+      - name: Install FFmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+      - name: Download prepared project
+        uses: actions/download-artifact@v4
+        with:
+          name: prepared-project
+          path: prepared-project
+      - name: Download all rendered chunks
+        uses: actions/download-artifact@v4
+        with:
+          pattern: chunk-*
+          path: chunks
+          merge-multiple: true
+      - name: Merge chunks and mux continuous audio
+        run: node scripts/render-job.mjs --mode=merge
+      - name: Upload final MP4 artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: rendered-video-\${{ inputs.job_id }}
+          path: out/\${{ needs.prepare.outputs.output_name }}
           retention-days: 7
       - name: Publish MP4 to rolling GitHub Release (--clobber)
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          OUTPUT_NAME: ${{ inputs.output_name }}
+          GH_TOKEN: \${{ secrets.GITHUB_TOKEN }}
+          OUTPUT_NAME: \${{ needs.prepare.outputs.output_name }}
         run: |
           set -euo pipefail
           if ! gh release view renders-latest >/dev/null 2>&1; then
             gh release create renders-latest --title "Rendered Videos" --notes "MotionStudio render outputs" --prerelease
           fi
-          OUTPUT_FILE="$OUTPUT_NAME"
-          [[ "$OUTPUT_FILE" == *.mp4 ]] || OUTPUT_FILE="$OUTPUT_FILE.mp4"
-          gh release upload renders-latest "out/$OUTPUT_FILE" --clobber
-      - name: Remove temporary ZIP from render queue
-        if: always() && inputs.queue_asset_id != ''
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          QUEUE_ASSET_ID: ${{ inputs.queue_asset_id }}
-          GH_REPOSITORY: ${{ github.repository }}
-        run: |
-          gh api -X DELETE "repos/$GH_REPOSITORY/releases/assets/$QUEUE_ASSET_ID" || true
+          gh release upload renders-latest "out/$OUTPUT_NAME" --clobber

@@ -5,11 +5,14 @@ import { bundle } from '@remotion/bundler';
 import { renderMedia, selectComposition } from '@remotion/renderer';
 
 function getArg(flag, fallback) {
+  const inline = process.argv.find((value) => value.startsWith(flag + '='));
+  if (inline) return inline.slice(flag.length + 1);
   const idx = process.argv.indexOf(flag);
   return idx !== -1 && process.argv[idx + 1] ? process.argv[idx + 1] : fallback;
 }
 
-const jobId = getArg('--job', 'demo');
+const mode = getArg('--mode', 'single');
+const jobId = getArg('--job', process.env.INPUT_JOB_ID || 'demo');
 const aspect = getArg('--aspect', '9:16');
 const requestedStyleId = getArg('--style', process.env.INPUT_STYLE_ID || process.env.STYLE_ID || '');
 const requestedOutputName = getArg('--output-name', process.env.OUTPUT_NAME || 'MotionStudio');
@@ -116,106 +119,167 @@ for (const line of lines) {
 }
 const maxSceneEndSec = scenes.reduce((max, scene) => Math.max(max, scene.end || 0), 0);
 
+const fps = 30;
 const publicDir = path.resolve('public');
-fs.mkdirSync(publicDir, { recursive: true });
-const mediaManifest = {};
-const mediaDir = path.join(projectRoot, 'media');
-const targetMediaDir = path.join(publicDir, 'job-media');
-fs.rmSync(targetMediaDir, { recursive: true, force: true });
-fs.mkdirSync(targetMediaDir, { recursive: true });
-const mediaFiles = [];
-const walkFiles = (dir) => {
-  if (!fs.existsSync(dir)) return;
-  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-    const full = path.join(dir, entry.name);
-    if (entry.isDirectory()) walkFiles(full);
-    else if (entry.isFile()) mediaFiles.push(full);
-  }
-};
-walkFiles(mediaDir);
-for (const source of mediaFiles) {
-  const relative = path.relative(mediaDir, source);
-  const target = path.join(targetMediaDir, relative);
-  fs.mkdirSync(path.dirname(target), { recursive: true });
-  fs.copyFileSync(source, target);
-}
-for (const scene of scenes) {
-  if (!scene.mediaPath) continue;
-  const normalized = scene.mediaPath.replace(/^media\//i, '').replace(/^\/+/, '');
-  const source = path.resolve(mediaDir, normalized);
-  if (!source.startsWith(path.resolve(mediaDir) + path.sep) || !fs.existsSync(source)) continue;
-  const relative = path.relative(mediaDir, source).split(path.sep).join('/');
-  const ext = path.extname(source).toLowerCase();
-  mediaManifest[scene.id] = {
-    type: ['.mp4', '.webm'].includes(ext) ? 'video' : 'image',
-    file: `job-media/${relative}`,
-  };
-}
-for (const source of mediaFiles) {
-  const ext = path.extname(source).toLowerCase();
-  if (!['.jpg', '.jpeg', '.png', '.webp', '.mp4', '.webm'].includes(ext)) continue;
-  const base = path.basename(source, ext).toUpperCase();
-  if (/^S\d+$/.test(base) && !mediaManifest[base]) {
-    mediaManifest[base] = { type: ['.mp4', '.webm'].includes(ext) ? 'video' : 'image', file: `job-media/${path.relative(mediaDir, source).split(path.sep).join('/')}` };
-  }
-}
-
-function convertToMp3(source, target) {
-  if (path.extname(source).toLowerCase() === '.mp3') fs.copyFileSync(source, target);
-  else execFileSync('ffmpeg', ['-y', '-i', source, '-vn', '-codec:a', 'libmp3lame', '-q:a', '2', target], { stdio: 'inherit' });
-}
-let audioSrc;
-const audioFile = findNamedFile(projectRoot, (name) => /^audio\./i.test(name));
-if (audioFile) {
-  audioSrc = 'job-audio.mp3';
-  convertToMp3(audioFile, path.join(publicDir, audioSrc));
-}
-let bgmSrc;
-const bgmFile = findNamedFile(projectRoot, (name) => /^bgm\./i.test(name));
-if (bgmFile) {
-  bgmSrc = 'job-bgm.mp3';
-  convertToMp3(bgmFile, path.join(publicDir, bgmSrc));
-}
-
-let realDurationSec = 0;
-if (audioFile) {
-  try {
-    realDurationSec = Number(execFileSync('ffprobe', [
-      '-v', 'error', '-show_entries', 'format=duration', '-of', 'default=noprint_wrappers=1:nokey=1', audioFile,
-    ], { encoding: 'utf8' }).trim());
-  } catch (error) {
-    console.warn(`ffprobe could not read audio duration: ${error.message}`);
-  }
-}
-if (!Number.isFinite(realDurationSec) || realDurationSec <= 0) realDurationSec = maxSceneEndSec;
-if (!Number.isFinite(realDurationSec) || realDurationSec <= 0) realDurationSec = 5;
-const durationInFrames = Math.max(150, Math.ceil(realDurationSec * 30));
-scenes.sort((a, b) => a.start - b.start);
-scenes.forEach((scene, index) => {
-  scene.end = index < scenes.length - 1 ? scenes[index + 1].start : realDurationSec;
-});
-
-console.log(`Parsed scenes: ${scenes.length}, SRT words: ${srtWords}, Media files: ${mediaFiles.length}, Audio duration: ${realDurationSec.toFixed(2)}s`);
-
+const preparedDir = path.resolve('prepared-project');
 const outDir = path.resolve('out');
-fs.mkdirSync(outDir, { recursive: true });
-const outputLocation = path.join(outDir, safeOutputName + '.mp4');
-const enableSfx = fs.existsSync(path.join(publicDir, 'sfx', 'whoosh.wav'));
-console.log(`Bundling Remotion project for job="${jobId}" (${compositionId}, style="${styleId}", sfx=${enableSfx})...`);
-
-const bundleLocation = await bundle({ entryPoint: path.resolve('src/remotion/index.ts') });
-const inputProps = { rawLoom, styleId, audioSrc, bgmSrc, mediaManifest, enableSfx, showCaptions, totalDurationSec: realDurationSec };
-const composition = await selectComposition({ serveUrl: bundleLocation, id: compositionId, inputProps });
-const renderComposition = { ...composition, durationInFrames };
-console.log(`Rendering ${durationInFrames} frames (${realDurationSec.toFixed(2)}s) to ${outputLocation}...`);
-
-await renderMedia({
-  composition: renderComposition,
-  serveUrl: bundleLocation,
-  codec: 'h264',
-  pixelFormat: 'yuv420p',
-  outputLocation,
-  inputProps,
-});
-
-console.log(`Done! Video saved to ${outputLocation}`);
+const chunkDir = path.resolve('chunks');
+fs.mkdirSync(publicDir,{recursive:true});
+fs.mkdirSync(outDir,{recursive:true});
+function convertToMp3(source,target) {
+  if(path.extname(source).toLowerCase()==='.mp3') fs.copyFileSync(source,target);
+  else execFileSync('ffmpeg',['-y','-i',source,'-vn','-codec:a','libmp3lame','-q:a','2',target],{stdio:'inherit'});
+}
+function probeDuration(file) {
+  try { return Number(execFileSync('ffprobe',['-v','error','-show_entries','format=duration','-of','default=noprint_wrappers=1:nokey=1',file],{encoding:'utf8'}).trim()); }
+  catch(error) { console.warn('ffprobe duration: '+error.message); return 0; }
+}
+function walkFiles(dir) {
+  const found=[];
+  if(!fs.existsSync(dir)) return found;
+  for(const entry of fs.readdirSync(dir,{withFileTypes:true})) {
+    const full=path.join(dir,entry.name);
+    if(entry.isDirectory()) found.push(...walkFiles(full));
+    else if(entry.isFile()) found.push(full);
+  }
+  return found;
+}
+function emitOutput(key,value) {
+  const line=key+'='+String(value).replace(/\r?\n/g,'');
+  if(process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT,line+'\n');
+  else console.log(line);
+}
+function normalizeScenes(durationSec) {
+  scenes.sort((a,b)=>a.start-b.start);
+  return scenes.map((scene,index)=>({...scene,end:index<scenes.length-1?scenes[index+1].start:durationSec}));
+}
+function prepareProject() {
+  const audioFile=findNamedFile(projectRoot,name=>/^audio\./i.test(name));
+  const bgmFile=findNamedFile(projectRoot,name=>/^bgm\./i.test(name));
+  let durationSec=audioFile?probeDuration(audioFile):0;
+  if(!Number.isFinite(durationSec)||durationSec<=0) durationSec=maxSceneEndSec;
+  if(!Number.isFinite(durationSec)||durationSec<=0) durationSec=5;
+  const totalFrames=Math.max(1,Math.ceil(durationSec*fps));
+  const normalizedScenes=normalizeScenes(durationSec);
+  fs.rmSync(preparedDir,{recursive:true,force:true});
+  fs.mkdirSync(path.join(preparedDir,'media'),{recursive:true});
+  const mediaDir=path.join(projectRoot,'media');
+  const mediaFiles=walkFiles(mediaDir);
+  const mediaManifest={};
+  for(const source of mediaFiles) {
+    const relative=path.relative(mediaDir,source);
+    const target=path.join(preparedDir,'media',relative);
+    fs.mkdirSync(path.dirname(target),{recursive:true});
+    fs.copyFileSync(source,target);
+  }
+  for(const scene of normalizedScenes) {
+    if(!scene.mediaPath) continue;
+    const relativeName=scene.mediaPath.replace(/^media\//i,'').replace(/^\/+/,'');
+    const source=path.resolve(mediaDir,relativeName);
+    if(!source.startsWith(path.resolve(mediaDir)+path.sep)||!fs.existsSync(source)) continue;
+    const relative=path.relative(mediaDir,source).split(path.sep).join('/');
+    const ext=path.extname(source).toLowerCase();
+    mediaManifest[scene.id]={type:['.mp4','.webm'].includes(ext)?'video':'image',file:'job-media/'+relative};
+  }
+  for(const source of mediaFiles) {
+    const ext=path.extname(source).toLowerCase();
+    if(!['.jpg','.jpeg','.png','.webp','.mp4','.webm'].includes(ext)) continue;
+    const base=path.basename(source,ext).toUpperCase();
+    if(/^S\d+$/.test(base)&&!mediaManifest[base]) {
+      mediaManifest[base]={type:['.mp4','.webm'].includes(ext)?'video':'image',file:'job-media/'+path.relative(mediaDir,source).split(path.sep).join('/')};
+    }
+  }
+  let audioSrc;
+  if(audioFile) { convertToMp3(audioFile,path.join(preparedDir,'audio.mp3')); audioSrc='job-audio.mp3'; }
+  let bgmSrc;
+  if(bgmFile) { convertToMp3(bgmFile,path.join(preparedDir,'bgm.mp3')); bgmSrc='job-bgm.mp3'; }
+  const totalChunks=Math.min(10,Math.max(1,Math.ceil(totalFrames/90)));
+  const props={
+    rawLoom,styleId,audioSrc,bgmSrc,mediaManifest,enableSfx:true,showCaptions,
+    totalDurationSec:durationSec,aspectRatio:aspect,compositionId:aspect==='16:9'?'Main-16x9':'Main-9x16',
+    fps,totalFrames,durationSec,normalizedScenes,totalChunks,outputName:safeOutputName+'.mp4',
+  };
+  fs.writeFileSync(path.join(preparedDir,'render-props.json'),JSON.stringify(props,null,2));
+  const matrix=Array.from({length:totalChunks},(_,index)=>({
+    index,padded:String(index).padStart(2,'0'),
+    startFrame:Math.floor(totalFrames*index/totalChunks),
+    endFrame:Math.floor(totalFrames*(index+1)/totalChunks)-1,
+  }));
+  emitOutput('matrix_json',JSON.stringify(matrix));
+  emitOutput('total_chunks',totalChunks);
+  emitOutput('total_frames',totalFrames);
+  emitOutput('output_name',props.outputName);
+  console.log('Prepared '+totalFrames+' frames in '+totalChunks+' contiguous chunks; '+normalizedScenes.length+' scenes; '+mediaFiles.length+' media files.');
+  return props;
+}
+function loadPrepared() {
+  const propsPath=path.join(preparedDir,'render-props.json');
+  if(!fs.existsSync(propsPath)) throw new Error('prepared-project/render-props.json is missing');
+  const props=JSON.parse(fs.readFileSync(propsPath,'utf8'));
+  const sourceMedia=path.join(preparedDir,'media');
+  const targetMedia=path.join(publicDir,'job-media');
+  fs.rmSync(targetMedia,{recursive:true,force:true});
+  if(fs.existsSync(sourceMedia)) fs.cpSync(sourceMedia,targetMedia,{recursive:true});
+  for(const [sourceName,targetName] of [['audio.mp3','job-audio.mp3'],['bgm.mp3','job-bgm.mp3']]) {
+    const source=path.join(preparedDir,sourceName);
+    if(fs.existsSync(source)) fs.copyFileSync(source,path.join(publicDir,targetName));
+  }
+  return props;
+}
+async function renderFrames(props,startFrame,endFrame,outputLocation,muted) {
+  const inputProps={
+    rawLoom:props.rawLoom,styleId:props.styleId,audioSrc:props.audioSrc,bgmSrc:props.bgmSrc,
+    mediaManifest:props.mediaManifest||{},enableSfx:props.enableSfx!==false,
+    showCaptions:props.showCaptions!==false,totalDurationSec:props.totalDurationSec,
+  };
+  const serveUrl=await bundle({entryPoint:path.resolve('src/remotion/index.ts')});
+  const selected=await selectComposition({serveUrl,id:props.compositionId,inputProps});
+  const composition={...selected,durationInFrames:props.totalFrames};
+  fs.mkdirSync(path.dirname(path.resolve(outputLocation)),{recursive:true});
+  await renderMedia({
+    composition,serveUrl,codec:'h264',pixelFormat:'yuv420p',
+    outputLocation:path.resolve(outputLocation),inputProps,frames:[startFrame,endFrame],muted,
+  });
+}
+function mergeChunks(props) {
+  const chunks=walkFiles(chunkDir).filter(file=>/^chunk-\d+\.mp4$/i.test(path.basename(file)))
+    .sort((a,b)=>Number(path.basename(a).match(/\d+/)[0])-Number(path.basename(b).match(/\d+/)[0]));
+  if(chunks.length!==props.totalChunks) throw new Error('Expected '+props.totalChunks+' chunks but found '+chunks.length);
+  const concatPath=path.resolve('chunks.txt');
+  fs.writeFileSync(concatPath,chunks.map(file=>"file '"+path.resolve(file).replace(/'/g,"'\\''")+"'").join('\n')+'\n');
+  const silentVideo=path.resolve('merged-video-only.mp4');
+  execFileSync('ffmpeg',['-y','-f','concat','-safe','0','-i',concatPath,'-c','copy',silentVideo],{stdio:'inherit'});
+  const finalPath=path.join(outDir,props.outputName||'MotionStudio.mp4');
+  const voice=path.join(preparedDir,'audio.mp3');
+  const bgm=path.join(preparedDir,'bgm.mp3');
+  const args=['-y','-i',silentVideo];
+  if(fs.existsSync(voice)) {
+    args.push('-i',voice);
+    if(fs.existsSync(bgm)) args.push('-stream_loop','-1','-i',bgm,'-filter_complex','[1:a]volume=1.0[voice];[2:a]volume=0.18[bgm];[voice][bgm]amix=inputs=2:duration=first:dropout_transition=0[aout]','-map','0:v:0','-map','[aout]');
+    else args.push('-map','0:v:0','-map','1:a:0');
+  } else if(fs.existsSync(bgm)) args.push('-stream_loop','-1','-i',bgm,'-map','0:v:0','-map','1:a:0');
+  else args.push('-map','0:v:0');
+  args.push('-c:v','copy');
+  if(fs.existsSync(voice)||fs.existsSync(bgm)) args.push('-c:a','aac','-b:a','192k');
+  args.push('-movflags','+faststart','-shortest',finalPath);
+  execFileSync('ffmpeg',args,{stdio:'inherit'});
+  console.log('Final MP4: '+finalPath);
+}
+if(mode==='prepare') {
+  prepareProject();
+} else if(mode==='chunk') {
+  const props=loadPrepared();
+  const startFrame=Number(getArg('--start-frame','0'));
+  const endFrame=Number(getArg('--end-frame',String(props.totalFrames-1)));
+  const output=getArg('--output','chunk-00.mp4');
+  if(!Number.isInteger(startFrame)||!Number.isInteger(endFrame)||startFrame<0||endFrame<startFrame||endFrame>=props.totalFrames) throw new Error('Invalid frame range '+startFrame+'..'+endFrame);
+  await renderFrames(props,startFrame,endFrame,output,true);
+} else if(mode==='merge') {
+  mergeChunks(loadPrepared());
+} else if(mode==='single') {
+  const props=prepareProject();
+  loadPrepared();
+  await renderFrames(props,0,props.totalFrames-1,path.join(outDir,props.outputName),false);
+} else {
+  throw new Error('Unknown render mode: '+mode);
+}

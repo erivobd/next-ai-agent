@@ -792,7 +792,7 @@ fun GuideScreen(selectedStyleId: String, onSelectStyle: (String) -> Unit, onCopy
 }
 
 @Composable
-fun SettingsScreen(version:String,aspectRatio:String,showCaptions:Boolean,onAspectRatioChange:(String)->Unit,onCaptionsChange:(Boolean)->Unit,onCheckUpdates:()->Unit,onClearCache:()->Unit,darkTheme:Boolean,englishUi:Boolean,onDarkThemeChange:(Boolean)->Unit,onEnglishUiChange:(Boolean)->Unit){
+fun SettingsScreen(version:String,aspectRatio:String,showCaptions:Boolean,onAspectRatioChange:(String)->Unit,onCaptionsChange:(Boolean)->Unit,onCheckUpdates:()->Unit,updateStatus:String,isCheckingUpdates:Boolean,onClearCache:()->Unit,darkTheme:Boolean,englishUi:Boolean,onDarkThemeChange:(Boolean)->Unit,onEnglishUiChange:(Boolean)->Unit){
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
         Text(if(englishUi) "Settings" else "সেটিংস", color=Color(0xFFF5F7F4), fontSize=24.sp, fontWeight=FontWeight.Black)
         Card(colors=CardDefaults.cardColors(containerColor=ForestSurface),border=BorderStroke(1.dp,ForestBorder),shape=RoundedCornerShape(16.dp)){
@@ -807,7 +807,8 @@ fun SettingsScreen(version:String,aspectRatio:String,showCaptions:Boolean,onAspe
                 Divider(color=Color(0xFF272C28))
                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text("ভাষা (Language)",color=Color(0xFFF5F7F4),fontWeight=FontWeight.Bold);Text(if(englishUi)"English" else "বাংলা",color=MutedMint,fontSize=11.sp)};Switch(checked=englishUi,onCheckedChange=onEnglishUiChange)}
                 Divider(color=Color(0xFF272C28))
-                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text("অ্যাপ ভার্সন (App Version)",color=Color(0xFFF5F7F4),fontWeight=FontWeight.Bold);Text("v$version",color=MutedMint,fontSize=11.sp)};Button(onClick=onCheckUpdates,shape=CircleShape,colors=ButtonDefaults.buttonColors(containerColor=NeonLime,contentColor=Color(0xFF10150A))){Text("চেক করো",fontWeight=FontWeight.Black)}}
+                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text("অ্যাপ ভার্সন (App Version)",color=Color(0xFFF5F7F4),fontWeight=FontWeight.Bold);Text("v$version",color=MutedMint,fontSize=11.sp)};Button(onClick=onCheckUpdates,enabled=!isCheckingUpdates,shape=CircleShape,colors=ButtonDefaults.buttonColors(containerColor=NeonLime,contentColor=Color(0xFF10150A))){if(isCheckingUpdates) CircularProgressIndicator(Modifier.size(16.dp),strokeWidth=2.dp,color=Color(0xFF10150A)) else Text("চেক করো",fontWeight=FontWeight.Black)}}
+                Text(updateStatus,color=if(updateStatus.contains("পাওয়া গেছে")) NeonLime else MutedMint,fontSize=11.sp,lineHeight=17.sp)
             }
         }
     }

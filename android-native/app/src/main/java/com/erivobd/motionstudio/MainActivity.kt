@@ -92,6 +92,7 @@ fun MotionStudioApp(activity: MainActivity) {
     var tab by remember { mutableIntStateOf(0) }
     var galleryRefreshKey by remember { mutableIntStateOf(0) }
     var libraryVideoCount by remember { mutableIntStateOf(0) }
+    var theaterPreview by remember { mutableStateOf<RenderedVideo?>(null) }
     var styleId by remember { mutableStateOf(StudioCatalog.styles.firstOrNull()?.id ?: "bizgist-editorial") }
     val settingsPrefs = remember { runCatching { context.getSharedPreferences("motionstudio_settings", android.content.Context.MODE_PRIVATE) }.getOrNull() }
     var showCaptions by remember(settingsPrefs) {
@@ -284,6 +285,7 @@ fun MotionStudioApp(activity: MainActivity) {
     }
 
 
+    Box(Modifier.fillMaxSize()) {
     Scaffold(
         containerColor = ForestBg,
         topBar = {
@@ -382,8 +384,8 @@ fun MotionStudioApp(activity: MainActivity) {
                         onGoLibrary = { tab = 2; galleryRefreshKey++ },
                         onRenderFinished = { galleryRefreshKey++ }
                     )
-                    1 -> LiveRenderScreen(isRendering, renderProgress, renderStageLabel, completedVideo?.name ?: originalZipName.substringBeforeLast(".") + ".mp4", renderError, completedVideo, { tab = 0 }, { tab = 0 }, { completedVideo = null; renderError = null; selectedZipUri = null; sourceZipFile = null; originalZipName = "MotionStudio.zip"; tab = 0 }, { video -> runCatching { context.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(video.downloadUrl), "video/mp4")) } }, { video -> CloudRenderer.downloadMp4ToDevice(context, video.downloadUrl, video.name) })
-                    2 -> LibraryScreen(galleryRefreshKey, onVideoCountChange = { libraryVideoCount = it }, isRendering = isRendering, activeName = originalZipName.substringBeforeLast(".") + ".mp4")
+                    1 -> LiveRenderScreen(isRendering, renderProgress, renderStageLabel, completedVideo?.name ?: originalZipName.substringBeforeLast(".") + ".mp4", renderError, completedVideo, { tab = 0 }, { tab = 0 }, { completedVideo = null; renderError = null; selectedZipUri = null; sourceZipFile = null; originalZipName = "MotionStudio.zip"; tab = 0 }, { video -> theaterPreview = video }, { video -> CloudRenderer.downloadMp4ToDevice(context, video.downloadUrl, video.name) })
+                    2 -> LibraryScreen(galleryRefreshKey, onVideoCountChange = { libraryVideoCount = it }, isRendering = isRendering, activeName = originalZipName.substringBeforeLast(".") + ".mp4", onPreviewVideo = { theaterPreview = it })
                     4 -> CreateScreen(duration, selectedStyle, ratio, script, loom, parsed, { loom = it; sourceZipFile = null; selectedZipUri = null; projectBaseName = "MotionStudio"; originalZipName = "MotionStudio.zip" }) { tab = 0 }
                     else -> SettingsScreen(
                         version = BuildConfig.VERSION_NAME,
@@ -409,5 +411,9 @@ fun MotionStudioApp(activity: MainActivity) {
                 }
             }
         }
+    }
+    if (theaterPreview != null) {
+        OnlineVideoPreviewOverlay(video = theaterPreview!!, onDismiss = { theaterPreview = null })
+    }
     }
 }

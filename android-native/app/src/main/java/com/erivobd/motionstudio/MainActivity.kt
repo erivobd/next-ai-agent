@@ -226,6 +226,7 @@ fun MotionStudioApp(activity: MainActivity) {
         if (uri != null) scope.launch {
             ZipProjectImporter.importZip(context, uri).onSuccess { imported ->
                 selectedZipUri = uri.toString()
+                autoStartRequested = true
                 completedVideo = null
                 renderError = null
                 loom = imported.loomText
@@ -384,7 +385,7 @@ fun MotionStudioApp(activity: MainActivity) {
                         sourceZipFile = sourceZipFile,
                         bgmFile = bgmFile,
                         mediaFiles = mediaFiles,
-                        onPickZip = { autoStartRequested = true; zipPicker.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) },
+                        onPickZip = { zipPicker.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) },
                         onGoPrompt = { tab = 3 },
                         onRenderStarted = { tab = 1 },
                         onGoLibrary = { tab = 2; galleryRefreshKey++ },
@@ -399,7 +400,7 @@ fun MotionStudioApp(activity: MainActivity) {
                         isRendering, renderProgress, renderStageLabel,
                         completedVideo?.name ?: originalZipName.substringBeforeLast(".") + ".mp4",
                         renderError, completedVideo, workerProgress,
-                        { tab = 0 }, { autoStartRequested = true; tab = 0; zipPicker.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) },
+                        { tab = 0 }, { tab = 0; zipPicker.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) },
                         { completedVideo = null; renderError = null; selectedZipUri = null; sourceZipFile = null; originalZipName = "MotionStudio.zip"; tab = 0 },
                         { video -> theaterPreview = video },
                         { video -> CloudRenderer.downloadMp4ToDevice(context, video.downloadUrl, video.name) },

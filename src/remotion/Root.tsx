@@ -13,12 +13,12 @@ const DEFAULT_LOOM = `@SRT
 S1 00:00.0-00:03.0 X401 kicker="আজকের বিষয়" title="সকালে *উঠতে* পারেন না?" stamp="সত্যি ঘটনা"
 @END`;
 
-const FPS = 30;
-
+const DEFAULT_FPS = 30;
 const calcMeta = ({ props }: { props: MainVideoProps }) => {
   const parsed = props.project || parseLoomBundle(props.rawLoom || DEFAULT_LOOM);
-  const durationInFrames = Math.max(30, Math.ceil(parsed.durationSec * FPS));
-  return { durationInFrames, fps: FPS };
+  const fps = props.fps === 24 ? 24 : 30;
+  const durationInFrames = Math.max(fps, Math.ceil(parsed.durationSec * fps));
+  return { durationInFrames, fps };
 };
 
 export const RemotionRoot: React.FC = () => {
@@ -28,7 +28,7 @@ export const RemotionRoot: React.FC = () => {
         id="Main-9x16"
         component={MainVideo}
         durationInFrames={90}
-        fps={FPS}
+        fps={DEFAULT_FPS}
         width={1080}
         height={1920}
         defaultProps={{ rawLoom: DEFAULT_LOOM, styleId: 'poster-collage' }}

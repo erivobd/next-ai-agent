@@ -91,7 +91,8 @@ fun MotionStudioApp(activity: MainActivity) {
     val tabStateHolder = rememberSaveableStateHolder()
     var tab by remember { mutableIntStateOf(0) }
     var galleryRefreshKey by remember { mutableIntStateOf(0) }
-    var libraryVideoCount by remember { mutableIntStateOf(0) }\n    var workerProgress by remember { mutableStateOf<List<WorkerRenderProgress>>(emptyList()) }
+    var libraryVideoCount by remember { mutableIntStateOf(0) }
+    var workerProgress by remember { mutableStateOf<List<WorkerRenderProgress>>(emptyList()) }
     var theaterPreview by remember { mutableStateOf<RenderedVideo?>(null) }
     val settingsPrefs = remember { runCatching { context.getSharedPreferences("motionstudio_settings", android.content.Context.MODE_PRIVATE) }.getOrNull() }
     var styleId by remember(settingsPrefs) { mutableStateOf(runCatching { settingsPrefs?.getString("selected_style_id", "bizgist-editorial") ?: "bizgist-editorial" }.getOrDefault("bizgist-editorial")) }

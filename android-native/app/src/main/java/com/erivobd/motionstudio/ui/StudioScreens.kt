@@ -421,7 +421,8 @@ fun LibraryScreen(refreshKey: Int, onVideoCountChange: (Int) -> Unit = {}, isRen
             Card(colors = CardDefaults.cardColors(containerColor = ForestSurface), border = BorderStroke(1.dp, ForestBorder), shape = RoundedCornerShape(18.dp)) {
                 Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text("COMPLETED", color = NeonLime, fontWeight = FontWeight.Black, fontSize = 9.sp)
                             Text(video.name, color = Color.White, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis, fontSize = 13.sp)
                             Text(String.format(Locale.US, "%.2f MB • %s", video.sizeMb, video.updatedAt.replace("T", " ").substringBefore(".")), color = MutedMint, fontSize = 11.sp)
                         }

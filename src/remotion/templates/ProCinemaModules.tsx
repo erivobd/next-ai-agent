@@ -75,10 +75,10 @@ const BeforeAfter: React.FC<{data:Data}> = ({data}) => {
 };
 
 const TimelineCounter: React.FC<{data:Data}> = ({data}) => {
- const f=useCurrentFrame(),c=useVideoConfig(),events=arr<{year?:string|number;label?:string}>(data.events),p=reveal(f,c.fps,4),target=Number(data.value??0),count=Math.round(interpolate(f,[0,c.fps*2],[0,Number.isFinite(target)?target:0],{extrapolateRight:'clamp',easing:ease}));
+ const f=useCurrentFrame(),c=useVideoConfig(),events=arr<{year?:string|number;label?:string}>(data.events),p=reveal(f,c.fps,4),target=Number(data.value??0),countProgress=spring({frame:f,fps:c.fps,config:{damping:24,stiffness:58,mass:1}}),count=Math.round((Number.isFinite(target)?target:0)*countProgress);
  return <AbsoluteFill style={{...font,justifyContent:'center',background:'linear-gradient(135deg,#121b27,#080d14)'}}>
   {data.value!==undefined?<div style={{position:'relative',textAlign:'center',marginBottom:'5%',transform:'scale(' +(.9+.1*p)+ ')'}}><div style={{color:'#EAB308',fontSize:'clamp(15px,2vw,28px)',letterSpacing:'.18em'}}>{s(data.label,'একটি গুরুত্বপূর্ণ পরিসংখ্যান')}</div><div style={{fontSize:'clamp(64px,14vw,190px)',fontWeight:900,lineHeight:1.05,textShadow:'0 8px 30px #000'}}>{s(data.prefix)}{count.toLocaleString('en-US')}{s(data.suffix)}</div></div>:null}
-  {events.length>0?<div style={{position:'relative',display:'flex',alignItems:'flex-start',width:'88%',margin:'0 auto'}}><div style={{position:'absolute',top:13,left:0,right:0,height:3,background:'#58606a'}}/>
+  {events.length>0?<div style={{position:'relative',display:'flex',alignItems:'flex-start',width:'88%',margin:'0 auto',transform:'translateX('+(-Math.min(8,f/c.fps*1.2))+'%)'}}><div style={{position:'absolute',top:13,left:0,right:0,height:3,background:'#58606a'}}/>
    {events.slice(0,6).map((e,i)=>{const lit=interpolate(f,[c.fps*.6+i*c.fps*.45,c.fps*1.1+i*c.fps*.45],[0,1],{extrapolateLeft:'clamp',extrapolateRight:'clamp',easing:ease});return <div key={i} style={{position:'relative',flex:1,paddingTop:38,opacity:.35+.65*lit,transform:'translateY('+(1-lit)*12+'px)'}}><div style={{position:'absolute',top:5,left:0,width:18,height:18,borderRadius:'50%',background:lit?'#EAB308':'#7b8490',boxShadow:lit?'0 0 20px #EAB308':'none'}}/><div style={{fontSize:'clamp(16px,2vw,28px)',color:'#EAB308',fontWeight:900}}>{s(e.year)}</div><div style={{fontSize:'clamp(13px,1.5vw,23px)',lineHeight:1.35,paddingRight:8}}>{s(e.label)}</div></div>;})}
   </div>:null}
  </AbsoluteFill>;

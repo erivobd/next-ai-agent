@@ -132,6 +132,7 @@ fun MotionStudioApp(activity: MainActivity) {
     var dismissedUpdateVersion by remember { mutableStateOf<String?>(null) }
     var pendingInstallUpdate by remember { mutableStateOf<ReleaseUpdate?>(null) }
     var isCheckingUpdates by remember { mutableStateOf(false) }
+    var updateStatus by remember { mutableStateOf("আপডেটের অবস্থা এখনো চেক করা হয়নি") }
     var lastUpdateCheckAt by remember { mutableLongStateOf(0L) }
 
     fun downloadRelease(release: ReleaseUpdate) {
@@ -163,15 +164,23 @@ fun MotionStudioApp(activity: MainActivity) {
         }
     }
 
-    fun checkForUpdates(force: Boolean = false) {
+    fun checkForUpdates(force: Boolean = false, showToast: Boolean = false) {
         val now = System.currentTimeMillis()
-        if (isCheckingUpdates || (!force && now - lastUpdateCheckAt < 60_000L)) return
+        if (isCheckingUpdates) {
+            if (showToast) Toast.makeText(context, "আপডেট চেক চলছে...", Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (!force && now - lastUpdateCheckAt < 60_000L) return
         lastUpdateCheckAt = now
         isCheckingUpdates = true
         scope.launch {
-            val found = AppUpdater.checkForUpdate()
-            update = found
+            val result = runCatching { AppUpdater.checkForUpdate() }.getOrElse {
+                UpdateCheckResult(null, "আপডেট চেক করা যায়নি: ${it.localizedMessage ?: "নেটওয়ার্ক সমস্যা"}")
+            }
+            update = result.update
+            updateStatus = result.message
             isCheckingUpdates = false
+            if (showToast) Toast.makeText(context, result.message, Toast.LENGTH_LONG).show()
         }
     }
 
@@ -536,7 +545,9 @@ fun MotionStudioApp(activity: MainActivity) {
                         darkTheme = activity.darkTheme, englishUi = activity.englishUi,
                         onDarkThemeChange = { activity.darkTheme = it; runCatching { settingsPrefs?.edit()?.putBoolean("dark_theme", it)?.apply() } },
                         onEnglishUiChange = { activity.englishUi = it; runCatching { settingsPrefs?.edit()?.putBoolean("english_ui", it)?.apply() } },
-                        onCheckUpdates = { checkForUpdates(force = true); Toast.makeText(context, "আপডেট চেক করা হচ্ছে", Toast.LENGTH_SHORT).show() },
+                        onCheckUpdates = { checkForUpdates(force = true, showToast = true) },
+                        updateStatus = updateStatus,
+                        isCheckingUpdates = isCheckingUpdates,
                         onClearCache = {
                             val clearedMb = runCatching {
                                 val before = context.cacheDir.walkTopDown().filter { it.isFile }.sumOf { it.length() }

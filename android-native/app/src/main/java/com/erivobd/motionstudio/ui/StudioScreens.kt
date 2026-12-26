@@ -216,7 +216,7 @@ fun HomeScreen(
             Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = ForestSurface), border = BorderStroke(1.dp, if (renderError != null) CrimsonAccent else ForestBorder), shape = RoundedCornerShape(14.dp)) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(if (renderError != null) "RENDER FAILED" else if (completedVideo != null) "RENDER COMPLETED" else "RENDER IN PROGRESS", color = if (renderError != null) CrimsonAccent else NeonLime, fontWeight = FontWeight.Black, fontSize = 11.sp)
-                    Text(if (renderError != null) renderError else renderStageLabel, color = Color(0xFFF5F7F4), fontWeight = FontWeight.Bold)
+                    Text(renderError ?: renderStageLabel, color = Color(0xFFF5F7F4), fontWeight = FontWeight.Bold)
                     LinearProgressIndicator(progress = { renderProgress.coerceIn(0,100) / 100f }, modifier = Modifier.fillMaxWidth(), color = NeonLime, trackColor = ForestBorder)
                 }
             }

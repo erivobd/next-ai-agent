@@ -294,10 +294,11 @@ function mergeChunks(props) {
     }
   }
   const filters=[],mixInputs=[];
-  if(voiceIndex>=0) filters.push('['+voiceIndex+':a]aresample=48000,volume=1.0[voice]');
+  if(voiceIndex>=0&&bgmIndex>=0) filters.push('['+voiceIndex+':a]aresample=48000,volume=1.0,asplit=2[voiceMix][voiceSide]');
+  else if(voiceIndex>=0) filters.push('['+voiceIndex+':a]aresample=48000,volume=1.0[voice]');
   if(bgmIndex>=0) filters.push('['+bgmIndex+':a]aresample=48000,volume=0.28[bgmbase]');
-  if(voiceIndex>=0&&bgmIndex>=0) filters.push('[bgmbase][voice]sidechaincompress=threshold=0.035:ratio=5:attack=25:release=350[ducked]');
-  if(voiceIndex>=0) mixInputs.push('[voice]');
+  if(voiceIndex>=0&&bgmIndex>=0) filters.push('[bgmbase][voiceSide]sidechaincompress=threshold=0.035:ratio=5:attack=25:release=350[ducked]');
+  if(voiceIndex>=0) mixInputs.push(bgmIndex>=0?'[voiceMix]':'[voice]');
   if(bgmIndex>=0) mixInputs.push(voiceIndex>=0?'[ducked]':'[bgmbase]');
 
   for(let i=0;i<events.length;i++){

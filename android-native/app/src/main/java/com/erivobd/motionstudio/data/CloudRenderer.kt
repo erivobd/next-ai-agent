@@ -32,7 +32,8 @@ data class RenderedVideo(val assetId: Long, val name: String, val sizeBytes: Lon
     val sizeMb: Double get() = sizeBytes.toDouble() / 1048576.0
 }
 data class RenderQueueJob(val jobId: String, val queueAssetId: Long, val zipUrl: String, val outputName: String, val dispatchStartedMs: Long = 0L)
-data class RenderJobResult(val jobId: String, val video: RenderedVideo?)\ndata class WorkerRenderProgress(val name: String, val percent: Int, val status: String, val failedAt: String? = null)
+data class RenderJobResult(val jobId: String, val video: RenderedVideo?)
+data class WorkerRenderProgress(val name: String, val percent: Int, val status: String, val failedAt: String? = null)
 
 object CloudRenderer {
     @Volatile var lastGalleryError: String? = null

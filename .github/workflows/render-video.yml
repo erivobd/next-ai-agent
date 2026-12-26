@@ -53,10 +53,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - name: Verify preinstalled FFmpeg tools
+      - name: Ensure FFmpeg tools
         run: |
-          command -v ffmpeg
-          command -v ffprobe
+          if ! command -v ffmpeg >/dev/null 2>&1 || ! command -v ffprobe >/dev/null 2>&1; then sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends ffmpeg; fi
       - name: Download queued project ZIP
         if: ${{ inputs.zip_url != '' }}
         env:
@@ -170,10 +169,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - name: Install FFmpeg
+      - name: Ensure FFmpeg tools
         run: |
-          sudo apt-get update
-          sudo apt-get install -y ffmpeg
+          if ! command -v ffmpeg >/dev/null 2>&1 || ! command -v ffprobe >/dev/null 2>&1; then sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends ffmpeg; fi
       - name: Download prepared project
         uses: actions/download-artifact@v4
         with:

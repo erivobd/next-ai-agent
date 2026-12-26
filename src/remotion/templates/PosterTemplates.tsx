@@ -70,7 +70,7 @@ export const PosterSceneRenderer: React.FC<TemplateProps> = ({ templateId, param
       case 'X408': {
         const title = str(params.title, 'আসল সত্য');
         const cover = str(params.cover, 'গোপন তথ্য');
-        const reveal = interpolate(frame, [8, 26], [0, 1], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp' });
+        const reveal = interpolate(frame, [8, 26], [0, 1], { extrapolateLeft: 'clamp', extrapolateRight: 'clamp', easing: Easing.bezier(0.22, 1, 0.36, 1) });
         return (
           <PaperCard rotate={-1.2}>
             <div

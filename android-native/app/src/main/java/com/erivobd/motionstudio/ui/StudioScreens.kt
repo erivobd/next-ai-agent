@@ -94,6 +94,7 @@ fun HomeScreen(
     onGoLibrary: () -> Unit,
     onRenderFinished: () -> Unit,
     onPreview: (RenderedVideo) -> Unit,
+    recentRefreshKey: Int,
     onWorkers: (List<WorkerRenderProgress>) -> Unit
 ) {
     val context = LocalContext.current
@@ -170,15 +171,15 @@ fun HomeScreen(
     }
 
     var recentVideos by remember { mutableStateOf<List<RenderedVideo>>(emptyList()) }
-    LaunchedEffect(Unit) { recentVideos = runCatching { CloudRenderer.fetchRenderedVideos() }.getOrDefault(emptyList()) }
+    LaunchedEffect(recentRefreshKey) { recentVideos = runCatching { CloudRenderer.fetchRenderedVideos().filter { it.assetId > 0L } }.getOrDefault(emptyList()) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = ForestSurface), border = BorderStroke(1.dp, ForestBorder), shape = RoundedCornerShape(16.dp)) {
             Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("CLOUD DOCUMENTARY ENGINE", color = MutedMint, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                 Text("Cloud Render Studio", color = Color(0xFFF5F7F4), fontSize = 30.sp, lineHeight = 36.sp, fontWeight = FontWeight.Black)
                 Text("তোমার প্রজেক্ট ZIP আপলোড করো। ক্লাউডে ভিডিও তৈরি হবে, মূল ফাইলের নামও থাকবে।", color = MutedMint, fontSize = 13.sp, lineHeight = 20.sp)
-                Button(onClick = onPickZip, modifier = Modifier.fillMaxWidth().height(50.dp), shape = CircleShape, colors = ButtonDefaults.buttonColors(containerColor = NeonLime, contentColor = Color(0xFF10150A))) {
-                    Icon(Icons.Rounded.Add, null); Spacer(Modifier.width(7.dp)); Text("+ New Cloud Render", fontWeight = FontWeight.Black)
+                Button(onClick = { if (hasProject) startRender() else onPickZip() }, enabled = !isRendering, modifier = Modifier.fillMaxWidth().height(50.dp), shape = CircleShape, colors = ButtonDefaults.buttonColors(containerColor = NeonLime, contentColor = Color(0xFF10150A))) {
+                    Icon(if (hasProject) Icons.Rounded.PlayArrow else Icons.Rounded.Add, null); Spacer(Modifier.width(7.dp)); Text(if (hasProject) "Start Cloud Render" else "+ New Cloud Render", fontWeight = FontWeight.Black)
                 }
                 if (hasProject) Text("প্রস্তুত ZIP: $originalZipName", color = NeonLime, fontSize = 12.sp, fontWeight = FontWeight.Bold)
             }

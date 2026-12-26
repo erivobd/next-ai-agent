@@ -38,4 +38,4 @@ jobs:
         working-directory: android-native
         env:
           MOTIONSTUDIO_RENDER_TOKEN: ${{ secrets.MOTIONSTUDIO_RENDER_TOKEN }}
-        run: gradle :app:compileReleaseKotlin -PversionName=2.2.1
+        run: gradle :app:compileReleaseKotlin -PversionName=2.4.0

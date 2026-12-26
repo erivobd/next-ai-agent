@@ -409,80 +409,92 @@ object CloudRenderer {
                 } finally { runConn.disconnect() }
                 val runStatus = run.optString("status")
                 val conclusion = run.optString("conclusion")
-                if (runStatus == "completed" && conclusion != "success") {
-                    val failureDetail = runCatching {
-                        val jobsConn = connection("$API/actions/runs/$matchedRunId/jobs", "GET")
-                        val jobs = try {
-                            if (jobsConn.responseCode !in 200..299) throw IOException("Jobs HTTP ${jobsConn.responseCode}")
-                            JSONObject(responseBody(jobsConn)).optJSONArray("jobs")
-                        } finally { jobsConn.disconnect() }
-                        var failedDetail = ""
-                        if (jobs != null) for (jobIndex in 0 until jobs.length()) {
-                            val job = jobs.optJSONObject(jobIndex) ?: continue
-                            val jobConclusion = job.optString("conclusion")
-                            val steps = job.optJSONArray("steps")
-                            if (steps != null) for (stepIndex in 0 until steps.length()) {
-                                val step = steps.optJSONObject(stepIndex) ?: continue
-                                if (step.optString("conclusion") in listOf("failure", "cancelled", "timed_out", "action_required")) {
-                                    failedDetail = "Failed at: " + step.optString("name") + " (" + job.optString("name") + ")"
-                                    break
-                                }
-                            }
-                            if (failedDetail.isNotBlank()) break
-                            if (jobConclusion in listOf("failure", "cancelled", "timed_out", "action_required")) {
-                                failedDetail = "Failed at: " + job.optString("name")
-                                break
-                            }
+                val jobsConn = connection("$API/actions/runs/$matchedRunId/jobs?per_page=30", "GET")
+                val jobs = try {
+                    if (jobsConn.responseCode !in 200..299) throw IOException("Workflow jobs HTTP " + jobsConn.responseCode)
+                    JSONObject(responseBody(jobsConn)).optJSONArray("jobs")
+                } finally { jobsConn.disconnect() }
+                val jobList = buildList {
+                    if (jobs != null) for (jobIndex in 0 until jobs.length()) jobs.optJSONObject(jobIndex)?.let { add(it) }
+                }
+                var failedDetail = ""
+                for (job in jobList) {
+                    val jobName = job.optString("name")
+                    val jobConclusion = job.optString("conclusion")
+                    val failedJob = jobConclusion in listOf("failure", "timed_out", "action_required") ||
+                        (runStatus == "completed" && jobConclusion == "cancelled")
+                    if (!failedJob) continue
+                    val steps = job.optJSONArray("steps")
+                    if (steps != null) for (stepIndex in 0 until steps.length()) {
+                        val step = steps.optJSONObject(stepIndex) ?: continue
+                        if (step.optString("conclusion") in listOf("failure", "timed_out", "action_required")) {
+                            failedDetail = "Failed at: " + step.optString("name") + " (" + jobName + ")"
+                            break
                         }
-                        failedDetail.ifBlank { "GitHub Actions conclusion: $conclusion (run #$matchedRunId)" }
-                    }.getOrElse { "GitHub Actions conclusion: $conclusion (run #$matchedRunId); failure details unavailable: " + it.message.orEmpty() }
+                    }
+                    if (failedDetail.isBlank()) failedDetail = "Failed at: " + jobName
+                    break
+                }
+                if (failedDetail.isNotBlank() || (runStatus == "completed" && conclusion != "success")) {
+                    val detail = failedDetail.ifBlank { "GitHub Actions conclusion: " + conclusion + " (run #" + matchedRunId + ")" }
                     clearActiveJob(context)
-                    val safeDetail = failureDetail.replace(token(), "[REDACTED]")
+                    val safeDetail = detail.replace(token(), "[REDACTED]")
                     onStatus("রেন্ডার সম্পন্ন হয়নি")
                     onProgress(lastPercent, "রেন্ডার ব্যর্থ হয়েছে")
                     throw IllegalStateException(safeDetail)
                 }
                 if (runStatus == "queued") {
-                    lastPercent = maxOf(lastPercent, 30); onProgress(lastPercent, "কিউতে যুক্ত হয়েছে"); onStatus("কিউতে যুক্ত হয়েছে")
+                    lastPercent = maxOf(lastPercent, 12)
+                    onProgress(lastPercent, "GitHub কিউ")
+                    onStatus("GitHub কিউতে যুক্ত হচ্ছে...")
                 } else if (runStatus == "in_progress") {
-                    val jobsConn = connection("$API/actions/runs/$matchedRunId/jobs", "GET")
-                    val steps = try {
-                        if (jobsConn.responseCode !in 200..299) throw IOException("Workflow jobs HTTP ${jobsConn.responseCode}")
-                        JSONObject(responseBody(jobsConn)).optJSONArray("jobs")?.optJSONObject(0)?.optJSONArray("steps")
-                    } finally { jobsConn.disconnect() }
-                    if (steps != null) {
-                        val renderIndex = (0 until steps.length()).firstOrNull { steps.optJSONObject(it)?.optString("name")?.contains("Render MP4", true) == true } ?: steps.length()
-                        val before = (0 until renderIndex).mapNotNull { steps.optJSONObject(it) }
-                        val completed = before.count { it.optString("status") == "completed" }
-                        val prepPercent = 31 + if (before.isEmpty()) 0 else (completed * 24 / before.size)
-                        val renderStep = if (renderIndex < steps.length()) steps.optJSONObject(renderIndex) else null
-                        val stage = renderStep?.optString("status").orEmpty()
-                        when (stage) {
-                            "in_progress" -> {
-                                if (renderStartedMs == 0L) renderStartedMs = parseIsoUtcToMillis(renderStep?.optString("started_at").orEmpty()).takeIf { it > 0 } ?: System.currentTimeMillis()
-                                val elapsed = ((System.currentTimeMillis() - renderStartedMs) / 1000L).coerceAtLeast(0L)
-                                val estimate = maxOf(60L, (audioDurationSec * 2.5).toLong())
-                                val renderPct = 56 + (elapsed * 36 / estimate).toInt().coerceIn(0, 36)
-                                lastPercent = maxOf(lastPercent, renderPct)
-                                onProgress(lastPercent, "ভিডিও রেন্ডার হচ্ছে...")
-                                onStatus("ভিডিও রেন্ডার হচ্ছে...")
+                    val prepareJob = jobList.firstOrNull { it.optString("name").equals("prepare", true) }
+                    val chunkJobs = jobList.filter { it.optString("name").contains("render-chunk", true) }
+                    val mergeJob = jobList.firstOrNull { it.optString("name").contains("merge-and-publish", true) }
+                    when {
+                        prepareJob?.optString("status") == "in_progress" -> {
+                            val steps = prepareJob.optJSONArray("steps")
+                            val stepCount = steps?.length() ?: 0
+                            val completedSteps = if (steps == null) 0 else (0 until steps.length()).count {
+                                steps.optJSONObject(it)?.optString("status") == "completed"
                             }
-                            "completed" -> { lastPercent = maxOf(lastPercent, 95); onProgress(lastPercent, "MP4 প্রকাশ করা হচ্ছে..."); onStatus("MP4 প্রকাশ করা হচ্ছে...") }
-                            else -> {
-                                lastPercent = maxOf(lastPercent, prepPercent.coerceIn(31,55))
-                                val rawActive = before.firstOrNull { it.optString("status") == "in_progress" }?.optString("name").orEmpty()
-                                val active = when {
-                                    rawActive.contains("checkout", true) -> "সোর্স কোড প্রস্তুত হচ্ছে..."
-                                    rawActive.contains("download", true) -> "প্রজেক্ট ZIP ডাউনলোড হচ্ছে..."
-                                    rawActive.contains("install", true) || rawActive.contains("dependency", true) -> "রেন্ডার ডিপেন্ডেন্সি প্রস্তুত হচ্ছে..."
-                                    rawActive.contains("setup", true) -> "রেন্ডার পরিবেশ প্রস্তুত হচ্ছে..."
-                                    rawActive.isNotBlank() -> rawActive
-                                    else -> "রেন্ডার প্রস্তুতি চলছে..."
-                                }
-                                onProgress(lastPercent, active); onStatus(active)
+                            val preparePercent = 15 + if (stepCount == 0) 0 else completedSteps * 9 / stepCount
+                            lastPercent = maxOf(lastPercent, preparePercent.coerceIn(15,24))
+                            onProgress(lastPercent, "GitHub কিউ")
+                            onStatus("প্রজেক্ট প্রস্তুত হচ্ছে...")
+                        }
+                        chunkJobs.isNotEmpty() -> {
+                            val totalChunks = chunkJobs.size
+                            val completedChunks = chunkJobs.count {
+                                it.optString("status") == "completed" && it.optString("conclusion") == "success"
                             }
+                            val workerPercent = 25 + completedChunks * 60 / totalChunks.coerceAtLeast(1)
+                            lastPercent = maxOf(lastPercent, workerPercent.coerceIn(25,85))
+                            val workerStatus = "\${totalChunks}টি ওয়ার্কার কাজ করছে (\${completedChunks}/\${totalChunks} সম্পন্ন)"
+                            onProgress(lastPercent, workerStatus)
+                            onStatus(workerStatus)
+                        }
+                        mergeJob != null -> {
+                            val steps = mergeJob.optJSONArray("steps")
+                            val stepCount = steps?.length() ?: 0
+                            val completedSteps = if (steps == null) 0 else (0 until steps.length()).count {
+                                steps.optJSONObject(it)?.optString("status") == "completed"
+                            }
+                            val mergePercent = 86 + if (stepCount == 0) 0 else completedSteps * 12 / stepCount
+                            lastPercent = maxOf(lastPercent, mergePercent.coerceIn(86,98))
+                            onProgress(lastPercent, "MP4 প্রকাশ")
+                            onStatus("MP4 প্রকাশ করা হচ্ছে...")
+                        }
+                        else -> {
+                            lastPercent = maxOf(lastPercent,15)
+                            onProgress(lastPercent,"GitHub কিউ")
+                            onStatus("ওয়ার্কার প্রস্তুত হচ্ছে...")
                         }
                     }
+                } else if (runStatus == "completed" && conclusion == "success") {
+                    lastPercent = 100
+                    onProgress(100,"রেন্ডার সম্পন্ন")
+                    onStatus("রেন্ডার সম্পন্ন")
                 }
             } catch (error: IOException) {
                 onStatus("নেটওয়ার্ক অপেক্ষা করছে: ${error.message ?: "সংযোগ সমস্যা"}")

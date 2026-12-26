@@ -84,8 +84,14 @@ if (metaPath && fs.existsSync(metaPath)) {
         const match = line.trim().match(/^(S\d+)\s+/i) || line.trim().match(/^(S\d+)\|/i);
         const scene = match ? directives.get(match[1]) : undefined;
         if (!scene) continue;
-        for (const [field, directive] of [['template','TEMPLATE'],['tone','TONE'],['kicker','KICKER'],['archiveLabel','ARCHIVE_LABEL'],['credit','CREDIT']]) {
-          if (scene[field] !== undefined) rebuilt.push('@' + directive + ' ' + String(scene[field]));
+        for (const [field, value, directive] of [
+          ['template', scene.template ?? scene.templateId, 'TEMPLATE'],
+          ['tone', scene.tone, 'TONE'],
+          ['kicker', scene.kicker, 'KICKER'],
+          ['archiveLabel', scene.archiveLabel, 'ARCHIVE_LABEL'],
+          ['credit', scene.credit, 'CREDIT'],
+        ]) {
+          if (value !== undefined) rebuilt.push('@' + directive + ' ' + String(value));
         }
         if (scene.data !== undefined) rebuilt.push('@DATA ' + (typeof scene.data === 'string' ? scene.data : JSON.stringify(scene.data)));
       }

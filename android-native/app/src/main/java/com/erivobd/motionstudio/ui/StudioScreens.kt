@@ -711,20 +711,64 @@ private fun highlight(raw: String, accent: Color) = buildAnnotatedString {
     append(raw.substring(cursor))
 }
 
+
+@Composable
+fun GuideScreen(selectedStyleId: String, onSelectStyle: (String) -> Unit, onCopyFormat: () -> Unit, onPickZip: () -> Unit) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Text("৩ ধাপে ভিডিও", color = Color(0xFFF5F7F4), fontSize = 25.sp, fontWeight = FontWeight.Black)
+        Text("GUIDE & STYLE STUDIO", color = MutedMint, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+        Card(colors = CardDefaults.cardColors(containerColor = ForestSurface), border = BorderStroke(1.dp, ForestBorder), shape = RoundedCornerShape(16.dp)) {
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("STEP 01  •  টেমপ্লেট বেছে নাও", color = NeonLime, fontSize = 12.sp, fontWeight = FontWeight.Black)
+                Text("তোমার ভিডিওর ভিজ্যুয়াল স্টাইল নির্বাচন করো। নির্বাচনটি সংরক্ষিত থাকবে।", color = MutedMint, fontSize = 12.sp)
+                StudioCatalog.styles.chunked(2).forEach { pair ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        pair.forEach { style -> StylePreviewCard(style, style.id == selectedStyleId, { onSelectStyle(style.id) }, Modifier.weight(1f)) }
+                        if (pair.size == 1) Spacer(Modifier.weight(1f))
+                    }
+                }
+            }
+        }
+        Card(colors = CardDefaults.cardColors(containerColor = ForestSurface), border = BorderStroke(1.dp, ForestBorder), shape = RoundedCornerShape(16.dp)) {
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("STEP 02  •  প্রজেক্ট তৈরি করো", color = NeonLime, fontSize = 12.sp, fontWeight = FontWeight.Black)
+                Text("ZIP ফাইলে loom.txt, meta.json, audio.mp3 এবং media/ ফোল্ডার রাখো।", color = Color(0xFFF5F7F4), fontSize = 13.sp, lineHeight = 20.sp)
+                Text("project.zip", color = MutedMint, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                Button(onClick = onCopyFormat, modifier = Modifier.fillMaxWidth(), shape = CircleShape, colors = ButtonDefaults.buttonColors(containerColor = SecondaryPill, contentColor = Color(0xFFF5F7F4))) {
+                    Icon(Icons.Rounded.ContentCopy, null); Spacer(Modifier.width(8.dp)); Text("ফরম্যাট গাইড কপি করো", fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+        Card(colors = CardDefaults.cardColors(containerColor = ForestSurface), border = BorderStroke(1.dp, ForestBorder), shape = RoundedCornerShape(16.dp)) {
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("STEP 03  •  ZIP আপলোড করো", color = NeonLime, fontSize = 12.sp, fontWeight = FontWeight.Black)
+                Text("প্রজেক্ট ZIP বেছে নাও। MotionStudio ক্লাউড রেন্ডার শুরু করবে।", color = MutedMint, fontSize = 12.sp)
+                Button(onClick = onPickZip, modifier = Modifier.fillMaxWidth().height(50.dp), shape = CircleShape, colors = ButtonDefaults.buttonColors(containerColor = NeonLime, contentColor = Color(0xFF10150A))) {
+                    Icon(Icons.Rounded.FolderZip, null); Spacer(Modifier.width(8.dp)); Text("ZIP বেছে রেন্ডার শুরু করো", fontWeight = FontWeight.Black)
+                }
+            }
+        }
+    }
+}
+
 @Composable
 fun SettingsScreen(version:String,aspectRatio:String,showCaptions:Boolean,onAspectRatioChange:(String)->Unit,onCaptionsChange:(Boolean)->Unit,onCheckUpdates:()->Unit,onClearCache:()->Unit,darkTheme:Boolean,englishUi:Boolean,onDarkThemeChange:(Boolean)->Unit,onEnglishUiChange:(Boolean)->Unit){
- Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
-  Text(if(englishUi)"Settings" else "সেটিংস",color=Color.White,fontSize=24.sp,fontWeight=FontWeight.Black)
-  Card(colors=CardDefaults.cardColors(containerColor=ForestSurface),border=BorderStroke(1.dp,ForestBorder),shape=RoundedCornerShape(22.dp)){Column(Modifier.fillMaxWidth().padding(18.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
-   Text("APP VERSION",color=NeonLime,fontSize=10.sp,fontWeight=FontWeight.Black);Text("MotionStudio v$version",color=Color.White,fontSize=17.sp,fontWeight=FontWeight.Bold);Divider(color=ForestBorder)
-   Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text(if(englishUi)"Dark Obsidian / Light" else "ডার্ক অবসিডিয়ান / লাইট",color=Color.White,modifier=Modifier.weight(1f));Switch(checked=darkTheme,onCheckedChange=onDarkThemeChange)}
-   Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text(if(englishUi)"বাংলা / English" else "অ্যাপ ভাষা: বাংলা / English",color=Color.White,modifier=Modifier.weight(1f));Switch(checked=englishUi,onCheckedChange=onEnglishUiChange)}
-   Divider(color=ForestBorder);Text(if(englishUi)"Default aspect ratio" else "ডিফল্ট ভিডিও অনুপাত",color=MutedMint)
-   Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){listOf("16:9","9:16").forEach{v->FilterChip(selected=aspectRatio==v,onClick={onAspectRatioChange(v)},label={Text(v)})}}
-   Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text(if(englishUi)"Captions" else "ক্যাপশন দেখাও",color=Color.White,modifier=Modifier.weight(1f));Switch(checked=showCaptions,onCheckedChange=onCaptionsChange)}
-   Text(if(englishUi)"Cloud: GitHub Actions" else "ক্লাউড: GitHub Actions",color=MutedMint,fontSize=12.sp)
-  }}
-  Button(onClick=onCheckUpdates,modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=NeonLime,contentColor=ForestBg)){Icon(Icons.Rounded.SystemUpdate,null);Spacer(Modifier.width(8.dp));Text(if(englishUi)"Check for updates" else "আপডেট চেক করো")}
-  OutlinedButton(onClick=onClearCache,modifier=Modifier.fillMaxWidth()){Icon(Icons.Rounded.DeleteSweep,null);Spacer(Modifier.width(8.dp));Text(if(englishUi)"Clear cache" else "ক্যাশ ক্লিয়ার করো")}
- }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
+        Text(if(englishUi) "Settings" else "সেটিংস", color=Color(0xFFF5F7F4), fontSize=24.sp, fontWeight=FontWeight.Black)
+        Card(colors=CardDefaults.cardColors(containerColor=ForestSurface),border=BorderStroke(1.dp,ForestBorder),shape=RoundedCornerShape(16.dp)){
+            Column(Modifier.fillMaxWidth().padding(18.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                Text("MOTIONSTUDIO",color=Color(0xFFF5F7F4),fontSize=20.sp,fontWeight=FontWeight.Black)
+                Row(verticalAlignment=Alignment.CenterVertically){Box(Modifier.size(7.dp).clip(CircleShape).background(NeonLime));Text("  GitHub Cloud Engine • ONLINE",color=NeonLime,fontSize=11.sp,fontWeight=FontWeight.Bold)}
+            }
+        }
+        Card(colors=CardDefaults.cardColors(containerColor=ForestSurface),border=BorderStroke(1.dp,ForestBorder),shape=RoundedCornerShape(16.dp)){
+            Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
+                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text("থিম (Theme)",color=Color(0xFFF5F7F4),fontWeight=FontWeight.Bold);Text(if(darkTheme)"Dark Obsidian" else "Light",color=MutedMint,fontSize=11.sp)};Switch(checked=darkTheme,onCheckedChange=onDarkThemeChange)}
+                Divider(color=Color(0xFF272C28))
+                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text("ভাষা (Language)",color=Color(0xFFF5F7F4),fontWeight=FontWeight.Bold);Text(if(englishUi)"English" else "বাংলা",color=MutedMint,fontSize=11.sp)};Switch(checked=englishUi,onCheckedChange=onEnglishUiChange)}
+                Divider(color=Color(0xFF272C28))
+                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text("অ্যাপ ভার্সন (App Version)",color=Color(0xFFF5F7F4),fontWeight=FontWeight.Bold);Text("v$version",color=MutedMint,fontSize=11.sp)};Button(onClick=onCheckUpdates,shape=CircleShape,colors=ButtonDefaults.buttonColors(containerColor=NeonLime,contentColor=Color(0xFF10150A))){Text("চেক করো",fontWeight=FontWeight.Black)}}
+            }
+        }
+    }
 }

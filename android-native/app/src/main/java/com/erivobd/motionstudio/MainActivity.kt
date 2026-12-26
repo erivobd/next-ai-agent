@@ -420,7 +420,107 @@ fun MotionStudioApp(activity: MainActivity) {
                         selectedStyleId = selectedStyle.id,
                         onSelectStyle = { styleId = it },
                         onCopyFormat = {
-                            val format = "project.zip\\n├── loom.txt\\n├── meta.json\\n├── audio.mp3\\n└── media/\\n\\nmeta.json: styleId, aspectRatio, showCaptions\\nloom.txt: MotionStudio Loom project specification"
+                            val format = """
+                            MOTIONSTUDIO PRO CINEMA + BIZGIST • v2.6 PROJECT FORMAT
+                            
+                            ZIP STRUCTURE
+                            project.zip
+                            ├── meta.json
+                            ├── loom.txt
+                            ├── audio.mp3
+                            ├── bgm.mp3              (optional)
+                            └── media/
+                                ├── scene-001.jpg
+                                ├── scene-002.jpg
+                                └── ...              (unique HD images)
+                            
+                            meta.json
+                            {
+                              "styleId": "bizgist-editorial",
+                              "fps": 24,
+                              "aspectRatio": "16:9",
+                              "enableSfx": true,
+                              "language": "bn"
+                            }
+                            
+                            Use fps 24 for cinematic documentary or 30 for standard motion.
+                            Use aspectRatio "16:9" for YouTube landscape or "9:16" for Shorts.
+                            Keep styleId exactly "bizgist-editorial". enableSfx may be false to disable generated SFX.
+                            audio.mp3 must contain clear Bengali narration. Optional bgm.mp3 is automatically looped if needed,
+                            sidechain-ducked under narration, and included in final -14 LUFS broadcast mastering.
+                            
+                            media/
+                            Put unique, relevant, high-quality 16:9 HD images in media/.
+                            Use clean documentary photographs or artwork only: absolutely no watermarks, logos, captions,
+                            embedded text, channel badges, debug labels, or repeated images.
+                            Reference each image by its media/ filename in the matching scene data.
+                            
+                            loom.txt
+                            Write timed scenes in chronological order with ZERO GAPS: each scene's end must equal
+                            the next scene's start. Keep narration timing aligned to the supplied audio.
+                            Begin with @SRT followed by valid subtitle timing/content, then @LOOM and the scene list.
+                            Use the scene syntax supported by MotionStudio Loom; add the directives below to each scene.
+                            
+                            PER-SCENE DIRECTIVES
+                            @TEMPLATE editorial
+                            @TONE white
+                            @KICKER সংক্ষিপ্ত বিভাগ পরিচিতি
+                            @ARCHIVE_LABEL নথি / সাল / স্থান (যেখানে প্রযোজ্য)
+                            @CREDIT সূত্র বা ছবির কৃতিত্ব (যেখানে প্রযোজ্য)
+                            @DATA {"headline":"৩–৬ শব্দের বাংলা শিরোনাম","excerpt":"সংক্ষিপ্ত তথ্য","image":"media/scene-001.jpg"}
+                            
+                            AVAILABLE @TEMPLATE VALUES
+                            editorial
+                            parallax-depth
+                            globe-map
+                            newspaper-highlight
+                            detective-board
+                            timeline-counter
+                            before-after
+                            dot-matrix
+                            comparison-bars
+                            route-map
+                            stamp-debunk
+                            
+                            AVAILABLE @TONE VALUES
+                            white
+                            gold
+                            crimson
+                            
+                            @DATA JSON EXAMPLES (choose fields matching the selected template)
+                            editorial:
+                            {"headline":"হারিয়ে যাওয়া ইতিহাস","excerpt":"সংক্ষিপ্ত ব্যাখ্যা","image":"media/scene-001.jpg"}
+                            parallax-depth:
+                            {"background":"media/scene-001.jpg","foreground":"media/scene-002.png"}
+                            globe-map:
+                            {"from":"ঢাকা","to":"লন্ডন","label":"ঐতিহাসিক যাত্রাপথ"}
+                            newspaper-highlight:
+                            {"headline":"নথিতে উঠে এলো সত্য","excerpt":"মূল তথ্যের বিবরণ","highlightText":"গুরুত্বপূর্ণ তথ্য","image":"media/scene-001.jpg"}
+                            detective-board:
+                            {"nodes":[{"label":"প্রথম সূত্র","image":"media/scene-001.jpg"},{"label":"দ্বিতীয় সূত্র","image":"media/scene-002.jpg"}]}
+                            timeline-counter:
+                            {"events":[{"year":"১৯৭১","label":"ঘটনার শুরু"},{"year":"১৯৭২","label":"পরবর্তী অধ্যায়"}],"value":1971,"suffix":"","label":"ঐতিহাসিক সাল"}
+                            before-after:
+                            {"beforeImage":"media/scene-001.jpg","afterImage":"media/scene-002.jpg","beforeLabel":"আগে","afterLabel":"পরে"}
+                            dot-matrix:
+                            {"headline":"পরিসংখ্যানের চিত্র","value":"৭৫%"}
+                            comparison-bars:
+                            {"headline":"দুই দিকের তুলনা","items":[{"label":"প্রথম","value":65},{"label":"দ্বিতীয়","value":35}]}
+                            route-map:
+                            {"from":"ঢাকা","to":"চট্টগ্রাম","label":"যাত্রাপথ"}
+                            stamp-debunk:
+                            {"headline":"দাবিটির সত্যতা","label":"যাচাই করা তথ্য","excerpt":"প্রমাণভিত্তিক ব্যাখ্যা"}
+                            
+                            EDITORIAL RULES
+                            • Rotate templates across scenes. Never use the same template in two consecutive scenes.
+                            • Keep every headline punchy and natural: 3–6 Bengali words.
+                            • Match @DATA keys to the chosen template; every JSON payload must be valid JSON.
+                            • Use @TONE white, gold, or crimson to suit the scene.
+                            • Keep @KICKER, @ARCHIVE_LABEL and @CREDIT short; omit when not needed.
+                            • Preserve all scene timestamps with zero gaps and no unintended overlaps.
+                            • NEVER render D01, debug overlays, channel-name badges, watermarks, logos, or decorative channel labels.
+                            • Keep visuals cinematic, factual, legible, and documentary-first.
+                            """.trimIndent()
                             val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
                             clipboard.setPrimaryClip(android.content.ClipData.newPlainText("MotionStudio project.zip format", format))
                             Toast.makeText(context, "ZIP ফরম্যাট গাইড কপি হয়েছে", Toast.LENGTH_SHORT).show()

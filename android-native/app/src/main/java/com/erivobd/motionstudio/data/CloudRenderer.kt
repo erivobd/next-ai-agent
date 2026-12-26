@@ -32,7 +32,7 @@ data class RenderedVideo(val assetId: Long, val name: String, val sizeBytes: Lon
     val sizeMb: Double get() = sizeBytes.toDouble() / 1048576.0
 }
 data class RenderQueueJob(val jobId: String, val queueAssetId: Long, val zipUrl: String, val outputName: String, val dispatchStartedMs: Long = 0L)
-data class RenderJobResult(val jobId: String, val video: RenderedVideo?)
+data class RenderJobResult(val jobId: String, val video: RenderedVideo?)\ndata class WorkerRenderProgress(val name: String, val percent: Int, val status: String, val failedAt: String? = null)
 
 object CloudRenderer {
     @Volatile var lastGalleryError: String? = null
@@ -417,6 +417,30 @@ object CloudRenderer {
                 val jobList = buildList {
                     if (jobs != null) for (jobIndex in 0 until jobs.length()) jobs.optJSONObject(jobIndex)?.let { add(it) }
                 }
+                val workerStates = jobList.filter { it.optString("name").contains("render-chunk", true) }.map { job ->
+                    val steps = job.optJSONArray("steps")
+                    val stepCount = steps?.length() ?: 0
+                    val completedSteps = if (steps == null) 0 else (0 until steps.length()).count { steps.optJSONObject(it)?.optString("status") == "completed" }
+                    val inProgress = if (steps == null) 0 else (0 until steps.length()).count { steps.optJSONObject(it)?.optString("status") == "in_progress" }
+                    val conclusion = job.optString("conclusion")
+                    val status = when {
+                        conclusion == "success" -> "100%"
+                        conclusion in listOf("failure", "timed_out", "action_required") -> "Fail"
+                        job.optString("status") == "in_progress" -> "Run"
+                        else -> "Wait"
+                    }
+                    val failedStep = if (steps == null) null else (0 until steps.length()).firstNotNullOfOrNull { index ->
+                        val step = steps.optJSONObject(index) ?: return@firstNotNullOfOrNull null
+                        if (step.optString("conclusion") in listOf("failure", "timed_out", "action_required")) step.optString("name") else null
+                    }
+                    val percent = when (status) {
+                        "100%" -> 100
+                        "Fail" -> 0
+                        else -> if (stepCount == 0) 0 else ((completedSteps + if (inProgress > 0) 0.5 else 0.0) * 100.0 / stepCount).toInt().coerceIn(0, 99)
+                    }
+                    WorkerRenderProgress(job.optString("name"), percent, status, failedStep)
+                }
+                onWorkers(workerStates)
                 var failedDetail = ""
                 for (job in jobList) {
                     val jobName = job.optString("name")
@@ -515,6 +539,35 @@ object CloudRenderer {
             delay(4_000)
         }
         clearActiveJob(context); onStatus("২০ মিনিট পার হয়েছে: MP4 পাওয়া যায়নি"); onProgress(lastPercent, "রেন্ডার সময়সীমা শেষ"); null
+    }
+
+    suspend fun cancelActiveRender(context: Context): Boolean = withContext(Dispatchers.IO) {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val dispatchStartedMs = prefs.getLong(ACTIVE_DISPATCH_STARTED, 0L)
+        if (dispatchStartedMs <= 0L) return@withContext false
+        val runsConnection = connection("$API/actions/workflows/render-video.yml/runs?per_page=10", "GET")
+        val runId = try {
+            if (runsConnection.responseCode !in 200..299) throw IOException("Workflow runs HTTP ${runsConnection.responseCode}")
+            val runs = JSONObject(responseBody(runsConnection)).optJSONArray("workflow_runs")
+            var found = 0L
+            if (runs != null) for (i in 0 until runs.length()) {
+                val run = runs.optJSONObject(i) ?: continue
+                if (parseIsoUtcToMillis(run.optString("created_at")) >= dispatchStartedMs - 20_000L) {
+                    found = run.optLong("id")
+                    break
+                }
+            }
+            found
+        } finally { runsConnection.disconnect() }
+        if (runId <= 0L) return@withContext false
+        val cancel = connection("$API/actions/runs/$runId/cancel", "POST")
+        try {
+            val code = cancel.responseCode
+            val body = responseBody(cancel)
+            if (code !in 200..299 && code != 409) throw IOException("Render cancel HTTP $code $body")
+            clearActiveJob(context)
+            true
+        } finally { cancel.disconnect() }
     }
 
     fun downloadMp4ToDevice(context: Context, url: String, fileName: String): Boolean = try {

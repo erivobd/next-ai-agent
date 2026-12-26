@@ -1,5 +1,5 @@
 import React from 'react';
-import { interpolate, spring, useCurrentFrame, useVideoConfig } from 'remotion';
+import { Easing, interpolate, spring, useCurrentFrame, useVideoConfig } from 'remotion';
 import type { ParamValue } from '../../parser/types';
 import { parseListItem } from '../../parser/loomParser';
 import { DynamicIcon } from './IconResolver';
@@ -153,7 +153,7 @@ export const PosterSceneRenderer: React.FC<TemplateProps> = ({ templateId, param
         const label = str(params.label);
         const progress = interpolate(frame, [4, 34], [0, target], {
           extrapolateLeft: 'clamp',
-          extrapolateRight: 'clamp',
+          extrapolateRight: 'clamp', easing: Easing.bezier(0.22, 1, 0.36, 1),
         });
         return (
           <PaperCard rotate={1.2}>

@@ -1,5 +1,5 @@
 import React from 'react';
-import { AbsoluteFill, interpolate, spring, useCurrentFrame, useVideoConfig } from 'remotion';
+import { Easing, AbsoluteFill, interpolate, spring, useCurrentFrame, useVideoConfig } from 'remotion';
 import { parseRichText } from '../../parser/loomParser';
 
 export const PosterWall: React.FC<{ children: React.ReactNode }> = ({ children }) => {

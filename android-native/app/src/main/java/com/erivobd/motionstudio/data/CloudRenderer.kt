@@ -371,7 +371,8 @@ object CloudRenderer {
         onStatus: (String) -> Unit,
         onProgress: (Int, String) -> Unit = { _, _ -> },
         expectedOutputName: String? = null,
-        audioDurationSec: Double = 60.0
+        audioDurationSec: Double = 60.0,
+        onWorkers: (List<WorkerRenderProgress>) -> Unit = {}
     ): RenderedVideo? = withContext(Dispatchers.IO) {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val dispatchStartedMs = prefs.getLong(ACTIVE_DISPATCH_STARTED, startedAt)

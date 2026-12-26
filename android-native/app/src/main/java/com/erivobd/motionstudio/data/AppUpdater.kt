@@ -28,7 +28,7 @@ data class UpdateCheckResult(
 )
 
 object AppUpdater {
-    private val semanticVersion = Regex("""^v?(\\d+)\\.(\\d+)\\.(\\d+)$""")
+    private val semanticVersion = Regex("""^v?(\d+)\.(\d+)\.(\d+)$""")
 
     private fun versionParts(value: String): List<Int>? {
         val match = semanticVersion.matchEntire(value.trim()) ?: return null
@@ -74,7 +74,7 @@ object AppUpdater {
                 if (release.optBoolean("draft", true)) continue
 
                 val tag = release.optString("tag_name", "").trim()
-                if (!tag.matches(Regex("""^v\\d+\\.\\d+\\.\\d+$"""))) continue
+                if (!tag.matches(Regex("""^v\d+\.\d+\.\d+$"""))) continue
                 if (versionParts(tag) == null) continue
 
                 val assets = release.optJSONArray("assets") ?: continue

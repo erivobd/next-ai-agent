@@ -4,7 +4,7 @@ import { AbsoluteFill, Img, interpolate, spring, staticFile, useCurrentFrame, us
 type Data = Record<string, unknown>;
 const s = (v: unknown, d = ''): string => typeof v === 'string' || typeof v === 'number' ? String(v) : d;
 const arr = <T,>(v: unknown): T[] => Array.isArray(v) ? v as T[] : [];
-const imgSrc = (value: unknown): string => { const raw=s(value); if (!raw || /^(https?:|data:|blob:)/i.test(raw)) return raw; return staticFile(raw.replace(/^media\\//i,'job-media/').replace(/^\\/+/,'')); };
+const imgSrc = (value: unknown): string => { const raw=s(value); if (!raw || /^(https?:|data:|blob:)/i.test(raw)) return raw; return staticFile(raw.replace(/^media\//i,'job-media/').replace(/^\/+/,'')); };
 const ease = Easing.bezier(0.22, 1, 0.36, 1);
 const font: React.CSSProperties = { fontFamily: '"Hind Siliguri", "Noto Sans Bengali", sans-serif', color: '#f7f1e5', overflow: 'hidden' };
 const full: React.CSSProperties = { width: '100%', height: '100%', objectFit: 'cover' };

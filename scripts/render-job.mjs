@@ -324,7 +324,7 @@ function mergeChunks(props) {
     args.push('-filter_complex',filters.join(';'),'-map','0:v:0','-map','[aout]');
   }else args.push('-map','0:v:0','-an');
   args.push('-c:v','copy');
-  if(hasAudio) args.push('-c:a','aac','-b:a','192k');
+  if(hasAudio) args.push('-c:a','aac','-b:a','192k','-ar','48000','-ac','2');
   args.push('-movflags','+faststart','-t',String(props.durationSec||0),'-shortest',finalPath);
   execFileSync('ffmpeg',args,{stdio:'inherit'});
   console.log('Final MP4: '+finalPath+' ('+(props.fps||30)+' fps, '+(hasAudio?'audio mastered':'silent')+')');

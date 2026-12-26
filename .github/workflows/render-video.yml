@@ -53,22 +53,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - name: Restore npm and node_modules cache
-        uses: actions/cache@v4
-        with:
-          path: |
-            ~/.npm
-            node_modules
-          key: render-npm-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
-          restore-keys: |
-            render-npm-${{ runner.os }}-
-      - name: Install dependencies
-        run: npm ci
-      - name: Install FFmpeg and Bengali fonts
+      - name: Install FFmpeg (ffprobe)
         run: |
           sudo apt-get update
-          sudo apt-get install -y ffmpeg fonts-beng fonts-noto-core fontconfig
-          fc-cache -fv
+          sudo apt-get install -y ffmpeg
       - name: Download queued project ZIP
         if: ${{ inputs.zip_url != '' }}
         env:
@@ -79,8 +67,6 @@ jobs:
           set -euo pipefail
           mkdir -p "jobs/$JOB_ID"
           curl -fL -H "Authorization: Bearer $GH_TOKEN" "$ZIP_URL" -o "jobs/$JOB_ID/project.zip"
-      - name: Generate royalty-free sound effects
-        run: node scripts/generate-sfx.mjs
       - name: Prepare normalized project and worker matrix
         id: prepare
         env:
@@ -121,13 +107,17 @@ jobs:
         with:
           path: |
             ~/.npm
-            node_modules
             ~/.cache/remotion
           key: render-worker-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-${{ hashFiles('src/remotion/**') }}
           restore-keys: |
             render-worker-${{ runner.os }}-${{ hashFiles('package-lock.json') }}-
       - name: Install dependencies
-        run: npm ci
+        run: |
+          npm ci --no-audit --no-fund || {
+            echo 'npm ci unavailable (for example, no lockfile); performing a clean npm install.'
+            rm -rf node_modules
+            npm install --no-audit --no-fund
+          }
       - name: Install FFmpeg and Bengali fonts
         run: |
           sudo apt-get update
@@ -163,17 +153,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - name: Restore npm cache
-        uses: actions/cache@v4
-        with:
-          path: |
-            ~/.npm
-            node_modules
-          key: render-merge-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
-          restore-keys: |
-            render-npm-${{ runner.os }}-
-      - name: Install dependencies
-        run: npm ci
       - name: Install FFmpeg
         run: |
           sudo apt-get update

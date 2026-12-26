@@ -434,11 +434,11 @@ fun LibraryScreen(refreshKey: Int, onVideoCountChange: (Int) -> Unit = {}, isRen
 @Composable
 fun OnlineVideoPreviewOverlay(video:RenderedVideo,onDismiss:()->Unit){
  val context=LocalContext.current
- var streamUrl by remember(video.assetId){mutableStateOf(video.downloadUrl)}
- var loading by remember(video.assetId){mutableStateOf(true)}
+ var streamUrl by remember(video.downloadUrl){mutableStateOf(video.downloadUrl)}
+ var loading by remember(video.downloadUrl){mutableStateOf(true)}
  var player by remember { mutableStateOf<android.widget.VideoView?>(null) }
- LaunchedEffect(video.assetId){streamUrl=runCatching{CloudRenderer.resolveDirectStreamUrl(video)}.getOrDefault(video.downloadUrl);loading=false}
- DisposableEffect(video.assetId){onDispose{runCatching{player?.stopPlayback()};player=null}}
+ LaunchedEffect(video.downloadUrl){streamUrl=runCatching{CloudRenderer.resolveDirectStreamUrl(video)}.getOrDefault(video.downloadUrl);loading=false}
+ DisposableEffect(video.downloadUrl){onDispose{runCatching{player?.stopPlayback()};player=null}}
  androidx.activity.compose.BackHandler(enabled=true){runCatching{player?.stopPlayback()};onDismiss()}
  Box(Modifier.fillMaxSize().background(Color.Black)){
   Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(bottom = 24.dp).padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){

@@ -421,8 +421,7 @@ object CloudRenderer {
                 for (job in jobList) {
                     val jobName = job.optString("name")
                     val jobConclusion = job.optString("conclusion")
-                    val failedJob = jobConclusion in listOf("failure", "timed_out", "action_required") ||
-                        (runStatus == "completed" && jobConclusion == "cancelled")
+                    val failedJob = jobConclusion in listOf("failure", "timed_out", "action_required")
                     if (!failedJob) continue
                     val steps = job.optJSONArray("steps")
                     if (steps != null) for (stepIndex in 0 until steps.length()) {

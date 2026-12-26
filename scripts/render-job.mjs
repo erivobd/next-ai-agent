@@ -1,8 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { bundle } from '@remotion/bundler';
-import { renderMedia, selectComposition } from '@remotion/renderer';
 
 function getArg(flag, fallback) {
   const inline = process.argv.find((value) => value.startsWith(flag + '='));
@@ -231,6 +229,9 @@ function loadPrepared() {
   return props;
 }
 async function renderFrames(props,startFrame,endFrame,outputLocation,muted) {
+  // Load Remotion only in render workers; prepare/merge use Node built-ins only.
+  const { bundle } = await import('@remotion/bundler');
+  const { renderMedia, selectComposition } = await import('@remotion/renderer');
   const inputProps={
     rawLoom:props.rawLoom,styleId:props.styleId,audioSrc:props.audioSrc,bgmSrc:props.bgmSrc,
     mediaManifest:props.mediaManifest||{},enableSfx:props.enableSfx!==false,

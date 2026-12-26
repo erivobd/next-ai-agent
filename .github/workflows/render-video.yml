@@ -47,6 +47,7 @@ jobs:
       matrix: ${{ steps.prepare.outputs.matrix_json }}
       total_chunks: ${{ steps.prepare.outputs.total_chunks }}
       total_frames: ${{ steps.prepare.outputs.total_frames }}
+      fps: ${{ steps.prepare.outputs.fps }}
       output_name: ${{ steps.prepare.outputs.output_name }}
     steps:
       - uses: actions/checkout@v4

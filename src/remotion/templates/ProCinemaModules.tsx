@@ -51,12 +51,12 @@ const GlobeMap: React.FC<{data:Data}> = ({data}) => {
   <div style={{position:'absolute',top:'7%',fontSize:'clamp(18px,2.5vw,36px)',color:'#e7d9bb'}}>{s(data.title,'একটি বিশ্বজোড়া সংযোগ')}</div>
   <svg viewBox={'0 0 '+c.width+' '+c.height} style={{width:'100%',height:'100%'}}>
    <defs><clipPath id={uid+"clip"}><circle cx={cx} cy={cy} r={r}/></clipPath><radialGradient id={uid+"fill"}><stop offset="0" stopColor="#33495c"/><stop offset="1" stopColor="#0c1927"/></radialGradient><filter id={uid+"glow"}><feGaussianBlur stdDeviation="7" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
-   <circle cx={cx} cy={cy} r={r} fill="url(#"+uid+"fill)" stroke="#c7b995" strokeOpacity=".55" strokeWidth="2"/>
-   <g clipPath="url(#"+uid+"clip)" fill="none" stroke="#c6b994" strokeOpacity=".23" strokeWidth="1.5">
+   <circle cx={cx} cy={cy} r={r} fill={'url(#' + uid + 'fill)'} stroke="#c7b995" strokeOpacity=".55" strokeWidth="2"/>
+   <g clipPath={'url(#' + uid + 'clip)'} fill="none" stroke="#c6b994" strokeOpacity=".23" strokeWidth="1.5">
     {[-.7,-.4,0,.4,.7].map(v=><ellipse key={'a'+v} cx={cx} cy={cy+v*r} rx={r*Math.sqrt(1-v*v)} ry={r*.16}/>)}{[-.7,-.35,0,.35,.7].map(v=><ellipse key={'b'+v} cx={cx+v*r} cy={cy} rx={r*.18} ry={r}/>)}
    </g>
-   <g clipPath="url(#cinemaGlobeClip)" transform={'rotate('+(Math.sin(f/c.fps/5)*5)+' '+cx+' '+cy+')'}>
-    <path d={path} fill="none" stroke="#E53935" strokeWidth="10" opacity=".22" filter="url(#"+uid+"glow)"/><path d={path} fill="none" stroke="#E53935" strokeWidth="4" strokeDasharray="1200" strokeDashoffset={1200*(1-p)} filter="url(#cinemaGlow)"/>
+   <g clipPath={'url(#' + uid + 'clip)'} transform={'rotate('+(Math.sin(f/c.fps/5)*5)+' '+cx+' '+cy+')'}>
+    <path d={path} fill="none" stroke="#E53935" strokeWidth="10" opacity=".22" filter={'url(#' + uid + 'glow)'}/><path d={path} fill="none" stroke="#E53935" strokeWidth="4" strokeDasharray="1200" strokeDashoffset={1200*(1-p)} filter={'url(#' + uid + 'glow)'}/>
     {[{x:x1,y:y1,label:s(data.from,'ঢাকা')},{x:x2,y:y2,label:s(data.to,'লন্ডন')}].map((pin,i)=><g key={i}><circle cx={pin.x} cy={pin.y} r={13+Math.sin(f/c.fps*3)*3} fill="#fff" opacity=".18"/><circle cx={pin.x} cy={pin.y} r="7" fill={i?'#E53935':'#fff'} stroke="#fff" strokeWidth="2"/><text x={pin.x} y={pin.y-22} textAnchor="middle" fill="#fff" fontSize={Math.max(18,c.width*.018)}>{pin.label}</text></g>)}
    </g>
   </svg>

@@ -1,9 +1,10 @@
 import React from 'react';
-import { AbsoluteFill, Img, interpolate, spring, useCurrentFrame, useVideoConfig, Easing } from 'remotion';
+import { AbsoluteFill, Img, interpolate, spring, staticFile, useCurrentFrame, useVideoConfig, Easing } from 'remotion';
 
 type Data = Record<string, unknown>;
 const s = (v: unknown, d = ''): string => typeof v === 'string' || typeof v === 'number' ? String(v) : d;
 const arr = <T,>(v: unknown): T[] => Array.isArray(v) ? v as T[] : [];
+const imgSrc = (value: unknown): string => { const raw=s(value); if (!raw || /^(https?:|data:|blob:)/i.test(raw)) return raw; return staticFile(raw.replace(/^media\\//i,'job-media/').replace(/^\\/+/,'')); };
 const ease = Easing.bezier(0.22, 1, 0.36, 1);
 const font: React.CSSProperties = { fontFamily: '"Hind Siliguri", "Noto Sans Bengali", sans-serif', color: '#f7f1e5', overflow: 'hidden' };
 const full: React.CSSProperties = { width: '100%', height: '100%', objectFit: 'cover' };
@@ -37,7 +38,7 @@ const DetectiveBoard: React.FC<{data:Data}> = ({data}) => {
    {pos.slice(1).map((p,i)=>{const a=pos[0],x1=c.width*a.x/100,y1=c.height*a.y/100,x2=c.width*p.x/100,y2=c.height*p.y/100,len=Math.hypot(x2-x1,y2-y1),off=interpolate(f,[12+i*10,42+i*10],[len,0],{extrapolateLeft:'clamp',extrapolateRight:'clamp',easing:ease});return <line key={i} x1={x1} y1={y1} x2={x2} y2={y2} stroke="#E53935" strokeWidth={Math.max(3,c.width*.003)} strokeLinecap="round" strokeDasharray={len} strokeDashoffset={off}/>;})}
   </svg>
   {items.map((n,i)=>{const p=pos[i],v=reveal(f,c.fps,i*7);return <div key={i} style={{position:'absolute',left:p.x+'%',top:p.y+'%',width:'23%',height:'30%',padding:'1.1%',boxSizing:'border-box',background:'#eee6d5',color:'#29251f',boxShadow:'0 14px 28px #0009',transform:'translate(-50%,-50%) rotate('+(i%2?2:-3)+'deg) scale(' +(.82+.18*v)+')'}}>
-   {n.image?<Img src={n.image} style={{width:'100%',height:'72%',objectFit:'cover'}}/>:<div style={{height:'72%',background:'linear-gradient(135deg,#b9b09b,#6b675d)',display:'grid',placeItems:'center',fontSize:'clamp(22px,4vw,56px)'}}>✦</div>}
+   {n.image?<Img src={imgSrc(n.image)} style={{width:'100%',height:'72%',objectFit:'cover'}}/>:<div style={{height:'72%',background:'linear-gradient(135deg,#b9b09b,#6b675d)',display:'grid',placeItems:'center',fontSize:'clamp(22px,4vw,56px)'}}>✦</div>}
    <div style={{paddingTop:'5%',fontSize:'clamp(12px,1.8vw,25px)',fontWeight:800,textAlign:'center'}}>{s(n.label,'প্রমাণ '+(i+1))}</div><div style={{position:'absolute',width:15,height:15,borderRadius:'50%',background:'#9a2525',top:-7,left:'50%'}}/>
   </div>;})}
  </AbsoluteFill>;
@@ -65,8 +66,8 @@ const GlobeMap: React.FC<{data:Data}> = ({data}) => {
 const BeforeAfter: React.FC<{data:Data}> = ({data}) => {
  const f=useCurrentFrame(),c=useVideoConfig(),p=spring({frame:f,fps:c.fps,config:{damping:22,stiffness:55,mass:1.1}}),split=interpolate(p,[0,1],[8,92]);
  return <AbsoluteFill style={{...font,background:'#090d12'}}>
-  {s(data.beforeImage)?<Img src={s(data.beforeImage)} style={{...full,position:'absolute',inset:0}}/>:<AbsoluteFill style={{background:'linear-gradient(135deg,#6a6252,#c2ad83)'}}/>}
-  <div style={{position:'absolute',inset:0,clipPath:'inset(0 0 0 '+split+'%)'}}>{s(data.afterImage)?<Img src={s(data.afterImage)} style={full}/>:<AbsoluteFill style={{background:'linear-gradient(135deg,#314c55,#0d1b29)'}}/>}</div>
+  {s(data.beforeImage)?<Img src={imgSrc(data.beforeImage)} style={{...full,position:'absolute',inset:0}}/>:<AbsoluteFill style={{background:'linear-gradient(135deg,#6a6252,#c2ad83)'}}/>}
+  <div style={{position:'absolute',inset:0,clipPath:'inset(0 0 0 '+split+'%)'}}>{s(data.afterImage)?<Img src={imgSrc(data.afterImage)} style={full}/>:<AbsoluteFill style={{background:'linear-gradient(135deg,#314c55,#0d1b29)'}}/>}</div>
   <div style={{position:'absolute',top:'7%',left:'6%',fontSize:'clamp(18px,3vw,42px)',fontWeight:900}}>{s(data.beforeLabel,'আগে')}</div><div style={{position:'absolute',top:'7%',right:'6%',fontSize:'clamp(18px,3vw,42px)',fontWeight:900}}>{s(data.afterLabel,'পরে')}</div>
   <div style={{position:'absolute',left:split+'%',top:0,bottom:0,width:5,background:'#EAB308',boxShadow:'0 0 20px #EAB308',transform:'translateX(-50%)'}}><div style={{position:'absolute',top:'50%',left:'50%',width:54,height:54,borderRadius:'50%',background:'#EAB308',border:'4px solid #fff1b5',transform:'translate(-50%,-50%)'}}/></div>
   {data.title?<div style={{position:'absolute',bottom:'8%',left:'6%',fontSize:'clamp(24px,4vw,56px)',fontWeight:900,textShadow:'0 3px 15px #000'}}>{s(data.title)}</div>:null}
@@ -87,8 +88,8 @@ const ParallaxDepth: React.FC<{data:Data}> = ({data}) => {
  const f=useCurrentFrame(),c=useVideoConfig(),t=f/c.fps,bg=s(data.backgroundImage,s(data.image)),fg=s(data.foregroundImage,bg);
  const motes=Array.from({length:26},(_,i)=>({x:(i*37+13)%100,y:(i*61+17)%100,size:2+(i%3)*2,phase:i*.73}));
  return <AbsoluteFill style={{...font,background:'#080d12'}}>
-  {bg?<Img src={bg} style={{...full,transform:'scale(1.08) translate('+(Math.sin(t*.18)*1.5)+'%,'+(Math.cos(t*.14)*1.5)+'%)'}}/>:<AbsoluteFill style={{background:'radial-gradient(ellipse at 40% 30%,#56616a,#101820 70%)'}}/>}
-  <AbsoluteFill style={{background:'linear-gradient(180deg,#0002,#0008)'}}/>{fg?<Img src={fg} style={{...full,position:'absolute',inset:0,transform:'scale(1.35) translate('+(Math.sin(t*.23)*2.5)+'%,'+(Math.cos(t*.19)*2)+'%)',filter:'drop-shadow(0 15px 24px rgba(0,0,0,.3))'}}/>:null}
+  {bg?<Img src={imgSrc(bg)} style={{...full,transform:'scale(1.08) translate('+(Math.sin(t*.18)*1.5)+'%,'+(Math.cos(t*.14)*1.5)+'%)'}}/>:<AbsoluteFill style={{background:'radial-gradient(ellipse at 40% 30%,#56616a,#101820 70%)'}}/>}
+  <AbsoluteFill style={{background:'linear-gradient(180deg,#0002,#0008)'}}/>{fg?<Img src={imgSrc(fg)} style={{...full,position:'absolute',inset:0,transform:'scale(1.35) translate('+(Math.sin(t*.23)*2.5)+'%,'+(Math.cos(t*.19)*2)+'%)',filter:'drop-shadow(0 15px 24px rgba(0,0,0,.3))'}}/>:null}
   <svg style={{position:'absolute',inset:0,width:'100%',height:'100%'}}>{motes.map((m,i)=><circle key={i} cx={m.x+'%'} cy={((m.y+Math.sin(t*.35+m.phase)*4+100)%100)+'%'} r={m.size} fill="#EAB308" opacity={.12+.28*(.5+.5*Math.sin(t+m.phase))}/>)}</svg>
   <AbsoluteFill style={{boxShadow:'inset 0 0 12vw 4vw rgba(0,0,0,.55)'}}/>{data.title?<div style={{position:'absolute',left:'7%',bottom:'10%',fontSize:'clamp(28px,5vw,72px)',fontWeight:900,textShadow:'0 4px 18px #000'}}>{s(data.title)}</div>:null}
  </AbsoluteFill>;

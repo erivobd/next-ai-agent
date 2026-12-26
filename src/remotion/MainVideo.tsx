@@ -146,7 +146,7 @@ export const MainVideo: React.FC<MainVideoProps> = ({
         return (
           <Sequence key={scene.id} from={from} durationInFrames={durationInFrames}>
             {index === 0 ? <AbsoluteFill>
-              {renderedScene}
+              <SceneCamera>{renderedScene}</SceneCamera>
               {!isEditorialMedia && mediaManifest[scene.id] && (
                 <AbsoluteFill style={{ opacity: 0.58 }}>
                   {mediaManifest[scene.id].type === 'video'
@@ -157,7 +157,7 @@ export const MainVideo: React.FC<MainVideoProps> = ({
             </AbsoluteFill> : (
               <SceneTransition kind={(index - 1) % 3}>
                 <AbsoluteFill>
-              {renderedScene}
+              <SceneCamera>{renderedScene}</SceneCamera>
               {!isEditorialMedia && mediaManifest[scene.id] && (
                 <AbsoluteFill style={{ opacity: 0.58 }}>
                   {mediaManifest[scene.id].type === 'video'

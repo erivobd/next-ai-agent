@@ -375,7 +375,7 @@ object CloudRenderer {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val dispatchStartedMs = prefs.getLong(ACTIVE_DISPATCH_STARTED, startedAt)
         val deadline = startedAt + MAX_RENDER_AGE_MS
-        var lastPercent = 28
+        var lastPercent = 15
         var matchedRunId = 0L
         var renderStartedMs = 0L
         var lastStatus = ""
@@ -400,7 +400,7 @@ object CloudRenderer {
                             matchedRunId = run.optLong("id"); break
                         }
                     }
-                    if (matchedRunId == 0L) { lastPercent = maxOf(lastPercent, 28); onProgress(lastPercent, "কিউতে যুক্ত হচ্ছে..."); onStatus("কিউতে যুক্ত হচ্ছে..."); delay(4_000); continue }
+                    if (matchedRunId == 0L) { lastPercent = maxOf(lastPercent, 15); onProgress(lastPercent, "GitHub কিউ"); onStatus("কিউতে যুক্ত হচ্ছে..."); delay(4_000); continue }
                 }
                 val runConn = connection("$API/actions/runs/$matchedRunId", "GET")
                 val run = try {

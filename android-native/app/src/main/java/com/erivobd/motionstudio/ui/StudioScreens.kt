@@ -119,14 +119,14 @@ fun HomeScreen(
                     onUploadProgress = { sent, total ->
                         val pct = ((sent * 100L) / total.coerceAtLeast(1L)).toInt().coerceIn(0, 100)
                         onUploadPercentChange(pct)
-                        onRenderProgressChange(pct * 25 / 100)
+                        onRenderProgressChange(pct * 14 / 100)
                         if (sent >= total && total > 0L) zipUploaded = true
                     }
                 )
                 dispatchCompleted = true
                 onActiveJobIdChange(job.jobId)
-                onRenderProgressChange(28)
-                onRenderStageChange("কিউতে যুক্ত হচ্ছে...")
+                onRenderProgressChange(15)
+                onRenderStageChange("GitHub কিউ")
                 val result = CloudRenderer.pollRenderJob(
                     context, job.jobId,
                     onStatus = { status = it },

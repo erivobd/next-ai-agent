@@ -137,7 +137,7 @@ export const MainVideo: React.FC<MainVideoProps> = ({
         const mediaSrc = rawMediaPath
           ? rawMediaPath.replace(/^media\//i, 'job-media/').replace(/^\//, '')
           : mappedMedia;
-        const isEditorialMedia = ['bizgist-editorial','documentary-pro','editorial-vox','vox-editorial','lemmino-noir','magnates-cinema','kurz-motion','fern-investigative','second-look-classic'].includes(styleId);
+        const isEditorialMedia = isProCinema || ['bizgist-editorial','documentary-pro','editorial-vox','vox-editorial','lemmino-noir','magnates-cinema','kurz-motion','fern-investigative','second-look-classic'].includes(styleId);
         const renderedScene = isProCinema
           ? <ProCinemaScene templateId={sceneTemplateId} data={sceneData} />
           : <SceneComp templateId={active.templateId} params={active.params} mediaSrc={isEditorialMedia ? mediaSrc : undefined} styleId={styleId} />;

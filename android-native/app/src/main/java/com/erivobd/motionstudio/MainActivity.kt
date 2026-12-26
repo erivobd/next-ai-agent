@@ -93,6 +93,7 @@ fun MotionStudioApp(activity: MainActivity) {
     var galleryRefreshKey by remember { mutableIntStateOf(0) }
     var libraryVideoCount by remember { mutableIntStateOf(0) }
     var workerProgress by remember { mutableStateOf<List<WorkerRenderProgress>>(emptyList()) }
+    var autoStartRequested by remember { mutableStateOf(false) }
     var theaterPreview by remember { mutableStateOf<RenderedVideo?>(null) }
     val settingsPrefs = remember { runCatching { context.getSharedPreferences("motionstudio_settings", android.content.Context.MODE_PRIVATE) }.getOrNull() }
     var styleId by remember(settingsPrefs) { mutableStateOf(runCatching { settingsPrefs?.getString("selected_style_id", "bizgist-editorial") ?: "bizgist-editorial" }.getOrDefault("bizgist-editorial")) }
@@ -383,20 +384,22 @@ fun MotionStudioApp(activity: MainActivity) {
                         sourceZipFile = sourceZipFile,
                         bgmFile = bgmFile,
                         mediaFiles = mediaFiles,
-                        onPickZip = { zipPicker.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) },
+                        onPickZip = { autoStartRequested = true; zipPicker.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) },
                         onGoPrompt = { tab = 3 },
                         onRenderStarted = { tab = 1 },
                         onGoLibrary = { tab = 2; galleryRefreshKey++ },
                         onRenderFinished = { galleryRefreshKey++ },
                         onPreview = { video -> theaterPreview = video },
                         recentRefreshKey = galleryRefreshKey,
+                        autoStartRequested = autoStartRequested,
+                        onAutoStartConsumed = { autoStartRequested = false },
                         onWorkers = { workerProgress = it }
                     )
                     1 -> LiveRenderScreen(
                         isRendering, renderProgress, renderStageLabel,
                         completedVideo?.name ?: originalZipName.substringBeforeLast(".") + ".mp4",
                         renderError, completedVideo, workerProgress,
-                        { tab = 0 }, { tab = 0 },
+                        { tab = 0 }, { autoStartRequested = true; tab = 0; zipPicker.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) },
                         { completedVideo = null; renderError = null; selectedZipUri = null; sourceZipFile = null; originalZipName = "MotionStudio.zip"; tab = 0 },
                         { video -> theaterPreview = video },
                         { video -> CloudRenderer.downloadMp4ToDevice(context, video.downloadUrl, video.name) },
@@ -421,7 +424,7 @@ fun MotionStudioApp(activity: MainActivity) {
                             clipboard.setPrimaryClip(android.content.ClipData.newPlainText("MotionStudio project.zip format", format))
                             Toast.makeText(context, "ZIP ফরম্যাট গাইড কপি হয়েছে", Toast.LENGTH_SHORT).show()
                         },
-                        onPickZip = { zipPicker.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) }
+                        onPickZip = { autoStartRequested = true; zipPicker.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) }
                     )
                     4 -> SettingsScreen(
                         version = BuildConfig.VERSION_NAME,

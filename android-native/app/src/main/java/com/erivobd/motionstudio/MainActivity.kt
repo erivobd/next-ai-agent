@@ -93,7 +93,7 @@ fun MotionStudioApp(activity: MainActivity) {
     var galleryRefreshKey by remember { mutableIntStateOf(0) }
     var libraryVideoCount by remember { mutableIntStateOf(0) }
     var theaterPreview by remember { mutableStateOf<RenderedVideo?>(null) }
-    var styleId by remember { mutableStateOf(StudioCatalog.styles.firstOrNull()?.id ?: "bizgist-editorial") }
+    var styleId by remember(settingsPrefs) { mutableStateOf(runCatching { settingsPrefs?.getString("selected_style_id", "bizgist-editorial") ?: "bizgist-editorial" }.getOrDefault("bizgist-editorial")) }
     val settingsPrefs = remember { runCatching { context.getSharedPreferences("motionstudio_settings", android.content.Context.MODE_PRIVATE) }.getOrNull() }
     var showCaptions by remember(settingsPrefs) {
         mutableStateOf(runCatching { settingsPrefs?.getBoolean("show_captions", true) ?: true }.getOrDefault(true))
@@ -102,6 +102,7 @@ fun MotionStudioApp(activity: MainActivity) {
         mutableStateOf(runCatching { settingsPrefs?.getString("aspect_ratio", "16:9") ?: "16:9" }
             .getOrDefault("16:9").let { if (it == "9:16") "9:16" else "16:9" })
     }
+    LaunchedEffect(styleId, settingsPrefs) { runCatching { settingsPrefs?.edit()?.putString("selected_style_id", styleId)?.apply() } }
     LaunchedEffect(ratio, showCaptions, settingsPrefs) {
         runCatching { settingsPrefs?.edit()?.putString("aspect_ratio", ratio)?.putBoolean("show_captions", showCaptions)?.apply() }
     }
@@ -306,13 +307,15 @@ fun MotionStudioApp(activity: MainActivity) {
                     }
                 },
                 actions = {
-                    Row(Modifier.padding(end = 10.dp).background(ForestSurface, CircleShape).padding(3.dp)) {
-                        listOf("9:16", "16:9").forEach { value ->
-                            Text(value, Modifier.clip(CircleShape)
-                                .background(if (ratio == value) NeonLime else Color.Transparent)
-                                .clickable { ratio = value }
-                                .padding(horizontal = 9.dp, vertical = 5.dp),
-                                color = if (ratio == value) ForestBg else MutedMint, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Row(Modifier.padding(end = 5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(Modifier.clip(CircleShape).background(Color(0xFF1D2600)).border(1.dp, Color(0xFF5B7000), CircleShape).padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text("● ONLINE", color = NeonLime, fontSize = 9.sp, fontWeight = FontWeight.Black)
+                        }
+                        Row(Modifier.background(ForestSurface, CircleShape).padding(3.dp)) {
+                            listOf("16:9", "9:16").forEach { value ->
+                                Text(value, Modifier.clip(CircleShape).background(if (ratio == value) NeonLime else Color.Transparent).clickable { ratio = value }.padding(horizontal = 7.dp, vertical = 5.dp),
+                                    color = if (ratio == value) Color(0xFF10150A) else MutedMint, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            }
                         }
                     }
                 },
@@ -330,7 +333,8 @@ fun MotionStudioApp(activity: MainActivity) {
                         Triple("হোম", Icons.Rounded.Home, 0),
                         Triple("লাইভ", Icons.Rounded.GraphicEq, 1),
                         Triple("লাইব্রেরি", Icons.Rounded.VideoLibrary, 2),
-                        Triple("সেটিংস", Icons.Rounded.Settings, 3)
+                        Triple("গাইড", Icons.Rounded.AutoAwesome, 3),
+                        Triple("সেটিংস", Icons.Rounded.Settings, 4)
                     )
                     navItems.forEach { (label, icon, index) ->
                         val selected = tab == index
@@ -379,15 +383,26 @@ fun MotionStudioApp(activity: MainActivity) {
                         bgmFile = bgmFile,
                         mediaFiles = mediaFiles,
                         onPickZip = { zipPicker.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) },
-                        onGoPrompt = { tab = 4 },
+                        onGoPrompt = { tab = 3 },
                         onRenderStarted = { tab = 1 },
                         onGoLibrary = { tab = 2; galleryRefreshKey++ },
-                        onRenderFinished = { galleryRefreshKey++ }
+                        onRenderFinished = { galleryRefreshKey++ },
+                        onPreview = { video -> theaterPreview = video }
                     )
                     1 -> LiveRenderScreen(isRendering, renderProgress, renderStageLabel, completedVideo?.name ?: originalZipName.substringBeforeLast(".") + ".mp4", renderError, completedVideo, { tab = 0 }, { tab = 0 }, { completedVideo = null; renderError = null; selectedZipUri = null; sourceZipFile = null; originalZipName = "MotionStudio.zip"; tab = 0 }, { video -> theaterPreview = video }, { video -> CloudRenderer.downloadMp4ToDevice(context, video.downloadUrl, video.name) })
                     2 -> LibraryScreen(galleryRefreshKey, onVideoCountChange = { libraryVideoCount = it }, isRendering = isRendering, activeName = originalZipName.substringBeforeLast(".") + ".mp4", onPreviewVideo = { theaterPreview = it })
-                    4 -> CreateScreen(duration, selectedStyle, ratio, script, loom, parsed, { loom = it; sourceZipFile = null; selectedZipUri = null; projectBaseName = "MotionStudio"; originalZipName = "MotionStudio.zip" }) { tab = 0 }
-                    else -> SettingsScreen(
+                    3 -> GuideScreen(
+                        selectedStyleId = selectedStyle.id,
+                        onSelectStyle = { styleId = it },
+                        onCopyFormat = {
+                            val format = "project.zip\\n├── loom.txt\\n├── meta.json\\n├── audio.mp3\\n└── media/\\n\\nmeta.json: styleId, aspectRatio, showCaptions\\nloom.txt: MotionStudio Loom project specification"
+                            val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                            clipboard.setPrimaryClip(android.content.ClipData.newPlainText("MotionStudio project.zip format", format))
+                            Toast.makeText(context, "ZIP ফরম্যাট গাইড কপি হয়েছে", Toast.LENGTH_SHORT).show()
+                        },
+                        onPickZip = { zipPicker.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) }
+                    )
+                    4 -> SettingsScreen(
                         version = BuildConfig.VERSION_NAME,
                         aspectRatio = ratio,
                         showCaptions = showCaptions,

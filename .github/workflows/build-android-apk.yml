@@ -6,7 +6,7 @@ on:
       version:
         description: 'Release version (e.g. 2.0.0)'
         required: true
-        default: '2.2.2'
+        default: '2.2.3'
       publish_release:
         description: 'Publish APK to GitHub Releases for In-App Updater'
         required: true
@@ -42,7 +42,7 @@ jobs:
           if [[ "${{ github.ref }}" == refs/tags/v* ]]; then
             VER="${GITHUB_REF_NAME#v}"
           else
-            VER="${{ inputs.version || '2.2.0' }}"
+            VER="${{ inputs.version || '2.2.3' }}"
           fi
           echo "version=$VER" >> "$GITHUB_OUTPUT"
       - name: Build Native Kotlin Release APK

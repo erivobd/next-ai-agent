@@ -22,7 +22,7 @@ export const Captions: React.FC<{ words: SrtWord[] }> = ({ words }) => {
       style={{
         position: 'absolute',
         fontFamily: '"Hind Siliguri", "Noto Sans Bengali", sans-serif',
-        bottom: isVertical ? 390 : 250,
+        bottom: isVertical ? 120 : 34,
         left: 0,
         right: 0,
         display: 'flex',

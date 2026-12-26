@@ -318,7 +318,7 @@ fun MotionStudioApp(activity: MainActivity) {
             )
         },
         bottomBar = {
-            Box(Modifier.fillMaxWidth().background(ForestBg).padding(horizontal = 20.dp, vertical = 9.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.fillMaxWidth().navigationBarsPadding().background(ForestBg).padding(horizontal = 20.dp, vertical = 9.dp), contentAlignment = Alignment.Center) {
                 Row(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(32.dp)).background(if (activity.darkTheme) Color(0xFF161816) else Color.White)
                         .border(1.dp, ForestBorder, RoundedCornerShape(32.dp)).padding(5.dp),

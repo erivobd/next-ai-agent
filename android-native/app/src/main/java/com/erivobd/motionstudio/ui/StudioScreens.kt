@@ -441,7 +441,7 @@ fun OnlineVideoPreviewDialog(video:RenderedVideo,onDismiss:()->Unit){
  LaunchedEffect(video.assetId){streamUrl=runCatching{CloudRenderer.resolveDirectStreamUrl(video)}.getOrDefault(video.downloadUrl);loading=false}
  DisposableEffect(Unit){onDispose{runCatching{player?.stopPlayback()};player=null}}
  androidx.compose.ui.window.Dialog(onDismissRequest={runCatching{player?.stopPlayback()};onDismiss()},properties=androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth=false)){
-  Box(Modifier.fillMaxSize().background(Color(0xFF050605))){
+  Box(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().background(Color(0xFF050605))){
    Column(Modifier.fillMaxSize().padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
     Row(verticalAlignment=Alignment.CenterVertically){Text(video.name,Modifier.weight(1f),color=Color.White,fontWeight=FontWeight.Bold,maxLines=1,overflow=TextOverflow.Ellipsis);IconButton(onClick={runCatching{player?.stopPlayback()};onDismiss()}){Icon(Icons.Rounded.Close,null,tint=Color.White)}}
     Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center){
@@ -449,7 +449,7 @@ fun OnlineVideoPreviewDialog(video:RenderedVideo,onDismiss:()->Unit){
      if(loading)CircularProgressIndicator(color=NeonLime)
     }
     Text(String.format(Locale.US,"%.2f MB • online stream",video.sizeMb),color=MutedMint,fontSize=11.sp)
-    Row(horizontalArrangement=Arrangement.spacedBy(10.dp)){
+    Row(Modifier.fillMaxWidth().padding(bottom = 20.dp),horizontalArrangement=Arrangement.spacedBy(10.dp)){
      Button(onClick={runCatching{CloudRenderer.downloadMp4ToDevice(context,video.downloadUrl,video.name)}.onSuccess{Toast.makeText(context,if(it)"ডাউনলোড শুরু হয়েছে" else "ডাউনলোড ব্যর্থ",Toast.LENGTH_SHORT).show()}},modifier=Modifier.weight(1f),colors=ButtonDefaults.buttonColors(containerColor=NeonLime,contentColor=ForestBg)){Icon(Icons.Rounded.Download,null);Text("Download")}
      OutlinedButton(onClick={runCatching{(context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("MotionStudio video",streamUrl));Toast.makeText(context,"লিংক কপি হয়েছে",Toast.LENGTH_SHORT).show()}},modifier=Modifier.weight(1f)){Icon(Icons.Rounded.ContentCopy,null);Text("Copy Link")}
     }

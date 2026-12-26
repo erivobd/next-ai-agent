@@ -190,6 +190,10 @@ if (audioFile) {
 if (!Number.isFinite(realDurationSec) || realDurationSec <= 0) realDurationSec = maxSceneEndSec;
 if (!Number.isFinite(realDurationSec) || realDurationSec <= 0) realDurationSec = 5;
 const durationInFrames = Math.max(150, Math.ceil(realDurationSec * 30));
+scenes.sort((a, b) => a.start - b.start);
+scenes.forEach((scene, index) => {
+  scene.end = index < scenes.length - 1 ? scenes[index + 1].start : realDurationSec;
+});
 
 console.log(`Parsed scenes: ${scenes.length}, SRT words: ${srtWords}, Media files: ${mediaFiles.length}, Audio duration: ${realDurationSec.toFixed(2)}s`);
 
@@ -200,7 +204,7 @@ const enableSfx = fs.existsSync(path.join(publicDir, 'sfx', 'whoosh.wav'));
 console.log(`Bundling Remotion project for job="${jobId}" (${compositionId}, style="${styleId}", sfx=${enableSfx})...`);
 
 const bundleLocation = await bundle({ entryPoint: path.resolve('src/remotion/index.ts') });
-const inputProps = { rawLoom, styleId, audioSrc, bgmSrc, mediaManifest, enableSfx, showCaptions };
+const inputProps = { rawLoom, styleId, audioSrc, bgmSrc, mediaManifest, enableSfx, showCaptions, totalDurationSec: realDurationSec };
 const composition = await selectComposition({ serveUrl: bundleLocation, id: compositionId, inputProps });
 const renderComposition = { ...composition, durationInFrames };
 console.log(`Rendering ${durationInFrames} frames (${realDurationSec.toFixed(2)}s) to ${outputLocation}...`);

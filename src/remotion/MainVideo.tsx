@@ -1,11 +1,36 @@
 import React, { useMemo } from 'react';
-import { AbsoluteFill, Audio, Img, OffthreadVideo, Sequence, staticFile, useVideoConfig } from 'remotion';
+import { AbsoluteFill, Audio, Easing, Img, OffthreadVideo, Sequence, interpolate, staticFile, useCurrentFrame, useVideoConfig } from 'remotion';
 import { parseLoomBundle } from '../parser/loomParser';
 import type { ParsedLoomProject } from '../parser/types';
 import { Captions } from './Captions';
 import { getStyleById } from './styles/registry';
 
 const ALLOWED_SFX = new Set(['whoosh', 'pop', 'click', 'ding', 'impact']);
+const SCENE_TRANSITION_FRAMES = 12;
+const SceneTransition: React.FC<{ kind: number; children: React.ReactNode }> = ({ kind, children }) => {
+  const frame = useCurrentFrame();
+  const progress = interpolate(frame, [0, SCENE_TRANSITION_FRAMES], [0, 1], {
+    extrapolateLeft: 'clamp', extrapolateRight: 'clamp', easing: Easing.out(Easing.cubic),
+  });
+  const scale = 1.03 - 0.03 * progress;
+  const flash = kind === 1 ? Math.sin(Math.PI * progress) * 0.28 : 0;
+  return (
+    <AbsoluteFill style={{
+      opacity: progress,
+      transform: kind === 2 ? `translateX(${40 * (1 - progress)}px)` : `scale(${scale})`,
+      transformOrigin: 'center center',
+    }}>
+      {children}
+      {kind === 1 && flash > 0.001 && (
+        <AbsoluteFill style={{
+          pointerEvents: 'none', opacity: flash,
+          background: 'radial-gradient(ellipse at 52% 48%, rgba(234, 179, 8, 0.28) 0%, rgba(234, 179, 8, 0.12) 34%, rgba(234, 179, 8, 0) 72%)',
+          transform: `translateX(${(progress - 0.5) * 90}px) scale(1.12)`, mixBlendMode: 'screen',
+        }} />
+      )}
+    </AbsoluteFill>
+  );
+};
 
 export interface MainVideoProps {
   project?: ParsedLoomProject;
@@ -16,6 +41,7 @@ export interface MainVideoProps {
   bgmSrc?: string;
   mediaManifest?: Record<string, { type: 'video' | 'image'; file: string }>;
   showCaptions?: boolean;
+  totalDurationSec?: number;
 }
 
 export const MainVideo: React.FC<MainVideoProps> = ({
@@ -27,6 +53,7 @@ export const MainVideo: React.FC<MainVideoProps> = ({
   bgmSrc,
   mediaManifest = {},
   showCaptions = true,
+  totalDurationSec,
 }) => {
   const { fps } = useVideoConfig();
 
@@ -42,6 +69,12 @@ export const MainVideo: React.FC<MainVideoProps> = ({
       errors: [],
     };
   }, [directProject, rawLoom]);
+
+  const totalSec = Math.max(totalDurationSec ?? project.durationSec, project.durationSec);
+  const normalizedScenes = [...project.scenes].sort((a, b) => a.startSec - b.startSec).map((scene, index, all) => ({
+    ...scene,
+    endSec: index < all.length - 1 ? all[index + 1].startSec : totalSec,
+  }));
 
   const style = getStyleById(styleId);
   const SceneComp = style.SceneRenderer;
@@ -70,9 +103,10 @@ export const MainVideo: React.FC<MainVideoProps> = ({
       {resolvedAudio && <Audio src={resolvedAudio} />}
       {bgmSrc && <Audio src={staticFile(bgmSrc)} volume={0.18} loop />}
 
-      {project.scenes.map((scene, index) => {
-        const from = Math.max(0, Math.round(scene.startSec * fps));
-        const end = Math.max(from + 1, Math.round(scene.endSec * fps));
+      {normalizedScenes.map((scene, index) => {
+        const sceneStart = Math.max(0, Math.round(scene.startSec * fps));
+        const end = Math.max(sceneStart + 1, Math.round(scene.endSec * fps));
+        const from = Math.max(0, sceneStart - (index > 0 ? SCENE_TRANSITION_FRAMES : 0));
         const durationInFrames = Math.max(1, end - from);
         const active =
           scene.useAlt && scene.alt
@@ -95,13 +129,28 @@ export const MainVideo: React.FC<MainVideoProps> = ({
 
         return (
           <Sequence key={scene.id} from={from} durationInFrames={durationInFrames}>
-            <SceneComp templateId={active.templateId} params={active.params} mediaSrc={isEditorialMedia ? mediaSrc : undefined} styleId={styleId} />
-            {!isEditorialMedia && mediaManifest[scene.id] && (
-              <AbsoluteFill style={{ opacity: 0.58 }}>
-                {mediaManifest[scene.id].type === 'video'
-                  ? <OffthreadVideo src={staticFile(mediaManifest[scene.id].file)} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                  : <Img src={staticFile(mediaManifest[scene.id].file)} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />}
-              </AbsoluteFill>
+            {index === 0 ? <AbsoluteFill>
+              <SceneComp templateId={active.templateId} params={active.params} mediaSrc={isEditorialMedia ? mediaSrc : undefined} styleId={styleId} />
+              {!isEditorialMedia && mediaManifest[scene.id] && (
+                <AbsoluteFill style={{ opacity: 0.58 }}>
+                  {mediaManifest[scene.id].type === 'video'
+                    ? <OffthreadVideo src={staticFile(mediaManifest[scene.id].file)} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                    : <Img src={staticFile(mediaManifest[scene.id].file)} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />}
+                </AbsoluteFill>
+              )}
+            </AbsoluteFill> : (
+              <SceneTransition kind={(index - 1) % 3}>
+                <AbsoluteFill>
+              <SceneComp templateId={active.templateId} params={active.params} mediaSrc={isEditorialMedia ? mediaSrc : undefined} styleId={styleId} />
+              {!isEditorialMedia && mediaManifest[scene.id] && (
+                <AbsoluteFill style={{ opacity: 0.58 }}>
+                  {mediaManifest[scene.id].type === 'video'
+                    ? <OffthreadVideo src={staticFile(mediaManifest[scene.id].file)} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                    : <Img src={staticFile(mediaManifest[scene.id].file)} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />}
+                </AbsoluteFill>
+              )}
+            </AbsoluteFill>
+              </SceneTransition>
             )}
             {enableSfx && (index > 0 || requestedSfx) && (
               <Audio src={staticFile(`sfx/${sfxName}.wav`)} volume={0.45} />

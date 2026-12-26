@@ -52,7 +52,7 @@ export const PaperCard: React.FC<{
 
   const scale = interpolate(enter, [0, 1], [0.84, 1]);
   const translateY = interpolate(enter, [0, 1], [48, 0]);
-  const opacity = interpolate(enter, [0, 0.3], [0, 1], { extrapolateRight: 'clamp' });
+  const opacity = interpolate(enter, [0, 0.3], [0, 1], { extrapolateRight: 'clamp', easing: Easing.bezier(0.22, 1, 0.36, 1) });
 
   return (
     <div
@@ -160,7 +160,7 @@ export const RubberStamp: React.FC<{ text: string; delay?: number }> = ({
     config: { damping: 12, stiffness: 220, mass: 0.6 },
   });
   const scale = interpolate(slam, [0, 1], [2.1, 1]);
-  const opacity = interpolate(slam, [0, 0.25], [0, 1], { extrapolateRight: 'clamp' });
+  const opacity = interpolate(slam, [0, 0.25], [0, 1], { extrapolateRight: 'clamp', easing: Easing.bezier(0.22, 1, 0.36, 1) });
 
   return (
     <div

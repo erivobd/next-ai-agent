@@ -22,22 +22,26 @@ data class ReleaseUpdate(
     val notes: String
 )
 
+data class UpdateCheckResult(
+    val update: ReleaseUpdate?,
+    val message: String
+)
+
 object AppUpdater {
-    private val semanticVersion = Regex("""^(\d+)\.(\d+)\.(\d+)$""")
+    private val semanticVersion = Regex("""^v?(\\d+)\\.(\\d+)\\.(\\d+)$""")
 
     private fun versionParts(value: String): List<Int>? {
-        val match = semanticVersion.matchEntire(value.removePrefix("v").removePrefix("V")) ?: return null
+        val match = semanticVersion.matchEntire(value.trim()) ?: return null
         return (1..3).map { match.groupValues[it].toIntOrNull() ?: return null }
     }
 
-    private fun isNewer(latest: String, current: String): Boolean {
-        val a = versionParts(latest) ?: return false
-        val b = versionParts(current) ?: return false
+    private fun compareVersions(left: String, right: String): Int? {
+        val a = versionParts(left) ?: return null
+        val b = versionParts(right) ?: return null
         for (i in 0..2) {
-            if (a[i] > b[i]) return true
-            if (a[i] < b[i]) return false
+            if (a[i] != b[i]) return a[i].compareTo(b[i])
         }
-        return false
+        return 0
     }
 
     private fun renderToken(): String = runCatching {
@@ -45,7 +49,7 @@ object AppUpdater {
         if (encoded.isBlank()) "" else String(Base64.decode(encoded, Base64.DEFAULT), Charsets.UTF_8)
     }.getOrDefault("")
 
-    suspend fun checkForUpdate(): ReleaseUpdate? = withContext(Dispatchers.IO) {
+    suspend fun checkForUpdate(): UpdateCheckResult = withContext(Dispatchers.IO) {
         var conn: HttpURLConnection? = null
         try {
             val url = URL("https://api.github.com/repos/${BuildConfig.GITHUB_OWNER}/${BuildConfig.GITHUB_REPO}/releases?per_page=25")
@@ -57,35 +61,60 @@ object AppUpdater {
                 connectTimeout = 15000
                 readTimeout = 20000
             }
-            if (conn.responseCode != HttpURLConnection.HTTP_OK) return@withContext null
+            val responseCode = conn.responseCode
+            if (responseCode != HttpURLConnection.HTTP_OK) {
+                return@withContext UpdateCheckResult(null, "আপডেট সার্ভার থেকে তথ্য পাওয়া যায়নি (HTTP $responseCode)। আবার চেষ্টা করো।")
+            }
+
             val releases = JSONArray(conn.inputStream.bufferedReader().use { it.readText() })
-            var best: ReleaseUpdate? = null
+            var highestApk: ReleaseUpdate? = null
+
             for (i in 0 until releases.length()) {
                 val release = releases.optJSONObject(i) ?: continue
                 if (release.optBoolean("draft", true)) continue
-                val tag = release.optString("tag_name", "")
-                if (!tag.startsWith("v") || !isNewer(tag, BuildConfig.VERSION_NAME)) continue
+
+                val tag = release.optString("tag_name", "").trim()
+                if (!tag.matches(Regex("""^v\\d+\\.\\d+\\.\\d+$"""))) continue
+                if (versionParts(tag) == null) continue
+
                 val assets = release.optJSONArray("assets") ?: continue
                 var apkUrl = ""
                 for (j in 0 until assets.length()) {
                     val asset = assets.optJSONObject(j) ?: continue
-                    if (asset.optString("name").lowercase().endsWith(".apk")) {
-                        apkUrl = asset.optString("browser_download_url")
-                        if (apkUrl.isNotBlank()) break
+                    val name = asset.optString("name", "")
+                    val downloadUrl = asset.optString("browser_download_url", "")
+                    if (name.endsWith(".apk", ignoreCase = true) && downloadUrl.startsWith("https://")) {
+                        apkUrl = downloadUrl
+                        break
                     }
                 }
                 if (apkUrl.isBlank()) continue
+
                 val candidate = ReleaseUpdate(
                     version = tag.removePrefix("v"),
                     apkUrl = apkUrl,
                     notes = release.optString("body").takeIf { it.isNotBlank() }
                         ?: release.optString("name", "নতুন আপডেট")
                 )
-                if (best == null || isNewer(candidate.version, best!!.version)) best = candidate
+                val currentBest = highestApk
+                if (currentBest == null || (compareVersions(candidate.version, currentBest.version) ?: -1) > 0) {
+                    highestApk = candidate
+                }
             }
-            best
-        } catch (_: Exception) {
-            null
+
+            val latest = highestApk
+            if (latest == null) {
+                UpdateCheckResult(null, "কোনো সক্রিয় APK রিলিজ অ্যাসেট পাওয়া যায়নি। নতুন APK প্রকাশ হলে আবার চেক করো।")
+            } else {
+                val comparison = compareVersions(latest.version, BuildConfig.VERSION_NAME)
+                if (comparison != null && comparison > 0) {
+                    UpdateCheckResult(latest, "নতুন আপডেট পাওয়া গেছে: v${latest.version}")
+                } else {
+                    UpdateCheckResult(null, "তুমি সর্বশেষ ভার্সন v${BuildConfig.VERSION_NAME} ব্যবহার করছো।")
+                }
+            }
+        } catch (error: Exception) {
+            UpdateCheckResult(null, "আপডেট চেক করা যায়নি: ${error.localizedMessage ?: "নেটওয়ার্ক সমস্যা"}")
         } finally {
             conn?.disconnect()
         }

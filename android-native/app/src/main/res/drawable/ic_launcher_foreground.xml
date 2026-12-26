@@ -4,16 +4,10 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Geometric lowercase m in white -->
     <path
         android:fillColor="#FFFFFF"
-        android:pathData="M8,76V35h10v6c3,-5 7,-8 13,-8 6,0 10,3 12,8 3,-5 7,-8 13,-8 9,0 14,6 14,16v27H59V51c0,-5 -2,-8 -6,-8 -4,0 -6,3 -6,8v25H36V51c0,-5 -2,-8 -6,-8 -4,0 -6,3 -6,8v25z" />
-    <!-- Angular uppercase S in electric acid lime -->
+        android:pathData="M31,73 L31,37 C31,35.3 32.3,34 34,34 L39.5,34 C40.8,34 42,34.8 42.6,36 L54,55.5 L65.4,36 C66,34.8 67.2,34 68.5,34 L74,34 C75.7,34 77,35.3 77,37 L77,50 L69,50 L69,44.5 L57.2,64.2 C55.8,66.5 52.2,66.5 50.8,64.2 L39,44.5 L39,73 Z" />
     <path
         android:fillColor="#C8FF00"
-        android:pathData="M96,35H78c-9,0 -14,5 -14,13 0,8 5,12 16,15l6,2c4,1 5,3 5,6 0,3 -2,5 -6,5H65v10h19c11,0 17,-6 17,-16 0,-9 -6,-13 -16,-16l-7,-2c-4,-1 -5,-3 -5,-5 0,-2 2,-3 5,-3h18z" />
-    <!-- Terminal full stop -->
-    <path
-        android:fillColor="#C8FF00"
-        android:pathData="M96,91h8v8h-8z" />
+        android:pathData="M66,56.5 C66,55.2 67.4,54.4 68.5,55.1 L77.2,60.6 C78.2,61.2 78.2,62.8 77.2,63.4 L68.5,68.9 C67.4,69.6 66,68.8 66,67.5 Z" />
 </vector>

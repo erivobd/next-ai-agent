@@ -93,8 +93,8 @@ fun MotionStudioApp(activity: MainActivity) {
     var galleryRefreshKey by remember { mutableIntStateOf(0) }
     var libraryVideoCount by remember { mutableIntStateOf(0) }
     var theaterPreview by remember { mutableStateOf<RenderedVideo?>(null) }
-    var styleId by remember(settingsPrefs) { mutableStateOf(runCatching { settingsPrefs?.getString("selected_style_id", "bizgist-editorial") ?: "bizgist-editorial" }.getOrDefault("bizgist-editorial")) }
     val settingsPrefs = remember { runCatching { context.getSharedPreferences("motionstudio_settings", android.content.Context.MODE_PRIVATE) }.getOrNull() }
+    var styleId by remember(settingsPrefs) { mutableStateOf(runCatching { settingsPrefs?.getString("selected_style_id", "bizgist-editorial") ?: "bizgist-editorial" }.getOrDefault("bizgist-editorial")) }
     var showCaptions by remember(settingsPrefs) {
         mutableStateOf(runCatching { settingsPrefs?.getBoolean("show_captions", true) ?: true }.getOrDefault(true))
     }

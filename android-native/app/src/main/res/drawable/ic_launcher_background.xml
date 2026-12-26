@@ -1,14 +1,27 @@
 <?xml version="1.0" encoding="utf-8"?>
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp"
-    android:height="108dp"
-    android:viewportWidth="108"
-    android:viewportHeight="108">
-    <path android:fillColor="#0D0F0D" android:pathData="M0,0h108v108h-108z" />
-    <!-- Concentric low-contrast discs create a soft radial-glow effect. -->
-    <path android:fillColor="#121A2115" android:pathData="M54,8a46,46 0,1 0,0 92a46,46 0,1 0,0 -92z" />
-    <path android:fillColor="#161A2115" android:pathData="M54,17a37,37 0,1 0,0 74a37,37 0,1 0,0 -74z" />
-    <path android:fillColor="#1A1A2115" android:pathData="M54,27a27,27 0,1 0,0 54a27,27 0,1 0,0 -54z" />
-    <path android:fillColor="#1A2115" android:pathData="M54,37a17,17 0,1 0,0 34a17,17 0,1 0,0 -34z" />
-    <path android:fillColor="#00000000" android:strokeColor="#222C1A" android:strokeAlpha="0.55" android:strokeWidth="0.7" android:pathData="M8,54a46,46 0,1 0,92 0a46,46 0,1 0,-92 0z" />
-</vector>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="#0D0F0D" />
+        </shape>
+    </item>
+    <item>
+        <shape android:shape="rectangle">
+            <gradient
+                android:type="radial"
+                android:gradientRadius="76dp"
+                android:startColor="#1A2115"
+                android:endColor="#0B0C0B" />
+        </shape>
+    </item>
+    <item
+        android:left="7dp"
+        android:top="7dp"
+        android:right="7dp"
+        android:bottom="7dp">
+        <shape android:shape="oval">
+            <solid android:color="#00000000" />
+            <stroke android:width="0.7dp" android:color="#55222C1A" />
+        </shape>
+    </item>
+</layer-list>

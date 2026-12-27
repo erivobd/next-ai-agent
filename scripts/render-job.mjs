@@ -303,13 +303,20 @@ function mergeChunks(props) {
       const scene=ordered[i],template=String(scene.templateId||'').toLowerCase();
       if(i>0&&scene.start>0){
         const transition=(i-1)%3;
-        events.push({time:scene.start,kind:transition===1?'light-leak':'whoosh',level:-16});
+        events.push({time:scene.start,kind:'whoosh',level:-16});
+        if(props.renderMode==='documentary'&&transition===1)events.push({time:scene.start+.06,kind:'light-leak',level:-18});
       }
       if(props.renderMode==='motion-explainer'){
         events.push({time:scene.start+.08,kind:'pop',level:-15});
         const headline=String(scene.title||scene.headline||'');
         events.push({time:scene.start+.16,kind:'typing',level:-18,duration:Math.min(1.8,Math.max(.45,headline.length*.065))});
-        if(template==='explainer-checklist'||template==='explainer-reviews')events.push({time:scene.start+.42,kind:'ding',level:-17});
+        if(template==='explainer-checklist'){
+          const tickCount=Math.max(3,Math.min(5,Array.isArray(scene.data?.items)?scene.data.items.length:4));
+          for(let tick=0;tick<tickCount;tick++)events.push({time:scene.start+.34+tick*.16,kind:'ding',level:-17});
+        }
+        if(template==='explainer-reviews'){
+          for(let card=0;card<3;card++)events.push({time:scene.start+.42+card*.24,kind:'ding',level:-17});
+        }
         if(template==='explainer-reject')events.push({time:scene.start+.25,kind:'thud',level:-14});
         if(template==='explainer-trophy')events.push({time:scene.start+.52,kind:'chime',level:-16});
       } else if(template==='split-3'){

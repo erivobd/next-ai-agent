@@ -229,6 +229,44 @@ function explainerHeadline(value, transcript, index){
  if(grounded)return grounded;
  return String(transcript||'').replace(/\uFFFD/g,'').trim().split(/\s+/).filter(Boolean).slice(0,4).join(' ');
 }
+function offlineExplainerTemplate(transcript,index,previous){
+ const t=String(transcript||'').toLowerCase();
+ const rules=[
+  ['explainer-reject',/(ভুল|মিথ্যা|ভুয়া|ভ্রান্ত|গুজব|প্রমাণিত নয়|সত্য নয়|false|myth|debunk)/i],
+  ['explainer-trophy',/(জয়|জিত|সফল|ফলাফল|সেরা|চ্যাম্পিয়ন|উপসংহার|শেষে|winner|result|success)/i],
+  ['explainer-reviews',/(রিভিউ|রেটিং|মতামত|তারকা|ব্যবহারকারী|জনপ্রিয়তা|review|rating|stars?)/i],
+  ['explainer-versus',/(বনাম|তুলনা|পার্থক্য|অন্যদিকে|বিপরীতে|versus|compared)/i],
+  ['explainer-gauge',/(শতাংশ|পারসেন্ট|%|পরিমাণ|মাত্রা|গতি|দূরত্ব|মিটার|কিলোমিটার|কেজি|ডিগ্রি|ব্যাটারি|চার্জ|সংখ্যা)/i],
+  ['explainer-comparison-bars',/(বেশি|কম|উচ্চতর|নিম্নতর|দ্বিগুণ|তিনগুণ|অনুপাত|হারের তুলনা)/i],
+  ['explainer-checklist',/(ধাপ|প্রথমে|দ্বিতীয়|তৃতীয়|পর্যায়|পদ্ধতি|কারণগুলো|উপায়|নিয়ম)/i],
+  ['explainer-layers',/(স্তর|ধাপে ধাপে|ভিতরে|গঠন|কাঠামো|আস্তরণ|layers?)/i],
+  ['explainer-hub-spoke',/(সংযুক্ত|সম্পর্ক|যোগাযোগ|নেটওয়ার্ক|চারদিকে|কেন্দ্র|পরস্পর)/i]
+ ];
+ let chosen=rules.find(([,pattern])=>pattern.test(t))?.[0]||'explainer-hero';
+ if(chosen===previous){
+  const alternative=rules.find(([id,pattern])=>id!==previous&&pattern.test(t));
+  chosen=alternative?.[0]||'explainer-hero';
+  if(chosen===previous)chosen=EXPLAINER_TEMPLATES[(index+1)%EXPLAINER_TEMPLATES.length];
+ }
+ return chosen;
+}
+function offlineExplainerData(transcript,headline,template){
+ const source=String(transcript||'').replace(/\uFFFD/g,'').replace(/\s+/g,' ').trim();
+ const split=source.split(/[,;।!?]|(?: এবং | ও | তারপর | এছাড়া )/).map(v=>v.trim()).filter(v=>v.length>2);
+ const items=split.slice(0,5);
+ const labels=items.slice(0,5).map(v=>v.split(/\s+/).slice(0,3).join(' '));
+ const numberMatches=source.replace(/[০-৯]/g,d=>'০১২৩৪৫৬৭৮৯'.indexOf(d)).match(/\d+(?:\.\d+)?/g)||[];
+ const hasPct=/(%|শতাংশ|percent)/i.test(source);
+ const percent=hasPct&&numberMatches.length?Math.max(0,Math.min(100,Number(numberMatches[0]))):undefined;
+ const data={headline,sub:source.slice(0,130),kicker:headline};
+ if(template==='explainer-checklist'&&items.length)data.items=items;
+ if(['explainer-hub-spoke','explainer-versus','explainer-layers'].includes(template)&&labels.length)data.labels=labels;
+ if(template==='explainer-gauge'&&percent!==undefined)data.percent=percent;
+ if(template==='explainer-comparison-bars'&&numberMatches.length>=2)data.bars=numberMatches.slice(0,3).map((value,index)=>({label:labels[index]||('তথ্য '+(index+1)),value:Number(value)}));
+ if(template==='explainer-reviews'&&labels.length)data.reviews=labels.slice(0,3).map(name=>({name}));
+ if(template==='explainer-reject'){data.claim=items[0]||headline;data.reason=items[1]||headline;}
+ return data;
+}
 async function planExplainerScenes(scenes){
  const compact=scenes.map(s=>({id:s.id,start:s.start,end:s.end,transcript:s.transcript}));
  try{
@@ -258,7 +296,14 @@ async function planExplainerScenes(scenes){
   });
  }catch(error){
   log('Motion explainer AI planning fallback:',error.message);
-  return scenes.map((scene,index)=>{const headline=explainerHeadline('',scene.transcript,index);return {...scene,template:EXPLAINER_TEMPLATES[index%EXPLAINER_TEMPLATES.length],headline,kicker:headline,subtitle:scene.transcript,queries:[],userImage:null,data:{headline,sub:scene.transcript.slice(0,130),kicker:headline}};});
+  let previous='';
+  return scenes.map((scene,index)=>{
+   const template=offlineExplainerTemplate(scene.transcript,index,previous);
+   previous=template;
+   const headline=explainerHeadline('',scene.transcript,index);
+   const data=offlineExplainerData(scene.transcript,headline,template);
+   return {...scene,template,headline,kicker:headline,subtitle:scene.transcript,queries:[],userImage:null,data};
+  });
  }
 }
 

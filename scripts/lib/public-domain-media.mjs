@@ -34,7 +34,7 @@ export function sanitizeArchiveQuery(value) {
     .map((word) => word.trim()).filter(Boolean).filter((word) => !QUERY_FLUFF.has(word.toLowerCase()));
   const unique = [];
   for (const word of words) if (!unique.some((existing) => existing.toLowerCase() === word.toLowerCase())) unique.push(word);
-  return unique.length >= 2 ? unique.slice(0, 4).join(' ') : '';
+  return unique.length >= 2 ? unique.slice(0, 3).join(' ') : '';
 }
 function encodeQuery(value) { return encodeURIComponent(sanitizeArchiveQuery(value)); }
 function cleanUserAgentHeaders() { return { 'User-Agent': USER_AGENT, Accept: 'application/json' }; }

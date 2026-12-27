@@ -4,8 +4,21 @@ import path from 'node:path';
 import http from 'node:http';
 import { createReadStream } from 'node:fs';
 import { execFileSync } from 'node:child_process';
-import { collectPublicDomainMedia, downloadCandidate } from './lib/public-domain-media.mjs';
+import { collectPublicDomainMedia, downloadCandidate, sanitizeArchiveQuery } from './lib/public-domain-media.mjs';
 
+const queryCases = [
+  ['Apollo 11 lunar mission NASA archival footage', 'Apollo 11 lunar'],
+  ['Saturn V rocket launch historic NASA film', 'Saturn V rocket'],
+  ['Lunar Module Eagle public domain photographs', 'Lunar Module Eagle'],
+  ['Neil Armstrong moon surface footprint documentary video', 'Neil Armstrong moon'],
+];
+for (const [input, expected] of queryCases) {
+  const actual = sanitizeArchiveQuery(input);
+  if (actual !== expected || actual.split(/\\s+/).length < 2 || actual.split(/\\s+/).length > 3) {
+    throw new Error('Archive query sanitizer failed: ' + JSON.stringify({input, expected, actual}));
+  }
+  console.log('Short archive query passed:', JSON.stringify(actual));
+}
 const temp = await fs.mkdtemp(path.join(os.tmpdir(), 'auto-director-media-check-'));
 let server;
 try {
@@ -21,7 +34,7 @@ try {
   const stream = probe.streams?.[0], stat = await fs.stat(normalized);
   if (!stream || stream.codec_name !== 'h264' || stream.pix_fmt !== 'yuv420p' || stream.width !== 1920 || stream.height !== 1080 || stat.size <= 15*1024) throw new Error('Normalized media validation failed: '+JSON.stringify({stream,size:stat.size}));
   console.log('FFmpeg normalization passed:',JSON.stringify({codec:stream.codec_name,pix_fmt:stream.pix_fmt,width:stream.width,height:stream.height,bytes:stat.size}));
-  const results = await collectPublicDomainMedia('Apollo 11 lunar mission NASA',1);
+  const results = await collectPublicDomainMedia('Apollo 11 lunar mission NASA archival footage',1);
   const counts = results.reduce((out,item) => { out[item.source]=(out[item.source]||0)+1; return out; },{});
   console.log('Public-domain collector dry-run completed:',JSON.stringify({total:results.length,bySource:counts}));
   console.log('Auto-Director media verification passed.');

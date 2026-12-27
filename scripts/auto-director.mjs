@@ -330,7 +330,7 @@ async function main(){
  let plan;
  try{
   const compact=scenes.map(s=>({id:s.id,start:s.start,end:s.end,text:s.transcript}));
-  const prompt='You are a strict documentary footage editor. The supplied SRT is the only factual source. Return strict JSON {"scenes":[{"id":"","headline":"3-6 Bengali words","subtitle":"short Bengali editorial phrase","kicker":"short Bengali label","queries":["2-3 word English search query","2-3 word English search query","2-3 word English search query"],"userImage":null}]}. Preserve IDs and order. Every scene must use verified copyright-free HD video footage or HD photos from NASA, Wikimedia Commons, Internet Archive, Library of Congress, or an exact user-uploaded image filename. Never plan motion graphics, cards, maps, timelines, comparisons, title cards, or vector graphics. Queries must be concrete English visual subjects of 2-3 words only. Headlines must be 3-6 Bengali words grounded in the scene transcript. Return userImage only when its exact filename is listed. Every scene needs a real visual and mandatory Vision QC. Timed Bengali transcript: '+JSON.stringify(compact);
+  const prompt='You are a strict documentary footage editor. The supplied SRT is the only factual source. Return strict JSON {"scenes":[{"id":"","headline":"3-6 Bengali words","subtitle":"short Bengali editorial phrase","kicker":"short Bengali label","queries":["2-3 word English search query","2-3 word English search query","2-3 word English search query"],"userImage":null}]}. Preserve IDs and order. Every scene must use verified copyright-free HD video footage or HD photos from NASA, Wikimedia Commons, Internet Archive, Library of Congress, or an exact user-uploaded image filename. Never plan motion graphics, cards, maps, timelines, comparisons, title cards, or vector graphics. Queries must be concrete English visual subjects of 2-3 words only. Headlines must be 3-6 Bengali words grounded in the scene transcript. Return userImage only when its exact filename is listed. Every scene needs a real visual and mandatory Vision QC. Exact user-uploaded image filenames: '+JSON.stringify(images)+'. Timed Bengali transcript: '+JSON.stringify(compact);
   const answer=parseJson(await router([{role:'system',content:'Return valid JSON only. All Bengali text must be UTF-8 Bengali script.'},{role:'user',content:prompt}],false,'scene-planning'));
   const rows=Array.isArray(answer)?answer:answer.scenes;
   if(!Array.isArray(rows))throw new Error('No scenes array');
@@ -353,7 +353,7 @@ async function main(){
    const kicker=safeSceneData(kickerCandidate,s.transcript)||'তথ্যচিত্র';
    return{...s,headline:validHeadline?h.join(' '):makeHeadline(s.transcript,i),subtitle:/[\u0980-\u09FF]/.test(subtitle)?subtitle:s.transcript,kicker:/[\u0980-\u09FF]/.test(kicker)?kicker:'তথ্যচিত্র',tone:'white',template,queries:queries.map(q=>q.split(/\s+/).slice(0,3).join(' ')).filter(q=>q.split(/\s+/).length>=2),userImage:images.includes(r.userImage)?r.userImage:null,data};
   });
- }catch(e){log('Text director offline fallback:',e.message);plan=offlinePlan(scenes,images).map(s=>({...s,template:'documentary-footage',data:{headline:s.headline}}));}
+ }catch(e){log('Text director offline fallback:',e.message);plan=offlinePlan(scenes,images).map((s,i)=>({...s,template:'documentary-footage',userImage:images[i%Math.max(1,images.length)]||null,data:{headline:s.headline}}));}
 
  const targetMediaScenes=plan.length;
  log('Documentary-only footage target:',targetMediaScenes,'scenes; motion graphics disabled.');

@@ -197,10 +197,10 @@ function prepareProject() {
     fs.copyFileSync(source,target);
   }
   for(const scene of normalizedScenes) {
-    if(!scene.mediaPath) continue;
+    if(!scene.mediaPath) { if(renderMode==='documentary') throw new Error('Documentary scene '+scene.id+' has no footage/photo path; refusing to render a blank scene.'); continue; }
     const relativeName=scene.mediaPath.replace(/^media\//i,'').replace(/^\/+/,'');
     const source=path.resolve(mediaDir,relativeName);
-    if(!source.startsWith(path.resolve(mediaDir)+path.sep)||!fs.existsSync(source)||fs.statSync(source).size<=15*1024) { console.warn('Skipping missing/tiny scene media:',scene.id,source); continue; }
+    if(!source.startsWith(path.resolve(mediaDir)+path.sep)||!fs.existsSync(source)||fs.statSync(source).size<=15*1024) { if(renderMode==='documentary') throw new Error('Documentary scene '+scene.id+' footage/photo is missing or invalid: '+source); console.warn('Skipping missing/tiny scene media:',scene.id,source); continue; }
     const relative=path.relative(mediaDir,source).split(path.sep).join('/');
     const ext=path.extname(source).toLowerCase();
     mediaManifest[scene.id]={type:['.mp4','.webm','.ogv','.mov'].includes(ext)?'video':'image',file:'job-media/'+relative};
@@ -249,6 +249,7 @@ function loadPrepared() {
   for (const [sceneId, asset] of Object.entries(props.mediaManifest || {})) {
     const copied = path.resolve(publicDir, asset.file);
     if (!copied.startsWith(path.resolve(targetMedia) + path.sep) || !fs.existsSync(copied) || fs.statSync(copied).size <= 15 * 1024) {
+      if(props.renderMode==='documentary') throw new Error('Documentary scene '+sceneId+' media failed bundle verification: '+copied);
       console.warn('Removing unavailable/tiny bundled scene media:', sceneId, copied);
       delete props.mediaManifest[sceneId];
     } else console.log('Verified Remotion public media:', sceneId, asset.type, fs.statSync(copied).size + ' bytes', asset.file);

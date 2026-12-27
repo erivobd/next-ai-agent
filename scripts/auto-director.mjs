@@ -342,6 +342,173 @@ function officialArchiveAsset(candidate){
  }catch{return false;}
 }
 
+
+const CRIMSON_CARD_TEMPLATES=['crimson-numbered-list','crimson-chapter-card','crimson-alert-popup','crimson-toggle-switches','crimson-strikethrough-warning','crimson-live-counter','crimson-scanner-card','crimson-newspaper-clipping'];
+const CRIMSON_SFX={
+ 'crimson-footage-hook':'pop','crimson-numbered-list':'pop','crimson-chapter-card':'slam',
+ 'crimson-alert-popup':'click','crimson-toggle-switches':'click','crimson-strikethrough-warning':'slam',
+ 'crimson-live-counter':'pop','crimson-scanner-card':'glitch','crimson-newspaper-clipping':'whoosh'
+};
+function crimsonWordsFromSrt(cues){
+ return (cues||[]).flatMap(cue=>{
+  const tokens=String(cue.lines.join(' ')).split(/\s+/).filter(Boolean);
+  const weights=tokens.map(t=>Math.max(1,t.replace(/[^\p{L}\p{N}]/gu,'').length));
+  const total=weights.reduce((a,b)=>a+b,0)||1;let used=0;
+  return tokens.map((token,index)=>{
+   const start=cue.start+(cue.end-cue.start)*used/total;used+=weights[index];
+   const end=cue.start+(cue.end-cue.start)*used/total;
+   return {start,end,text:token};
+  });
+ });
+}
+function crimsonPhrases(source){
+ const clean=String(source||'').replace(/\uFFFD/g,'').replace(/\s+/g,' ').trim();
+ const phrases=clean.split(/[,;।!?]|(?: এবং | ও | তারপর | এছাড়া | কিন্তু | কারণ )/).map(x=>x.trim()).filter(x=>x.length>2);
+ if(phrases.length>=2)return phrases.slice(0,5);
+ const words=clean.split(/\s+/).filter(Boolean),out=[];
+ for(let i=0;i<words.length;i+=4)if(words.slice(i,i+4).length>=2)out.push(words.slice(i,i+4).join(' '));
+ return out.slice(0,5);
+}
+function crimsonFallbackTemplate(source){
+ const t=String(source||'');
+ if(/(?:ভুল|মিথ্যা|ভুয়া|ভ্রান্ত|গুজব|সত্য নয়|প্রমাণিত নয়)/.test(t))return 'crimson-strikethrough-warning';
+ if(/(?:\d|[০-৯])/.test(t)&&/(?:%|শতাংশ|কোটি|মিলিয়ন|মিলিয়ন|ডলার|\$|টাকা)/i.test(t))return 'crimson-live-counter';
+ if(/(?:প্রথম|দ্বিতীয়|তৃতীয়|চতুর্থ|ধাপ|কারণ|উপায়|নম্বর)/.test(t))return 'crimson-numbered-list';
+ if(/(?:সতর্ক|বিপদ|ঝুঁকি|সতর্কতা|জরুরি)/.test(t))return 'crimson-alert-popup';
+ if(/(?:বনাম|তুলনা|পার্থক্য|বিপরীতে|অন্যদিকে)/.test(t))return 'crimson-toggle-switches';
+ if(/(?:ইতিহাস|১৯\d\d|২০\d\d|পুরনো|সংবাদপত্র)/.test(t))return 'crimson-newspaper-clipping';
+ if(/(?:স্তর|গঠন|নথি|প্রমাণ|তথ্য|রিপোর্ট)/.test(t))return 'crimson-scanner-card';
+ return 'crimson-chapter-card';
+}
+function crimsonHook(value,transcript){
+ const grounded=groundedPhrase(value,transcript,1,4);if(grounded)return grounded;
+ return String(transcript||'').replace(/\uFFFD/g,'').trim().split(/\s+/).filter(Boolean).slice(0,3).join(' ');
+}
+async function planCrimsonScenes(scenes,images){
+ const compact=scenes.map(s=>({id:s.id,start:s.start,end:s.end,text:s.transcript}));
+ let rows=[];
+ try{
+  const prompt='Create a high-retention crimson investigative edit plan. SRT is the only factual source. Return strict JSON {"scenes":[{"id":"","layout":"footage|card","template":"crimson-numbered-list","headline":"1-4 Bengali words copied from this beat","title":"2-5 Bengali words copied from this beat","queries":["2-3 word English visual query"],"items":["2-5 word Bengali phrase"],"labels":["2-5 word Bengali phrase"],"data":{"value":"","unit":"","chapterNumber":"","claim":"","takeaway":"","body":""},"userImage":null}]}. Alternate layouts exactly by order: even scene indexes are footage using template crimson-footage-hook, odd indexes are cards using one of '+CRIMSON_CARD_TEMPLATES.join(', ')+'. Footage hooks are only 1-4 Bengali words. Every card phrase must be grounded in that exact SRT beat. Numbered list requires 3-4 items; toggle requires 2-3 labels; live-counter is allowed only if the beat states the exact number and unit. Never invent facts, numbers, dates, percentages, rankings, names or causes. Queries must be concrete English archive subjects with 2-3 words. Footage must be verified HD public-domain stock from NASA, Wikimedia Commons, Internet Archive or Library of Congress, or an exact uploaded image filename. Never use facecam/interviews/logos/watermarks. Exact user image filenames: '+JSON.stringify(images)+'. Timed Bengali SRT beats: '+JSON.stringify(compact);
+  const answer=parseJson(await router([{role:'system',content:'Return strict JSON only. Do not invent factual content. Bengali must be valid UTF-8.'},{role:'user',content:prompt}],false,'crimson-investigative-storyboard'));
+  rows=Array.isArray(answer)?answer:answer.scenes;
+  if(!Array.isArray(rows))throw new Error('No crimson scene array returned');
+ }catch(error){log('Crimson planner offline fallback:',error.message);}
+ let previousLayout='';
+ return scenes.map((scene,index)=>{
+  const row=rows.find(x=>x.id===scene.id)||rows[index]||{};
+  const footage=index%2===0;
+  const layout=footage?'footage':'card';
+  if(layout===previousLayout)throw new Error('Crimson layout alternation invariant failed at '+scene.id);
+  previousLayout=layout;
+  const headline=crimsonHook(row.headline,scene.transcript);
+  const phrases=crimsonPhrases(scene.transcript);
+  if(footage){
+   const queries=[...(Array.isArray(row.queries)?row.queries:[]),...fallbackQueries(scene.transcript)].map(sanitizeArchiveQuery).filter(Boolean);
+   const userImage=images.includes(row.userImage)?row.userImage:null;
+   return {...scene,layout,template:'crimson-footage-hook',headline,title:headline,queries:[...new Set(queries)].slice(0,3),userImage,data:{headline},transition:index%2?'whip-zoom':'glitch-bar',sfx:'pop'};
+  }
+  let template=CRIMSON_CARD_TEMPLATES.includes(row.template)?row.template:crimsonFallbackTemplate(scene.transcript);
+  const raw=row.data&&typeof row.data==='object'?safeSceneData(row.data,scene.transcript):{};
+  const data={...raw,headline,title:groundedPhrase(row.title||row.headline,scene.transcript,1,5)||phrases[0]||headline,caseId:String(index+1).padStart(2,'0')};
+  const items=(Array.isArray(row.items)?row.items:[]).map(x=>groundedPhrase(x,scene.transcript,2,5)).filter(Boolean);
+  const labels=(Array.isArray(row.labels)?row.labels:[]).map(x=>groundedPhrase(x,scene.transcript,1,5)).filter(Boolean);
+  if(template==='crimson-live-counter'){
+   const digits=scene.transcript.replace(/[০-৯]/g,d=>'০১২৩৪৫৬৭৮৯'.indexOf(d));
+   const match=digits.match(/\d+(?:[,.]\d+)?/);
+   if(!match)template='crimson-scanner-card';
+   else{data.value=match[0];const unit=scene.transcript.match(/(%|শতাংশ|কোটি|মিলিয়ন|মিলিয়ন|ডলার|টাকা|\$)/);data.unit=unit?.[0]||'';}
+  }
+  if(template==='crimson-numbered-list'||template==='crimson-scanner-card'){
+   data.items=items.length>=2?items.slice(0,4):phrases.slice(0,4);
+   if(template==='crimson-numbered-list'&&data.items.length<2)template='crimson-chapter-card';
+  }
+  if(template==='crimson-toggle-switches')data.labels=labels.length>=2?labels.slice(0,3):phrases.slice(0,3);
+  if(template==='crimson-strikethrough-warning'){data.claim=groundedPhrase(row.data?.claim,scene.transcript,1,6)||phrases[0]||headline;data.takeaway=groundedPhrase(row.data?.takeaway,scene.transcript,1,8)||phrases[1]||headline;}
+  if(template==='crimson-alert-popup')data.body=groundedPhrase(row.data?.body,scene.transcript,1,12)||phrases[0]||headline;
+  if(template==='crimson-newspaper-clipping')data.body=phrases.slice(1,4).join(' • ');
+  if(template==='crimson-chapter-card')data.chapterNumber=['১','২','৩','৪','৫','৬','৭','৮','৯','১০'][index%10];
+  if(template==='crimson-alert-popup')data.cta='বিস্তারিত দেখুন';
+  return {...scene,layout,template,headline,title:data.title,queries:[],userImage:null,data,transition:index%2?'whip-zoom':'glitch-bar',sfx:CRIMSON_SFX[template]||'pop'};
+ });
+}
+async function renderCrimsonMode({scenes,transcript,dur,aspectRatio,images}){
+ const plan=await planCrimsonScenes(scenes,images);
+ const footageScenes=plan.filter(s=>s.layout==='footage');
+ const candidates=[],seenAssets=new Set();
+ for(const scene of footageScenes){
+  const collected=[];
+  for(const query of scene.queries.slice(0,3)){
+   try{collected.push(...await collectPublicDomainMedia(query,4));}
+   catch(error){log('Crimson archive collector error',scene.id,query,error.message);}
+  }
+  const unique=[...new Map(collected.filter(metadataQc).map(c=>[c.url,c])).values()];
+  for(const candidate of unique){
+   const assetKey=String(candidate.url||'');if(seenAssets.has(assetKey))continue;seenAssets.add(assetKey);
+   const ext=candidate.kind==='video'?'.mp4':(path.extname(new URL(candidate.url).pathname)||'.jpg');
+   candidates.push({id:scene.id+'-'+candidate.source+'-'+candidates.length,sceneId:scene.id,candidate,file:path.join(root,'.qc','crimson-'+scene.id+'-'+candidates.length+ext)});
+  }
+  if(scene.userImage){
+   const local=path.resolve(root,scene.userImage);
+   if(local.startsWith(root+path.sep)&&fsSync.existsSync(local)&&!seenAssets.has(local)){
+    seenAssets.add(local);
+    const probe=JSON.parse(run('ffprobe',['-v','error','-select_streams','v:0','-show_entries','stream=width,height','-of','json',local]));
+    const stream=probe.streams?.[0]||{};
+    const candidate={source:'user',kind:'image',title:'User supplied image',url:'https://user-upload.invalid/'+path.basename(local),width:Number(stream.width||0),height:Number(stream.height||0),localPath:local,credit:'User supplied image'};
+    if(metadataQc(candidate))candidates.push({id:scene.id+'-USER',sceneId:scene.id,candidate,file:path.join(root,'.qc','crimson-'+scene.id+'-USER'+(path.extname(local)||'.jpg'))});
+   }
+  }
+ }
+ const downloaded=[];
+ for(const item of candidates){
+  try{
+   await fs.mkdir(path.dirname(item.file),{recursive:true});
+   if(item.candidate.localPath)fsSync.copyFileSync(item.candidate.localPath,item.file);else await downloadCandidate(item.candidate,item.file);
+   item.preview=await preview(item.candidate,item.file,item.id);
+   const probe=JSON.parse(run('ffprobe',['-v','error','-select_streams','v:0','-show_entries','stream=width,height','-of','json',item.file]));
+   const stream=probe.streams?.[0]||{};
+   const w=Number(stream.width||0),h=Number(stream.height||0);
+   if(Math.min(w,h)<(item.candidate.kind==='video'?720:675)||Math.max(w,h)<(item.candidate.kind==='video'?1280:1200))throw new Error('Crimson asset failed HD check '+w+'x'+h);
+   downloaded.push(item);
+  }catch(error){log('Crimson media rejected',item.id,error.message);}
+ }
+ if(!downloaded.length)throw new Error('Crimson mode found no HD archive/user footage. Add high-resolution images or retry archive discovery.');
+ if(!geminiKey&&!key)throw new Error('Crimson mode requires Gemini or OpenRouter Vision QC; refusing unverified footage.');
+ const approved=new Set();
+ for(let i=0,b=0;i<downloaded.length;i+=8,b++){
+  const group=downloaded.slice(i,i+8),results=await qcBatch(group,b);
+  for(const item of group){
+   const result=results.find(x=>x.id===item.id);
+   if(result&&result.hasLogoOrText===false&&Number(result.relevanceScore)>=7&&Number(result.qualityScore)>=7)approved.add(item.id);
+   else log('Crimson Vision QC rejected',item.id,result?.reason||'strict QC failed');
+  }
+ }
+ const used=new Set(),output=[];
+ for(const scene of plan){
+  if(scene.layout!=='footage'){output.push(scene);continue;}
+  const selected=downloaded.find(item=>item.sceneId===scene.id&&approved.has(item.id)&&!used.has(item.candidate.url||item.candidate.localPath));
+  if(!selected)throw new Error('Crimson footage scene '+scene.id+' has no unique Vision-QC-approved HD asset.');
+  used.add(selected.candidate.url||selected.candidate.localPath);
+  const ext=selected.candidate.kind==='video'?'.mp4':(path.extname(selected.file)||'.jpg');
+  const target=path.join(mediaDir,scene.id+ext);
+  if(selected.candidate.kind==='video')run('ffmpeg',['-hide_banner','-loglevel','error','-y','-i',selected.file,'-an','-c:v','libx264','-preset','veryfast','-pix_fmt','yuv420p','-movflags','+faststart',target]);
+  else fsSync.copyFileSync(selected.file,target);
+  output.push({...scene,media:'media/'+scene.id+ext,kind:selected.candidate.kind,credit:selected.candidate.credit||''});
+ }
+ const srt=['@SRT'];
+ transcript.words.forEach(w=>{const t=String(w.text||'').replace(/\uFFFD/g,'').trim();if(t)srt.push(w.start.toFixed(3)+'|'+w.end.toFixed(3)+'|'+t);});
+ srt.push('@ENDSRT');
+ const loom=[...srt,'@LOOM v1 #prj:AUTO-DIRECTOR-CRIMSON'];
+ for(const scene of output){
+  loom.push(scene.id+'|'+scene.start.toFixed(3)+'|'+scene.end.toFixed(3)+'|X401|'+scene.headline+'||0|'+(scene.media||''));
+  loom.push('@TEMPLATE '+scene.template,'@TONE crimson','@KICKER '+scene.headline,'@DATA '+JSON.stringify({...scene.data,transition:scene.transition,sfx:scene.sfx}));
+ }
+ loom.push('@END');
+ await fs.writeFile(path.join(root,'loom.txt'),loom.join('\n')+'\n','utf8');
+ const meta={styleId:'bizgist-editorial',renderMode:'crimson_investigative',fps:30,enableSfx:true,showCaptions:false,aspectRatio,language:'bn',autoDirector:true,durationSec:dur,scenes:output.map(scene=>({id:scene.id,start:scene.start,end:scene.end,template:scene.template,tone:'crimson',title:scene.headline,kicker:scene.headline,data:scene.data,mediaPath:scene.media,transition:scene.transition,sfx:scene.sfx,credit:scene.credit||undefined}))};
+ await fs.writeFile(path.join(root,'meta.json'),JSON.stringify(meta,null,2)+'\n','utf8');
+ log('Crimson investigative render plan:',output.length,'scenes; footage:',footageScenes.length,'cards:',output.length-footageScenes.length,'unique approved assets:',used.size);
+}
+
 async function main(){
  log('AI key presence: GEMINI_API_KEY='+Boolean(geminiKey),'OPENROUTER_API_KEY='+Boolean(key),'OpenRouter key length='+key.length,'OpenRouter key starts sk-or-='+key.startsWith('sk-or-'));
  await fs.mkdir(mediaDir,{recursive:true});
@@ -360,14 +527,22 @@ async function main(){
  }
  const metaFile=walk(root).find(file=>path.basename(file).toLowerCase()==='meta.json');
  const zipMeta=metaFile?JSON.parse(await fs.readFile(metaFile,'utf8')):{};
- const requestedMode=String(process.env.RENDER_MODE||'').trim();
- const renderMode=['documentary','motion-explainer'].includes(requestedMode)?requestedMode:(zipMeta.renderMode==='motion-explainer'?'motion-explainer':'documentary');
+ const requestedMode=String(process.env.RENDER_MODE||process.env.STYLE_MODE||'').trim();
+ const zipMode=String(zipMeta.renderMode||zipMeta.styleMode||'').trim();
+ const normalizeMode=value=>value==='motion_explainer'?'motion-explainer':value==='motion-explainer'?'motion-explainer':value==='crimson-investigative'?'crimson_investigative':value;
+ const candidateMode=normalizeMode(requestedMode||zipMode||'documentary');
+ const renderMode=['documentary','motion-explainer','crimson_investigative'].includes(candidateMode)?candidateMode:'documentary';
  const aspectRatio=String(process.env.ASPECT_RATIO||zipMeta.aspectRatio||'16:9')==='9:16'?'9:16':'16:9';
- log('Selected render mode:',renderMode,'aspect:',aspectRatio,'ZIP metadata mode:',zipMeta.renderMode||'unset');
- const scenes=renderMode==='motion-explainer'?sceneGroups(transcript.words,dur,2.5,4.5):sceneGroups(transcript.words,dur,3.5,5.5);
+ log('Selected render mode:',renderMode,'aspect:',aspectRatio,'ZIP metadata mode:',zipMode||'unset');
+ const crimsonWords=transcript.source==='SRT'&&transcript.cues?crimsonWordsFromSrt(transcript.cues):transcript.words;
+ const scenes=renderMode==='motion-explainer'?sceneGroups(transcript.words,dur,2.5,4.5):renderMode==='crimson_investigative'?sceneGroups(crimsonWords,dur,3,5):sceneGroups(transcript.words,dur,3.5,5.5);
  const images=walk(root).filter(f=>/\.(png|jpe?g|webp)$/i.test(f)&&!f.includes(path.sep+'.qc'+path.sep)).map(f=>path.relative(root,f));
  log('Words:',transcript.words.length,'scenes:',scenes.length,'user images:',images.length,'first scene:',scenes[0]?.start,'final scene end:',scenes.at(-1)?.end);
 
+ if(renderMode==='crimson_investigative'){
+  await renderCrimsonMode({scenes,transcript,dur,aspectRatio,images});
+  return;
+ }
  if(renderMode==='motion-explainer'){
   const plan=await planExplainerScenes(scenes);
   const srt=['@SRT'];

@@ -33,7 +33,7 @@ const SceneTransition: React.FC<{ kind: number | 'glitch-bar' | 'whip-zoom'; chi
           const y = [8,21,39,57,76,91][bar];
           const colors = ['#DC2626','#F59E0B','#FFFFFF','#DC2626','#FFFFFF','#F59E0B'];
           const offset = ((frame + bar * 2) % 6 - 3) * (bar % 2 ? 18 : -14);
-          return <div key={bar} style={{ position: 'absolute', top: y + '%', left: 0, width: (55 + ((bar * 17) % 44)) + '%', height: (bar % 2 ? 3 : 7) + 'px', opacity: interpolate(frame, [0,2,5], [0,1,0], { extrapolateRight: 'clamp' }), background: colors[bar], boxShadow: '0 0 16px ' + colors[bar], transform: 'translateX(' + offset + 'px)' }} />;
+          return <div key={bar} style={{ position: 'absolute', top: y + '%', left: 0, width: (55 + ((bar * 17) % 44)) + '%', height: (bar % 2 ? 3 : 7) + 'px', opacity: interpolate(frame, [0,2,5], [0,1,0], { extrapolateRight: 'clamp' }), background: colors[bar], boxShadow: '0 0 16px ' + colors[bar], filter: 'drop-shadow(-2px 0 rgba(0,255,255,.55)) drop-shadow(2px 0 rgba(255,0,0,.55))', transform: 'translateX(' + offset + 'px)' }} />;
         })}
       </AbsoluteFill>}
       {kind === 1 && flash > 0.001 && (

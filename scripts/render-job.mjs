@@ -220,7 +220,7 @@ function prepareProject() {
     fs.copyFileSync(source,target);
   }
   for(const scene of normalizedScenes) {
-    if(!scene.mediaPath) { if(renderMode==='documentary') throw new Error('Documentary scene '+scene.id+' has no footage/photo path; refusing to render a blank scene.'); continue; }
+    if(!scene.mediaPath) { if(renderMode==='documentary'||(renderMode==='crimson_investigative'&&String(scene.templateId||'')==='crimson-footage-hook')) throw new Error('Required footage scene '+scene.id+' has no media path; refusing to render a blank scene.'); continue; }
     const relativeName=scene.mediaPath.replace(/^media\//i,'').replace(/^\/+/,'');
     const source=path.resolve(mediaDir,relativeName);
     if(!source.startsWith(path.resolve(mediaDir)+path.sep)||!fs.existsSync(source)||fs.statSync(source).size<=15*1024) { if(renderMode==='documentary') throw new Error('Documentary scene '+scene.id+' footage/photo is missing or invalid: '+source); console.warn('Skipping missing/tiny scene media:',scene.id,source); continue; }

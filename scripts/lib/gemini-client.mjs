@@ -1,7 +1,7 @@
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const MODEL_LIST_URL = 'https://generativelanguage.googleapis.com/v1beta/models';
 const BLOCKED = /(?:embedding|imagen|veo|lyria|tts|text-to-speech|audio|music|speech|transcri|aqa)/i;
-function cleanKey(value) { return String(value || '').replace(/[\\r\\n]/g, '').trim().replace(/^['"]|['"]$/g, '').trim(); }
+function cleanKey(value) { return String(value || '').replace(/[\r\n]/g, '').trim().replace(/^['"]|['"]$/g, '').trim(); }
 function modelRank(model) { const name=String(model.name||'').toLowerCase(); if(/flash-lite/.test(name))return 0;if(/flash/.test(name))return 1;if(/gemini/.test(name))return 2;return 3; }
 export async function discoverGeminiModels(apiKey,log=()=>{}) {
  const key=cleanKey(apiKey),url=MODEL_LIST_URL+'?key='+encodeURIComponent(key);
@@ -14,16 +14,16 @@ export async function discoverGeminiModels(apiKey,log=()=>{}) {
 function toContents(messages) {
  const contents=[];let system='';
  for(const m of messages||[]){
-  if(m.role==='system'){system+=String(m.content||'')+'\\n';continue;}
+  if(m.role==='system'){system+=String(m.content||'')+'\n';continue;}
   const parts=[];
   if(typeof m.content==='string')parts.push({text:m.content});
   else for(const p of m.content||[]){
    if(p.type==='text')parts.push({text:String(p.text||'')});
-   else if(p.type==='image_url'){const u=p.image_url?.url||'',match=u.match(/^data:(image\\/[A-Za-z0-9.+-]+);base64,([A-Za-z0-9+/=]+)$/);if(match)parts.push({inlineData:{mimeType:match[1],data:match[2]}});}
+   else if(p.type==='image_url'){const u=p.image_url?.url||'',match=u.match(/^data:(image\/[A-Za-z0-9.+-]+);base64,([A-Za-z0-9+/=]+)$/);if(match)parts.push({inlineData:{mimeType:match[1],data:match[2]}});}
   }
   if(parts.length)contents.push({role:m.role==='assistant'?'model':'user',parts});
  }
- if(system){if(contents[0]?.role==='user')contents[0].parts.unshift({text:'SYSTEM INSTRUCTIONS:\\n'+system});else contents.unshift({role:'user',parts:[{text:'SYSTEM INSTRUCTIONS:\\n'+system}]});}
+ if(system){if(contents[0]?.role==='user')contents[0].parts.unshift({text:'SYSTEM INSTRUCTIONS:\n'+system});else contents.unshift({role:'user',parts:[{text:'SYSTEM INSTRUCTIONS:\n'+system}]});}
  return contents;
 }
 export async function callGemini({apiKey,messages,vision=false,log=()=>{}}) {

@@ -296,7 +296,7 @@ fun MotionStudioApp(activity: MainActivity) {
         val selectedAudioFilename = audioName.ifBlank { "audio.mp3" }
         val selectedDuration = duration
         val selectedAspectRatio = ratio
-        val safeRenderMode = if (renderMode == "motion-explainer") "motion-explainer" else "documentary"
+        val safeRenderMode = when (renderMode) { "crimson_investigative" -> "crimson_investigative"; "motion-explainer", "motion_explainer" -> "motion-explainer"; else -> "documentary" }
         isRendering = true
         renderProgress = 0
         uploadPercent = 0

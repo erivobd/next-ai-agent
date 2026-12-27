@@ -218,6 +218,7 @@ function makeHeadline(value,index){
  const bengali=words.filter(w=>/^[\u0980-\u09FF\u09E6-\u09EF.,!?।-]+$/.test(w));
  const chosen=bengali.slice(0,5);
  if(chosen.length>=3)return chosen.join(' ');
+ if(words.length>=3)return words.slice(0,3).join(' ');
  if(chosen.length)return chosen.join(' ');
  return words.slice(0,4).join(' ');
 }

@@ -57,7 +57,7 @@ export async function searchWikimedia(query, limit = 8) {
 
 export async function searchInternetArchive(query, limit = 8) {
   const q = 'mediatype:movies AND (collection:prelinger OR collection:newsandpublicaffairs OR collection:opensource_movies) AND (' + query.split(/\s+/).filter(Boolean).slice(0, 5).map(encodeQuery).join(' AND ') + ')';
-  const url = 'https://archive.org/advancedsearch.php?q=' + encodeURIComponent(q) + '&fl[]=identifier&fl[]=title&fl[]=description&rows=' + limit + '&page=1&output=json';
+  const url = 'https://archive.org/advancedsearch.php?q=' + encodeURIComponent(q) + '&fl[]=identifier&fl[]=title&fl[]=description&fl[]=subject&rows=' + limit + '&page=1&output=json';
   const out = [];
   try {
     const data = await getJson(url);
@@ -72,7 +72,7 @@ export async function searchInternetArchive(query, limit = 8) {
         if (!mp4) continue;
         out.push({
           source: 'archive', title: cleanTitle(doc.title), url: 'https://archive.org/download/' + encodeURIComponent(doc.identifier) + '/' + mp4.name.split('/').map(encodeURIComponent).join('/'),
-          kind: 'video', width: 1280, height: 720, credit: 'ফুটেজ: Internet Archive',
+          kind: 'video', width: 1280, height: 720, tags: Array.isArray(doc.subject) ? doc.subject : [], credit: 'ফুটেজ: Internet Archive',
           pageUrl: 'https://archive.org/details/' + encodeURIComponent(doc.identifier), identifier: doc.identifier,
         });
       } catch (error) { console.warn('[archive item] ' + error.message); }
@@ -99,7 +99,7 @@ export async function searchLibraryOfCongress(query, limit = 8) {
         const mediaUrl = isVideo ? resource?.url : image;
         if (!mediaUrl) continue;
         const candidate = { source: 'loc', title, url: mediaUrl, kind: isVideo ? 'video' : 'image',
-          width: Number(item.width || resource?.width || 1600), height: Number(item.height || resource?.height || 900),
+          width: Number(item.width || resource?.width || 1600), height: Number(item.height || resource?.height || 900), tags: item.subjects || [],
           credit: 'ফুটেজ: Library of Congress', pageUrl: item.url };
         if (eligible(candidate, candidate.kind)) out.push(candidate);
       }
@@ -127,7 +127,7 @@ export async function searchNasa(query, limit = 8) {
         mediaUrl = matching.find((href) => /~orig/i.test(href)) || matching.find((href) => /~large|~medium/i.test(href)) || matching[0] || '';
       } catch { mediaUrl = ''; }
       if (meta.photographer && !/NASA|JPL|USGS|public domain/i.test(meta.photographer)) continue;
-      const candidate = { source: 'nasa', title: cleanTitle(meta.title), url: mediaUrl, kind, width, height, credit: 'ফুটেজ: NASA', pageUrl: item.href };
+      const candidate = { source: 'nasa', title: cleanTitle(meta.title), url: mediaUrl, kind, width, height, tags: (meta.keywords || []).map((v) => v.name || v), credit: 'ফুটেজ: NASA', pageUrl: item.href };
       if (mediaUrl && eligible(candidate, kind)) out.push(candidate);
       await sleep(300);
     }

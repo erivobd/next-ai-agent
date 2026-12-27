@@ -381,14 +381,14 @@ function crimsonFallbackTemplate(source){
  return 'crimson-chapter-card';
 }
 function crimsonHook(value,transcript){
- const grounded=groundedPhrase(value,transcript,1,4);if(grounded)return grounded;
+ const grounded=groundedPhrase(value,transcript,1,3);if(grounded)return grounded;
  return String(transcript||'').replace(/\uFFFD/g,'').trim().split(/\s+/).filter(Boolean).slice(0,3).join(' ');
 }
 async function planCrimsonScenes(scenes,images){
  const compact=scenes.map(s=>({id:s.id,start:s.start,end:s.end,text:s.transcript}));
  let rows=[];
  try{
-  const prompt='Create a high-retention crimson investigative edit plan. SRT is the only factual source. Return strict JSON {"scenes":[{"id":"","layout":"footage|card","template":"crimson-numbered-list","headline":"1-4 Bengali words copied from this beat","title":"2-5 Bengali words copied from this beat","queries":["2-3 word English visual query"],"items":["2-5 word Bengali phrase"],"labels":["2-5 word Bengali phrase"],"data":{"value":"","unit":"","chapterNumber":"","claim":"","takeaway":"","body":""},"userImage":null}]}. Alternate layouts exactly by order: even scene indexes are footage using template crimson-footage-hook, odd indexes are cards using one of '+CRIMSON_CARD_TEMPLATES.join(', ')+'. Footage hooks are only 1-4 Bengali words. Every card phrase must be grounded in that exact SRT beat. Numbered list requires 3-4 items; toggle requires 2-3 labels; live-counter is allowed only if the beat states the exact number and unit. Never invent facts, numbers, dates, percentages, rankings, names or causes. Queries must be concrete English archive subjects with 2-3 words. Footage must be verified HD public-domain stock from NASA, Wikimedia Commons, Internet Archive or Library of Congress, or an exact uploaded image filename. Never use facecam/interviews/logos/watermarks. Exact user image filenames: '+JSON.stringify(images)+'. Timed Bengali SRT beats: '+JSON.stringify(compact);
+  const prompt='Create a high-retention crimson investigative edit plan. SRT is the only factual source. Return strict JSON {"scenes":[{"id":"","layout":"footage|card","template":"crimson-numbered-list","headline":"1-3 Bengali words copied from this beat","title":"2-5 Bengali words copied from this beat","queries":["2-3 word English visual query"],"items":["2-5 word Bengali phrase"],"labels":["2-5 word Bengali phrase"],"data":{"value":"","unit":"","chapterNumber":"","claim":"","takeaway":"","body":""},"userImage":null}]}. Alternate layouts exactly by order: even scene indexes are footage using template crimson-footage-hook, odd indexes are cards using one of '+CRIMSON_CARD_TEMPLATES.join(', ')+'. Footage hooks are only 1-4 Bengali words. Every card phrase must be grounded in that exact SRT beat. Numbered list requires 3-4 items; toggle requires 2-3 labels; live-counter is allowed only if the beat states the exact number and unit. Never invent facts, numbers, dates, percentages, rankings, names or causes. Queries must be concrete English archive subjects with 2-3 words. Footage must be verified HD public-domain stock from NASA, Wikimedia Commons, Internet Archive or Library of Congress, or an exact uploaded image filename. Never use facecam/interviews/logos/watermarks. Exact user image filenames: '+JSON.stringify(images)+'. Timed Bengali SRT beats: '+JSON.stringify(compact);
   const answer=parseJson(await router([{role:'system',content:'Return strict JSON only. Do not invent factual content. Bengali must be valid UTF-8.'},{role:'user',content:prompt}],false,'crimson-investigative-storyboard'));
   rows=Array.isArray(answer)?answer:answer.scenes;
   if(!Array.isArray(rows))throw new Error('No crimson scene array returned');
@@ -409,7 +409,7 @@ async function planCrimsonScenes(scenes,images){
   }
   let template=CRIMSON_CARD_TEMPLATES.includes(row.template)?row.template:crimsonFallbackTemplate(scene.transcript);
   const raw=row.data&&typeof row.data==='object'?safeSceneData(row.data,scene.transcript):{};
-  const data={...raw,headline,title:groundedPhrase(row.title||row.headline,scene.transcript,1,5)||phrases[0]||headline,caseId:String(index+1).padStart(2,'0')};
+  const data={...raw,headline,title:groundedPhrase(row.title||row.headline,scene.transcript,2,5)||phrases[0]||headline,caseId:String(index+1).padStart(2,'0')};
   const items=(Array.isArray(row.items)?row.items:[]).map(x=>groundedPhrase(x,scene.transcript,2,5)).filter(Boolean);
   const labels=(Array.isArray(row.labels)?row.labels:[]).map(x=>groundedPhrase(x,scene.transcript,1,5)).filter(Boolean);
   if(template==='crimson-live-counter'){
@@ -418,10 +418,10 @@ async function planCrimsonScenes(scenes,images){
    else{data.value=match[0];const unit=scene.transcript.match(/(%|শতাংশ|কোটি|মিলিয়ন|মিলিয়ন|ডলার|টাকা|\$)/);data.unit=unit?.[0]||'';}
   }
   if(template==='crimson-numbered-list'||template==='crimson-scanner-card'){
-   data.items=items.length>=2?items.slice(0,4):phrases.slice(0,4);
+   data.items=(items.length>=2?items:phrases).slice(0,4).map(x=>String(x).split(/\\s+/).slice(0,5).join(' '));
    if(template==='crimson-numbered-list'&&data.items.length<3)template='crimson-chapter-card';
   }
-  if(template==='crimson-toggle-switches')data.labels=labels.length>=2?labels.slice(0,3):phrases.slice(0,3);
+  if(template==='crimson-toggle-switches')data.labels=(labels.length>=2?labels:phrases).slice(0,3).map(x=>String(x).split(/\\s+/).slice(0,5).join(' '));
   if(template==='crimson-strikethrough-warning'){data.claim=groundedPhrase(row.data?.claim,scene.transcript,1,6)||phrases[0]||headline;data.takeaway=groundedPhrase(row.data?.takeaway,scene.transcript,1,8)||phrases[1]||headline;}
   if(template==='crimson-alert-popup')data.body=groundedPhrase(row.data?.body,scene.transcript,1,12)||phrases[0]||headline;
   if(template==='crimson-newspaper-clipping')data.body=phrases.slice(1,4).join(' • ');

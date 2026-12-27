@@ -57,7 +57,7 @@ const GlobeMap: React.FC<{data:Data}> = ({data}) => {
    </g>
    <g clipPath={'url(#' + uid + 'clip)'} transform={'rotate('+(Math.sin(f/c.fps/5)*5)+' '+cx+' '+cy+')'}>
     <path d={path} fill="none" stroke="#E53935" strokeWidth="10" opacity=".22" filter={'url(#' + uid + 'glow)'}/><path d={path} fill="none" stroke="#E53935" strokeWidth="4" strokeDasharray="1200" strokeDashoffset={1200*(1-p)} filter={'url(#' + uid + 'glow)'}/>
-    {[{x:x1,y:y1,label:s(data.from,'ঢাকা')},{x:x2,y:y2,label:s(data.to,'লন্ডন')}].map((pin,i)=><g key={i}><circle cx={pin.x} cy={pin.y} r={13+Math.sin(f/c.fps*3)*3} fill="#fff" opacity=".18"/><circle cx={pin.x} cy={pin.y} r="7" fill={i?'#E53935':'#fff'} stroke="#fff" strokeWidth="2"/><text x={pin.x} y={pin.y-22} textAnchor="middle" fill="#fff" fontSize={Math.max(18,c.width*.018)}>{pin.label}</text></g>)}
+    {[{x:x1,y:y1,label:s(data.from)},{x:x2,y:y2,label:s(data.to)}].map((pin,i)=><g key={i}><circle cx={pin.x} cy={pin.y} r={13+Math.sin(f/c.fps*3)*3} fill="#fff" opacity=".18"/><circle cx={pin.x} cy={pin.y} r="7" fill={i?'#E53935':'#fff'} stroke="#fff" strokeWidth="2"/><text x={pin.x} y={pin.y-22} textAnchor="middle" fill="#fff" fontSize={Math.max(18,c.width*.018)}>{pin.label}</text></g>)}
    </g>
   </svg>
  </AbsoluteFill>;

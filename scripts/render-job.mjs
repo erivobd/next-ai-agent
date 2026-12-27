@@ -243,6 +243,13 @@ function loadPrepared() {
   const targetMedia=path.join(publicDir,'job-media');
   fs.rmSync(targetMedia,{recursive:true,force:true});
   if(fs.existsSync(sourceMedia)) fs.cpSync(sourceMedia,targetMedia,{recursive:true});
+  for (const [sceneId, asset] of Object.entries(props.mediaManifest || {})) {
+    const copied = path.resolve(publicDir, asset.file);
+    if (!copied.startsWith(path.resolve(targetMedia) + path.sep) || !fs.existsSync(copied) || fs.statSync(copied).size <= 15 * 1024) {
+      console.warn('Removing unavailable/tiny bundled scene media:', sceneId, copied);
+      delete props.mediaManifest[sceneId];
+    } else console.log('Verified Remotion public media:', sceneId, asset.type, fs.statSync(copied).size + ' bytes', asset.file);
+  }
   for(const [sourceName,targetName] of [['audio.mp3','job-audio.mp3'],['bgm.mp3','job-bgm.mp3']]) {
     const source=path.join(preparedDir,sourceName);
     if(fs.existsSync(source)) fs.copyFileSync(source,path.join(publicDir,targetName));

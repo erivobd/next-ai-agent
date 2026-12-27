@@ -139,6 +139,7 @@ for (const line of lines) {
 }
 const maxSceneEndSec = scenes.reduce((max, scene) => Math.max(max, scene.end || 0), 0);
 
+const renderMode = ['documentary','motion-explainer'].includes(process.env.RENDER_MODE) ? process.env.RENDER_MODE : (metaConfig.renderMode === 'motion-explainer' ? 'motion-explainer' : (metaConfig.renderMode === 'documentary' ? 'documentary' : 'standard'));
 const fps = metaConfig.fps === 24 ? 24 : 30;
 const enableSfx = metaConfig.enableSfx !== false;
 const publicDir = path.resolve('public');
@@ -219,7 +220,7 @@ function prepareProject() {
   const workerCount = durationSec <= 45 ? 2 : durationSec <= 120 ? 5 : 10;
   const totalChunks = Math.min(workerCount, totalFrames);
   const props={
-    rawLoom,styleId,audioSrc,bgmSrc,mediaManifest,enableSfx,showCaptions,
+    rawLoom,styleId,audioSrc,bgmSrc,mediaManifest,enableSfx,showCaptions,renderMode,
     totalDurationSec:durationSec,aspectRatio:aspect,compositionId:aspect==='16:9'?'Main-16x9':'Main-9x16',
     fps,totalFrames,durationSec,normalizedScenes,totalChunks,outputName:safeOutputName+'.mp4',
   };
@@ -265,7 +266,7 @@ async function renderFrames(props,startFrame,endFrame,outputLocation,muted) {
   const inputProps={
     rawLoom:props.rawLoom,styleId:props.styleId,audioSrc:props.audioSrc,bgmSrc:props.bgmSrc,fps:props.fps,
     mediaManifest:props.mediaManifest||{},enableSfx:props.enableSfx!==false,
-    showCaptions:props.showCaptions!==false,totalDurationSec:props.totalDurationSec,
+    showCaptions:props.showCaptions!==false,renderMode:props.renderMode||'standard',totalDurationSec:props.totalDurationSec,
   };
   const serveUrl=await bundle({entryPoint:path.resolve('src/remotion/index.ts')});
   const selected=await selectComposition({serveUrl,id:props.compositionId,inputProps});
@@ -301,18 +302,24 @@ function mergeChunks(props) {
       const scene=ordered[i],template=String(scene.templateId||'').toLowerCase();
       if(i>0&&scene.start>0){
         const transition=(i-1)%3;
-        events.push({time:scene.start,kind:transition===1?'light-leak':'whoosh'});
+        events.push({time:scene.start,kind:transition===1?'light-leak':'whoosh',level:-16});
       }
-      if(template==='split-3'){
+      if(props.renderMode==='motion-explainer'){
+        events.push({time:scene.start+.08,kind:'pop',level:-15});
+        const headline=String(scene.title||scene.headline||'');
+        events.push({time:scene.start+.16,kind:'typing',level:-18,duration:Math.min(1.8,Math.max(.45,headline.length*.065))});
+        if(template==='explainer-checklist'||template==='explainer-reviews')events.push({time:scene.start+.42,kind:'ding',level:-17});
+        if(template==='explainer-reject')events.push({time:scene.start+.25,kind:'thud',level:-14});
+        if(template==='explainer-trophy')events.push({time:scene.start+.52,kind:'chime',level:-16});
+      } else if(template==='split-3'){
         events.push({time:scene.start,kind:'whoosh',level:-16});
         events.push({time:scene.start+.27,kind:'whoosh',level:-16});
         events.push({time:scene.start+.53,kind:'whoosh',level:-16});
-      }
-      if(template==='typewriter-card'||template==='newspaper-highlight'){
+      } else if(template==='typewriter-card'||template==='newspaper-highlight'){
         const headline=String(scene.title||scene.headline||'');
         events.push({time:scene.start+.12,kind:'typing',level:-18,duration:Math.min(2.4,Math.max(1.1,headline.length*.075))});
       }
-      if(['stamp-debunk','timeline-counter','comparison-bars'].includes(template))events.push({time:scene.start+.18,kind:'thud',level:-14});
+      if(props.renderMode!=='motion-explainer'&&['stamp-debunk','timeline-counter','comparison-bars'].includes(template))events.push({time:scene.start+.18,kind:'thud',level:-14});
     }
   }
   const filters=[],mixInputs=[];
@@ -330,6 +337,9 @@ function mergeChunks(props) {
     if(ev.kind==='thud')source='sine=frequency=68:sample_rate=48000:duration='+duration+',volume='+amplitude.toFixed(5)+',afade=t=out:st=0.12:d=0.5';
     else if(ev.kind==='typing')source='anoisesrc=color=white:sample_rate=48000:amplitude=1:duration='+duration+',highpass=f=1800,lowpass=f=7200,volume=\'if(lt(mod(t*13,1),0.035),'+amplitude.toFixed(5)+',0)\',afade=t=out:st='+Math.max(0,duration-.18).toFixed(3)+':d=0.18';
     else if(ev.kind==='light-leak')source='anoisesrc=color=pink:sample_rate=48000:amplitude='+amplitude.toFixed(5)+':duration='+duration+',lowpass=f=1200,afade=t=in:d=0.16,afade=t=out:st=0.28:d=0.42';
+    else if(ev.kind==='pop')source='sine=frequency=520:sample_rate=48000:duration='+duration+',volume='+amplitude.toFixed(5)+',afade=t=in:d=0.008,afade=t=out:st=0.08:d=0.16';
+    else if(ev.kind==='ding')source='sine=frequency=1320:sample_rate=48000:duration='+duration+',volume='+amplitude.toFixed(5)+',afade=t=in:d=0.008,afade=t=out:st=0.18:d=0.24';
+    else if(ev.kind==='chime')source='sine=frequency=880:sample_rate=48000:duration='+duration+',volume='+amplitude.toFixed(5)+',afade=t=in:d=0.02,afade=t=out:st=0.45:d=0.45';
     else source='anoisesrc=color=pink:sample_rate=48000:amplitude='+amplitude.toFixed(5)+':duration='+duration+',highpass=f=260,lowpass=f=4800,afade=t=in:d=0.035,afade=t=out:st=0.14:d=0.34';
     args.push('-f','lavfi','-i',source);
     const inputIndex=nextInput++,delay=Math.max(0,Math.round(ev.time*1000));

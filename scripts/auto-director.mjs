@@ -411,17 +411,17 @@ async function planCrimsonScenes(scenes,images){
   const raw=row.data&&typeof row.data==='object'?safeSceneData(row.data,scene.transcript):{};
   const data={...raw,headline,title:groundedPhrase(row.title||row.headline,scene.transcript,2,5)||phrases[0]||headline,caseId:String(index+1).padStart(2,'0')};
   const items=(Array.isArray(row.items)?row.items:[]).map(x=>groundedPhrase(x,scene.transcript,2,5)).filter(Boolean);
-  const labels=(Array.isArray(row.labels)?row.labels:[]).map(x=>groundedPhrase(x,scene.transcript,1,5)).filter(Boolean);
+  const labels=(Array.isArray(row.labels)?row.labels:[]).map(x=>groundedPhrase(x,scene.transcript,2,5)).filter(Boolean);
   if(template==='crimson-live-counter'){
    const match=scene.transcript.match(/[০-৯0-9]+(?:[,.][০-৯0-9]+)?/);
    if(!match)template='crimson-scanner-card';
    else{data.value=match[0];const unit=scene.transcript.match(/(%|শতাংশ|কোটি|মিলিয়ন|মিলিয়ন|ডলার|টাকা|\$)/);data.unit=unit?.[0]||'';}
   }
   if(template==='crimson-numbered-list'||template==='crimson-scanner-card'){
-   data.items=(items.length>=2?items:phrases).slice(0,4).map(x=>String(x).split(/\\s+/).slice(0,5).join(' '));
+   data.items=(items.length>=2?items:phrases).slice(0,4).map(x=>String(x).split(/\s+/).slice(0,5).join(' '));
    if(template==='crimson-numbered-list'&&data.items.length<3)template='crimson-chapter-card';
   }
-  if(template==='crimson-toggle-switches')data.labels=(labels.length>=2?labels:phrases).slice(0,3).map(x=>String(x).split(/\\s+/).slice(0,5).join(' '));
+  if(template==='crimson-toggle-switches')data.labels=(labels.length>=2?labels:phrases).slice(0,3).map(x=>String(x).split(/\s+/).slice(0,5).join(' '));
   if(template==='crimson-strikethrough-warning'){data.claim=groundedPhrase(row.data?.claim,scene.transcript,1,6)||phrases[0]||headline;data.takeaway=groundedPhrase(row.data?.takeaway,scene.transcript,1,8)||phrases[1]||headline;}
   if(template==='crimson-alert-popup')data.body=groundedPhrase(row.data?.body,scene.transcript,1,12)||phrases[0]||headline;
   if(template==='crimson-newspaper-clipping')data.body=phrases.slice(1,4).join(' • ');

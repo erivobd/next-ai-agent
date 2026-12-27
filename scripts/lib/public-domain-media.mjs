@@ -10,7 +10,7 @@ async function getJson(url, attempts = 3) {
   let wait = 900;
   for (let i = 0; i < attempts; i++) {
     try {
-      const response = await fetch(url, { headers: { 'User-Agent': USER_AGENT, Accept: 'application/json' }, signal: AbortSignal.timeout(25000) });
+      const response = await fetch(url, { headers: cleanUserAgentHeaders(), signal: AbortSignal.timeout(25000) });
       if (!response.ok) throw new Error('HTTP ' + response.status);
       return await response.json();
     } catch (error) {
@@ -28,9 +28,20 @@ function eligible(candidate, kind) {
   if (kind === 'video') return Number(candidate.width || 0) >= 1280 && Number(candidate.height || 0) >= 720 && candidate.width >= candidate.height;
   return Number(candidate.width || 0) >= 1200 && Number(candidate.height || 0) >= 675 && candidate.width >= candidate.height;
 }
-function encodeQuery(value) { return encodeURIComponent(value); }
+const QUERY_FLUFF = new Set(['archival','archive','archives','footage','historic','historical','public','domain','documentary','photographs','photograph','photos','photo','film','films','video','videos','clip','clips','nasa','images','image','collection','free','hd']);
+export function sanitizeArchiveQuery(value) {
+  const words = String(value || '').normalize('NFKC').replace(/[^A-Za-z0-9' -]/g, ' ').split(/\\s+/)
+    .map((word) => word.trim()).filter(Boolean).filter((word) => !QUERY_FLUFF.has(word.toLowerCase()));
+  const unique = [];
+  for (const word of words) if (!unique.some((existing) => existing.toLowerCase() === word.toLowerCase())) unique.push(word);
+  return unique.length >= 2 ? unique.slice(0, 4).join(' ') : '';
+}
+function encodeQuery(value) { return encodeURIComponent(sanitizeArchiveQuery(value)); }
+function cleanUserAgentHeaders() { return { 'User-Agent': USER_AGENT, Accept: 'application/json' }; }
 
 export async function searchWikimedia(query, limit = 8) {
+  query = sanitizeArchiveQuery(query);
+  if (!query) return [];
   const out = [];
   for (const filetype of ['bitmap', 'video']) {
     const url = 'https://commons.wikimedia.org/w/api.php?action=query&format=json&generator=search&gsrnamespace=6&gsrlimit=' + limit + '&gsrsearch=' + encodeQuery('filetype:' + filetype + ' ' + query) + '&prop=imageinfo&iiprop=url|size|extmetadata';
@@ -57,7 +68,9 @@ export async function searchWikimedia(query, limit = 8) {
 }
 
 export async function searchInternetArchive(query, limit = 8) {
-  const terms = query.split(/\s+/).filter(Boolean).slice(0, 5).map((term) => '"' + term.replace(/["\\]/g, '') + '"').join(' OR ');
+  query = sanitizeArchiveQuery(query);
+  if (!query) return [];
+  const terms = query.split(/\s+/).filter(Boolean).slice(0, 4).map((term) => '"' + term.replace(/["\\]/g, '') + '"').join(' OR ');
   const q = 'mediatype:movies AND (collection:prelinger OR collection:newsandpublicaffairs OR collection:opensource_movies) AND (' + terms + ')';
   const url = 'https://archive.org/advancedsearch.php?q=' + encodeURIComponent(q) + '&fl[]=identifier&fl[]=title&fl[]=description&fl[]=subject&rows=' + limit + '&page=1&output=json';
   const out = [];
@@ -87,6 +100,8 @@ export async function searchInternetArchive(query, limit = 8) {
 }
 
 export async function searchLibraryOfCongress(query, limit = 8) {
+  query = sanitizeArchiveQuery(query);
+  if (!query) return [];
   const out = [];
   for (const endpoint of ['photos', 'film-and-videos']) {
     try {
@@ -114,6 +129,8 @@ export async function searchLibraryOfCongress(query, limit = 8) {
 }
 
 export async function searchNasa(query, limit = 8) {
+  query = sanitizeArchiveQuery(query);
+  if (!query) return [];
   const out = [];
   for (const mediaType of ['video', 'image']) {
     try {
@@ -128,7 +145,9 @@ export async function searchNasa(query, limit = 8) {
           const hrefs = (assets.collection?.items || []).map((entry) => entry.href).filter((href) => typeof href === 'string');
           const extensions = mediaType === 'video' ? /\.(?:mp4|webm|ogv|mov)(?:$|\?)/i : /\.(?:jpg|jpeg|png|webp)(?:$|\?)/i;
           const matching = hrefs.filter((href) => extensions.test(href));
-          mediaUrl = matching.find((href) => /~orig/i.test(href)) || matching.find((href) => /~large|~medium|hd/i.test(href)) || matching[0] || '';
+          const preferred = mediaType === 'video' ? ['~medium.mp4','~small.mp4','~orig.mp4','.mp4'] : ['~large.jpg','~medium.jpg','~orig.jpg','.jpg','.jpeg','.png'];
+          const rank = (href) => { const lower=href.toLowerCase(); const index=preferred.findIndex(token=>lower.endsWith(token)); return index<0?preferred.length:index; };
+          mediaUrl = matching.sort((left,right)=>rank(left)-rank(right))[0] || '';
         } catch (error) { console.warn('[nasa assets] ' + error.message); }
         if (!mediaUrl) continue;
         // NASA credits may name an individual astronaut or photographer; that is not a copyright signal. The official NASA API + explicit rights metadata are the gate.
@@ -146,6 +165,9 @@ export async function searchNasa(query, limit = 8) {
 }
 
 export async function collectPublicDomainMedia(query, limit = 8) {
+  query = sanitizeArchiveQuery(query);
+  if (!query) { console.warn('[archive] skipped query with fewer than two subject words'); return []; }
+  console.log('[archive] sanitized short query:', JSON.stringify(query));
   const sources = [
     ['wikimedia', () => searchWikimedia(query, limit)],
     ['archive', () => searchInternetArchive(query, limit)],
@@ -172,7 +194,7 @@ export async function collectPublicDomainMedia(query, limit = 8) {
 
 export async function downloadCandidate(candidate, outputFile, { trimVideo = true } = {}) {
   await fs.mkdir(path.dirname(outputFile), { recursive: true });
-  const response = await fetch(candidate.url, { headers: { 'User-Agent': USER_AGENT }, signal: AbortSignal.timeout(120000) });
+  const response = await fetch(candidate.url, { headers: { 'User-Agent': USER_AGENT, Accept: '*/*' }, redirect: 'follow', signal: AbortSignal.timeout(120000) });
   if (!response.ok) throw new Error(candidate.source + ' download HTTP ' + response.status);
   const rawFile = candidate.kind === 'video' && trimVideo ? outputFile + '.source' : outputFile;
   await fs.writeFile(rawFile, Buffer.from(await response.arrayBuffer()));

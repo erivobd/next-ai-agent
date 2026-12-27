@@ -100,7 +100,7 @@ fun HomeScreen(
     onClearSrt: () -> Unit,
     onPickImages: () -> Unit,
     onClearImages: () -> Unit,
-    onStartAutoDirector: () -> Unit,
+    onStartAutoDirector: (String) -> Unit,
     onGoPrompt: () -> Unit,
     onRenderStarted: () -> Unit,
     onGoLibrary: () -> Unit,
@@ -252,13 +252,17 @@ fun HomeScreen(
                         } else Icon(Icons.Rounded.ChevronRight, null, tint = MutedMint)
                     }
                 }
-                Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Text("04  •  READY TO CREATE", color = NeonLime, fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 0.8.sp)
-                    Button(onClick = onStartAutoDirector, enabled = selectedAudioName.isNotBlank() && !isRendering, modifier = Modifier.fillMaxWidth().height(54.dp), shape = CircleShape, colors = ButtonDefaults.buttonColors(containerColor = NeonLime, contentColor = Color(0xFF10150A), disabledContainerColor = ForestBorder, disabledContentColor = MutedMint)) {
-                        if (isRendering) CircularProgressIndicator(Modifier.size(18.dp), color = ForestBg, strokeWidth = 2.dp)
-                        else Icon(Icons.Rounded.AutoAwesome, null)
+                Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Text("04  •  CHOOSE RENDER MODE", color = NeonLime, fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 0.8.sp)
+                    Button(onClick = { onStartAutoDirector("documentary") }, enabled = selectedAudioName.isNotBlank() && !isRendering, modifier = Modifier.fillMaxWidth().height(54.dp), shape = CircleShape, colors = ButtonDefaults.buttonColors(containerColor = NeonLime, contentColor = Color(0xFF10150A), disabledContainerColor = ForestBorder, disabledContentColor = MutedMint)) {
+                        if (isRendering) CircularProgressIndicator(Modifier.size(18.dp), color = ForestBg, strokeWidth = 2.dp) else Icon(Icons.Rounded.Movie, null)
                         Spacer(Modifier.width(8.dp))
-                        Text(if (isRendering) "Auto-Director কাজ করছে..." else "✨ Auto-Director রেন্ডার শুরু করো", fontWeight = FontWeight.Black, fontSize = 13.sp)
+                        Text(if (isRendering) "রেন্ডার চলছে..." else "🎬 ডকুমেন্টারি (ফুটেজ + টেক্সট)", fontWeight = FontWeight.Black, fontSize = 13.sp)
+                    }
+                    OutlinedButton(onClick = { onStartAutoDirector("motion-explainer") }, enabled = selectedAudioName.isNotBlank() && !isRendering, modifier = Modifier.fillMaxWidth().height(54.dp), shape = CircleShape, border = BorderStroke(1.dp, NeonLime), colors = ButtonDefaults.outlinedButtonColors(contentColor = NeonLime, disabledContentColor = MutedMint)) {
+                        Icon(Icons.Rounded.AutoAwesome, null)
+                        Spacer(Modifier.width(8.dp))
+                        Text("⚡ মোশন এক্সপ্লেইনার", fontWeight = FontWeight.Black, fontSize = 13.sp)
                     }
                 }
             }

@@ -56,7 +56,8 @@ export async function searchWikimedia(query, limit = 8) {
 }
 
 export async function searchInternetArchive(query, limit = 8) {
-  const q = 'mediatype:movies AND (collection:prelinger OR collection:newsandpublicaffairs OR collection:opensource_movies) AND (' + query.split(/\s+/).filter(Boolean).slice(0, 5).map(encodeQuery).join(' AND ') + ')';
+  const terms = query.split(/\s+/).filter(Boolean).slice(0, 5).map((term) => '"' + term.replace(/["\\]/g, '') + '"').join(' OR ');
+  const q = 'mediatype:movies AND (collection:prelinger OR collection:newsandpublicaffairs OR collection:opensource_movies) AND (' + terms + ')';
   const url = 'https://archive.org/advancedsearch.php?q=' + encodeURIComponent(q) + '&fl[]=identifier&fl[]=title&fl[]=description&fl[]=subject&rows=' + limit + '&page=1&output=json';
   const out = [];
   try {

@@ -89,6 +89,7 @@ jobs:
         env:
           JOB_ID: ${{ inputs.job_id }}
           AUTO_DIRECT: ${{ inputs.auto_direct }}
+          RENDER_MODE: ${{ inputs.render_mode }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           OPENROUTER_BASE_URL: ${{ vars.OPENROUTER_BASE_URL }}
@@ -120,6 +121,7 @@ jobs:
           JOB_ID: ${{ inputs.job_id }}
           STYLE_ID: ${{ inputs.style_id }}
           ASPECT_RATIO: ${{ inputs.aspect_ratio }}
+          RENDER_MODE: ${{ inputs.render_mode }}
           OUTPUT_NAME: ${{ inputs.output_name }}
         run: node scripts/render-job.mjs --mode=prepare --job "$JOB_ID" --style "$STYLE_ID" --aspect "$ASPECT_RATIO" --output-name "$OUTPUT_NAME"
       - name: Bundle committed Bengali fonts for all render workers

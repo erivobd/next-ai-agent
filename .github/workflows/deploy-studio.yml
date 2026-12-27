@@ -29,8 +29,18 @@ jobs:
         run: |
           node --check scripts/render-job.mjs
           node --check scripts/auto-director.mjs
+          python3 -m py_compile scripts/transcribe-audio.py
           node --check scripts/lib/public-domain-media.mjs
           ruby -e "require 'yaml'; YAML.load_file('.github/workflows/render-video.yml')"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+      - name: Compile native MotionStudio release Kotlin
+        run: gradle -p android-native :app:compileReleaseKotlin --no-daemon
       - name: Install dependencies
         run: npm install
       - name: TypeScript and Vite production build

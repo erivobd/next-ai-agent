@@ -44,7 +44,7 @@ const SceneCamera: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   return <AbsoluteFill style={{ transform: 'scale(' + (1.035 - 0.035 * progress) + ') translateX(' + ((progress - 0.5) * 0.5) + '%)', transformOrigin: 'center center' }}>{children}</AbsoluteFill>;
 };
 
-const DocumentaryFootageScene: React.FC<{src?:string;type?:'video'|'image';headline:string;index:number}> = ({src,type,headline,index}) => {
+const DocumentaryFootageScene: React.FC<{src?:string;type?:'video'|'image';headline:string}> = ({src,type,headline,index}) => {
   const frame=useCurrentFrame();
   const {fps}=useVideoConfig();
   const zoom=1.025+0.075*interpolate(frame,[0,fps*5],[0,1],{extrapolateRight:'clamp',easing:Easing.bezier(0.22,1,0.36,1)});
@@ -148,7 +148,7 @@ export const MainVideo: React.FC<MainVideoProps> = ({
         const mediaSrc = mappedMedia;
         const isEditorialMedia = renderMode === 'documentary' || isProCinema || ['bizgist-editorial','documentary-pro','editorial-vox','vox-editorial','lemmino-noir','magnates-cinema','kurz-motion','fern-investigative','second-look-classic'].includes(styleId);
         const renderedScene = renderMode === 'documentary'
-          ? <DocumentaryFootageScene src={mediaSrc} type={mediaManifest[scene.id]?.type} headline={String(sceneData.headline || sceneData.title || scene.title || '')} index={index} />
+          ? <DocumentaryFootageScene src={mediaSrc} type={mediaManifest[scene.id]?.type} headline={String(sceneData.headline || sceneData.title || scene.title || '')} />
           : isMotionExplainer
             ? <MotionExplainerScene templateId={sceneTemplateId} data={sceneData} />
             : isProCinema

@@ -62,7 +62,7 @@ def main() -> int:
     transcript_parts = []
     for segment in segments:
         for word in segment.words or []:
-            text = (word.word or "").replace("\\ufffd", "").strip()
+            text = (word.word or "").replace("\uFFFD", "").strip()
             if text:
                 words.append({
                     "start": round(float(word.start), 3),
@@ -76,7 +76,7 @@ def main() -> int:
         return 1
 
     result = {"words": words, "duration": float(info.duration),
-              "transcript": " ".join(transcript_parts).replace("\\ufffd", "")}
+              "transcript": " ".join(transcript_parts).replace("\uFFFD", "")}
     print(json.dumps(result, ensure_ascii=False))
     return 0
 

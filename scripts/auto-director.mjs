@@ -147,9 +147,10 @@ function safeSceneData(value, transcript){
  return visit(value)||{};
 }
 
-function sceneGroups(words,dur,minCut=3.5,maxCut=5.5){
+function sceneGroups(words,dur,minCut=3.5,maxCut=5.5,forceEven=false){
  let count=Math.max(1,Math.ceil(dur/maxCut));
  while(count>1&&dur/count<minCut)count--;
+ if(forceEven&&count%2===1&&dur/(count+1)>=minCut&&dur/(count+1)<=maxCut)count++;
  const boundaries=[0];
  for(let i=1;i<count;i++){
   const previous=boundaries.at(-1),remaining=count-i,ideal=dur*i/count;
@@ -534,7 +535,7 @@ async function main(){
  const aspectRatio=String(process.env.ASPECT_RATIO||zipMeta.aspectRatio||'16:9')==='9:16'?'9:16':'16:9';
  log('Selected render mode:',renderMode,'aspect:',aspectRatio,'ZIP metadata mode:',zipMode||'unset');
  const crimsonWords=transcript.source==='SRT'&&transcript.cues?crimsonWordsFromSrt(transcript.cues):transcript.words;
- const scenes=renderMode==='motion-explainer'?sceneGroups(transcript.words,dur,2.5,4.5):renderMode==='crimson_investigative'?sceneGroups(crimsonWords,dur,3,5):sceneGroups(transcript.words,dur,3.5,5.5);
+ const scenes=renderMode==='motion-explainer'?sceneGroups(transcript.words,dur,2.5,4.5):renderMode==='crimson_investigative'?sceneGroups(crimsonWords,dur,3,5,true):sceneGroups(transcript.words,dur,3.5,5.5);
  const images=walk(root).filter(f=>/\.(png|jpe?g|webp)$/i.test(f)&&!f.includes(path.sep+'.qc'+path.sep)).map(f=>path.relative(root,f));
  log('Words:',transcript.words.length,'scenes:',scenes.length,'user images:',images.length,'first scene:',scenes[0]?.start,'final scene end:',scenes.at(-1)?.end);
 

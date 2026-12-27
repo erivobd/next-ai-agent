@@ -90,9 +90,12 @@ fun HomeScreen(
     mediaFiles: Map<String, File>,
     onPickZip: () -> Unit,
     selectedAudioName: String,
+    selectedSrtName: String,
     selectedImageCount: Int,
     onPickAudio: () -> Unit,
     onClearAudio: () -> Unit,
+    onPickSrt: () -> Unit,
+    onClearSrt: () -> Unit,
     onPickImages: () -> Unit,
     onClearImages: () -> Unit,
     onStartAutoDirector: () -> Unit,
@@ -206,7 +209,18 @@ fun HomeScreen(
                     }
                 }
                 Column(Modifier.fillMaxWidth().background(ForestBg, RoundedCornerShape(15.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("02  •  OPTIONAL IMAGES", color = NeonLime, fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 0.8.sp)
+                    Text("02  •  RECOMMENDED SUBTITLES", color = NeonLime, fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 0.8.sp)
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(11.dp)).clickable(enabled = !isRendering) { onPickSrt() }.padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.Subtitles, null, tint = NeonLime, modifier = Modifier.size(23.dp))
+                        Text(if (selectedSrtName.isBlank()) "SRT সাবটাইটেল যোগ করো (.srt) — সুপারিশকৃত" else selectedSrtName, color = Color(0xFFF5F7F4), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        if (selectedSrtName.isNotBlank()) {
+                            Icon(Icons.Rounded.CheckCircle, null, tint = NeonLime, modifier = Modifier.size(19.dp))
+                            IconButton(onClick = onClearSrt, enabled = !isRendering) { Text("×", color = Color(0xFFF5F7F4), fontSize = 23.sp, fontWeight = FontWeight.Bold) }
+                        } else Icon(Icons.Rounded.ChevronRight, null, tint = MutedMint)
+                    }
+                }
+                Column(Modifier.fillMaxWidth().background(ForestBg, RoundedCornerShape(15.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("03  •  OPTIONAL IMAGES", color = NeonLime, fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 0.8.sp)
                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(11.dp)).clickable(enabled = !isRendering) { onPickImages() }.padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Rounded.AddPhotoAlternate, null, tint = NeonLime, modifier = Modifier.size(23.dp))
                         Text(if (selectedImageCount == 0) "নিজের ছবি যোগ করো (অপশনাল)" else "${selectedImageCount}টি ছবি সিলেক্টেড", color = Color(0xFFF5F7F4), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
@@ -217,7 +231,7 @@ fun HomeScreen(
                     }
                 }
                 Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    Text("03  •  READY TO CREATE", color = NeonLime, fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 0.8.sp)
+                    Text("04  •  READY TO CREATE", color = NeonLime, fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 0.8.sp)
                     Button(onClick = onStartAutoDirector, enabled = selectedAudioName.isNotBlank() && !isRendering, modifier = Modifier.fillMaxWidth().height(54.dp), shape = CircleShape, colors = ButtonDefaults.buttonColors(containerColor = NeonLime, contentColor = Color(0xFF10150A), disabledContainerColor = ForestBorder, disabledContentColor = MutedMint)) {
                         if (isRendering) CircularProgressIndicator(Modifier.size(18.dp), color = ForestBg, strokeWidth = 2.dp)
                         else Icon(Icons.Rounded.AutoAwesome, null)

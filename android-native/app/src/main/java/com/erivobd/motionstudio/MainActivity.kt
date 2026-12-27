@@ -117,6 +117,8 @@ fun MotionStudioApp(activity: MainActivity) {
     var audioUri by remember { mutableStateOf<Uri?>(null) }
     var audioName by remember { mutableStateOf("") }
     var selectedAudioUri by remember { mutableStateOf<Uri?>(null) }
+    var selectedSrtUri by remember { mutableStateOf<Uri?>(null) }
+    var selectedSrtName by remember { mutableStateOf("") }
     var selectedImageUris by remember { mutableStateOf<List<Uri>>(emptyList()) }
     var duration by remember { mutableDoubleStateOf(15.0) }
     var mediaFiles by remember { mutableStateOf<Map<String, File>>(emptyMap()) }
@@ -262,6 +264,20 @@ fun MotionStudioApp(activity: MainActivity) {
             }
         }
     }
+    val autoDirectorSrtPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            val displayName = runCatching {
+                context.contentResolver.query(uri, null, null, null, null)?.use { cursor ->
+                    val column = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                    if (column >= 0 && cursor.moveToFirst()) cursor.getString(column) else null
+                }
+            }.getOrNull().orEmpty()
+            if (displayName.endsWith(".srt", ignoreCase = true)) {
+                selectedSrtUri = uri
+                selectedSrtName = displayName
+            } else Toast.makeText(context, "শুধু .srt সাবটাইটেল ফাইল সিলেক্ট করো", Toast.LENGTH_LONG).show()
+        }
+    }
     val autoDirectorImagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { imageUris ->
         selectedImageUris = imageUris
     }
@@ -273,6 +289,7 @@ fun MotionStudioApp(activity: MainActivity) {
             return
         }
         if (isRendering) return
+        val subtitlesForRender = selectedSrtUri
         val imagesForRender = selectedImageUris.toList()
         val selectedAudioFilename = audioName.ifBlank { "audio.mp3" }
         val selectedDuration = duration
@@ -304,6 +321,7 @@ fun MotionStudioApp(activity: MainActivity) {
                             .takeIf { it.matches(Regex("[a-z0-9]{2,5}")) } ?: "mp3"
                     }
                     addUri(selectedAudio, "audio." + audioExt)
+                    subtitlesForRender?.let { addUri(it, "subtitles.srt") }
                     imagesForRender.forEachIndexed { index, uri ->
                         val ext = when (context.contentResolver.getType(uri)?.lowercase()) {
                             "image/png" -> "png"
@@ -338,6 +356,8 @@ fun MotionStudioApp(activity: MainActivity) {
                 activeJobId = queued.jobId
                 renderStageLabel = "Auto-Director চলছে"
                 selectedAudioUri = null
+                selectedSrtUri = null
+                selectedSrtName = ""
                 selectedImageUris = emptyList()
                 audioUri = null
                 audioName = ""
@@ -508,9 +528,12 @@ fun MotionStudioApp(activity: MainActivity) {
                         mediaFiles = mediaFiles,
                         onPickZip = { zipPicker.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) },
                         selectedAudioName = if (selectedAudioUri != null) audioName else "",
+                        selectedSrtName = if (selectedSrtUri != null) selectedSrtName else "",
                         selectedImageCount = selectedImageUris.size,
                         onPickAudio = { if (!isRendering) picker.launch("audio/*") },
                         onClearAudio = { selectedAudioUri = null; audioUri = null; audioName = ""; duration = 15.0 },
+                        onPickSrt = { if (!isRendering) autoDirectorSrtPicker.launch(arrayOf("text/*", "application/octet-stream")) },
+                        onClearSrt = { selectedSrtUri = null; selectedSrtName = "" },
                         onPickImages = { if (!isRendering) autoDirectorImagePicker.launch("image/*") },
                         onClearImages = { selectedImageUris = emptyList() },
                         onStartAutoDirector = { startAutoDirectorRender() },
@@ -529,11 +552,13 @@ fun MotionStudioApp(activity: MainActivity) {
                         completedVideo?.name ?: originalZipName.substringBeforeLast(".") + ".mp4",
                         renderError, completedVideo, workerProgress,
                         { tab = 0 }, { tab = 0; zipPicker.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) },
-                        { completedVideo = null; renderError = null; selectedZipUri = null; sourceZipFile = null; originalZipName = "MotionStudio.zip"; selectedAudioUri = null; selectedImageUris = emptyList(); audioUri = null; audioName = ""; duration = 15.0; tab = 0 },
+                        { completedVideo = null; renderError = null; selectedZipUri = null; sourceZipFile = null; originalZipName = "MotionStudio.zip"; selectedAudioUri = null; selectedSrtUri = null; selectedSrtName = ""; selectedImageUris = emptyList(); audioUri = null; audioName = ""; duration = 15.0; tab = 0 },
                         { video -> theaterPreview = video },
                         { video -> CloudRenderer.downloadMp4ToDevice(context, video.downloadUrl, video.name) },
                         {
                             selectedAudioUri = null
+                            selectedSrtUri = null
+                            selectedSrtName = ""
                             selectedImageUris = emptyList()
                             audioUri = null
                             audioName = ""

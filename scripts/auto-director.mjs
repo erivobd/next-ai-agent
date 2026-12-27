@@ -81,7 +81,50 @@ async function transcribe(audio){
  data.words=data.words.map(w=>({...w,text:String(w.text||'').replace(/\uFFFD/g,'').trim()})).filter(w=>w.text);
  const sample=String(data.transcript||data.words.map(w=>w.text).join(' ')).replace(/\uFFFD/g,'').slice(0,250);
  log('Bengali transcript preview:',sample);
- return data;
+ return {...data,source:'Whisper'};
+}
+function srtTimestamp(value){
+ const match=String(value||'').trim().match(/^(\d{2,}:\d{2}:\d{2})[,.](\d{3})$/);
+ if(!match)throw new Error('Invalid SRT timestamp: '+value);
+ const parts=match[1].split(':').map(Number);
+ return parts[0]*3600+parts[1]*60+parts[2]+Number(match[2])/1000;
+}
+function parseSrt(raw,dur){
+ const clean=String(raw||'').replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n').trim();
+ const cues=[];
+ for(const block of clean.split(/\n\s*\n+/)){
+  const lines=block.split('\n').map(line=>line.trim()).filter(Boolean);
+  const timeIndex=lines.findIndex(line=>/\d{2,}:\d{2}:\d{2}[,.]\d{3}\s*-->\s*\d{2,}:\d{2}:\d{2}[,.]\d{3}/.test(line));
+  if(timeIndex<0)continue;
+  const timing=lines[timeIndex].match(/(\d{2,}:\d{2}:\d{2}[,.]\d{3})\s*-->\s*(\d{2,}:\d{2}:\d{2}[,.]\d{3})/);
+  if(!timing)continue;
+  const start=Math.max(0,Math.min(dur,srtTimestamp(timing[1])));
+  const end=Math.max(0,Math.min(dur,srtTimestamp(timing[2])));
+  const cueLines=lines.slice(timeIndex+1).map(line=>line.replace(/<[^>]+>/g,'').replace(/\s+/g,' ').trim()).filter(Boolean);
+  if(end<=start||!cueLines.length)continue;
+  cues.push({start,end,lines:cueLines});
+ }
+ if(!cues.length)throw new Error('SRT file contains no valid UTF-8 subtitle cues');
+ cues.sort((a,b)=>a.start-b.start);
+ const words=cues.flatMap(cue=>cue.lines.map(text=>({start:cue.start,end:cue.end,text})));
+ const transcript=words.map(word=>word.text).join(' ');
+ log('Parsed SRT cues:',cues.length,'subtitle lines:',words.length);
+ return {words,transcript,source:'SRT',cues};
+}
+function safeSceneData(value, transcript){
+ const digits=String(transcript||'').replace(/[০-৯]/g,d=>'০১২৩৪৫৬৭৮৯'.indexOf(d)).replace(/[,٬]/g,'');
+ const evidence=new Set((digits.match(/\d+(?:\.\d+)?/g)||[]));
+ const visit=(item)=>{
+  if(typeof item==='number')return evidence.has(String(item))?item:undefined;
+  if(typeof item==='string'){
+   const matches=item.replace(/[০-৯]/g,d=>'০১২৩৪৫৬৭৮৯'.indexOf(d)).match(/\d+(?:\.\d+)?/g)||[];
+   return matches.every(n=>evidence.has(n))?item:undefined;
+  }
+  if(Array.isArray(item))return item.map(visit).filter(v=>v!==undefined);
+  if(item&&typeof item==='object'){const out={};for(const [key,child] of Object.entries(item)){const v=visit(child);if(v!==undefined)out[key]=v;}return out;}
+  return item;
+ };
+ return visit(value)||{};
 }
 
 function sceneGroups(words,dur){
@@ -108,26 +151,20 @@ function sceneGroups(words,dur){
 }
 
 function defaultData(template,s,index){
- const yearMatch=s.transcript.match(/(?:19|20)\d{2}/);
- const year=yearMatch?Number(yearMatch[0]):1969+index;
- const base={
-  headline:s.headline,excerpt:s.transcript.slice(0,180),
-  highlightedCount:Math.min(7,3+index%5),totalCount:10,
-  highlighted:Math.min(7,3+index%5),total:10,
-  count:Math.min(7,3+index%5),value:year,label:s.headline,
-  topValue:68+index*3,bottomValue:32+index*2,
-  topLabel:'প্রধান তথ্য',bottomLabel:'তুলনামূলক তথ্য',
-  from:'পৃথিবী',to:'চাঁদ',
-  events:[{year,label:s.headline,value:year},{year:year+1,label:'পরবর্তী অধ্যায়',value:year+1}],
-  points:[{label:'পৃথিবী',lat:0,lon:0},{label:'গন্তব্য',lat:20,lon:30}],
- };
- if(template==='dot-matrix')return base;
- if(template==='comparison-bars')return base;
- if(template==='timeline-counter')return base;
- if(template==='globe-map')return base;
+ const yearMatch=s.transcript.match(/(?:19|20)\d{2}|[০-৯]{4}/);
+ const year=yearMatch?Number(yearMatch[0].replace(/[০-৯]/g,d=>'০১২৩৪৫৬৭৮৯'.indexOf(d))):undefined;
+ const base={headline:s.headline,excerpt:s.transcript.slice(0,180)};
+ if(year!==undefined)base.year=year;
+ if(template==='timeline-counter'&&year!==undefined)base.value=year;
  return base;
 }
-function offlinePlan(scenes,images){return scenes.map((s,i)=>{const pairs=[[/সমুদ্র|সাগর|মহাসাগর|জাহাজ/,'ocean archival documentary, ship at sea'],[/মহাকাশ|পৃথিবী|গ্রহ|চাঁদ/,'NASA Earth space satellite lunar mission'],[/যুদ্ধ|সেনা|সাম্রাজ্য|রাজা|ইতিহাস/,'historical archival documentary'],[/জঙ্গল|বন|প্রাণী|বাঘ/,'wildlife rainforest documentary'],[/নদী|পাহাড়|দ্বীপ|শহর/,'geography landscape aerial']],q=pairs.find(p=>p[0].test(s.transcript))?.[1]||'historical documentary archival photograph';const template=templates[i%templates.length];return{...s,headline:makeHeadline(s.transcript,i),kicker:'তথ্যচিত্র',tone:tones[i%3],template,queries:[q,q+' historical photographs'],userImage:images[i%Math.max(1,images.length)]||null,data:defaultData(template,s,i)};});}
+function offlinePlan(scenes,images){return scenes.map((s,i)=>{const pairs=[
+ [/অ্যাপোলো|চাঁদে অবতরণ|চন্দ্র|নাসা|মহাকাশ/,'Apollo 11 Saturn V launch','Lunar Module Eagle on the Moon','Houston Mission Control 1969'],
+ [/সমুদ্র|সাগর|মহাসাগর|জাহাজ/,'ocean expedition archival ship at sea','historical maritime navigation'],
+ [/যুদ্ধ|সেনা|সাম্রাজ্য|রাজা|ইতিহাস/,'historical archival battle photographs','historic city documentary archive'],
+ [/জঙ্গল|বন|প্রাণী|বাঘ/,'wildlife rainforest documentary photography','tropical forest aerial archive'],
+ [/নদী|পাহাড়|দ্বীপ|শহর/,'historical landscape aerial photography','archival city street photographs']
+ ],match=pairs.find(p=>p[0].test(s.transcript)),queries=match?match.slice(1):['historical documentary archival photograph','public domain historical photograph'];const template=templates[i%templates.length];return{...s,headline:makeHeadline(s.transcript,i),kicker:'তথ্যচিত্র',tone:tones[i%3],template,queries,userImage:images[i%Math.max(1,images.length)]||null,data:defaultData(template,s,i)};});}
 function makeHeadline(value,index){
  const words=String(value||'').replace(/\uFFFD/g,'').trim().split(/\s+/).filter(Boolean);
  const bengali=words.filter(w=>/^[\u0980-\u09FF\u09E6-\u09EF.,!?।-]+$/.test(w));
@@ -175,8 +212,15 @@ async function main(){
  if(!audio)throw new Error('ZIP needs an audio file (mp3/wav/m4a/aac/ogg)');
  const dur=duration(audio);if(!(dur>0))throw new Error('Audio duration unavailable');
  log('Audio duration:',dur.toFixed(3),'seconds');
- log('Running UTF-8 Bengali faster-whisper medium transcription');
- const transcript=await transcribe(audio);
+ const srtFile=walk(root).find(file=>/\.srt$/i.test(file))||null;
+ let transcript;
+ if(srtFile){
+  log('Transcript source: SRT; Faster-Whisper completely skipped:',path.relative(root,srtFile));
+  transcript=parseSrt(await fs.readFile(srtFile,'utf8'),dur);
+ }else{
+  log('Transcript source: Faster-Whisper fallback (no SRT supplied)');
+  transcript=await transcribe(audio);
+ }
  const scenes=sceneGroups(transcript.words,dur);
  const images=walk(root).filter(f=>/\.(png|jpe?g|webp)$/i.test(f)&&!f.includes(path.sep+'.qc'+path.sep)).map(f=>path.relative(root,f));
  log('Words:',transcript.words.length,'scenes:',scenes.length,'user images:',images.length,'first scene:',scenes[0]?.start,'final scene end:',scenes.at(-1)?.end);
@@ -184,7 +228,7 @@ async function main(){
  let plan;
  try{
   const compact=scenes.map(s=>({id:s.id,start:s.start,end:s.end,text:s.transcript}));
-  const prompt='You are a careful Bengali documentary editor and archival footage researcher. Correct Bengali Whisper spelling/grammar errors. Return strict JSON {"scenes":[{"id":"","headline":"3-6 natural Bengali words, Bengali Unicode only","subtitle":"one short natural Bengali sentence","kicker":"short Bengali label","tone":"white|gold|crimson","template":"one from '+templates.join(', ')+'","queries":["specific English archival search query 1","specific English archival search query 2","specific English archival search query 3"],"mediaType":"wikimedia|archive|loc|nasa","userImage":null,"data":{}}]}. Preserve IDs and exact order. Make all headlines/subtitles natural, concise Bengali; never put English in headline. Queries must be concrete English visual subjects, people, places, events, years, spacecraft or objects, not generic terms. Generate 2-3 different queries per scene. Rotate templates with no consecutive duplicate. Target real archive imagery for about two-thirds of scenes, graphics for the rest. Populate numeric data for dot-matrix (highlightedCount and totalCount), comparison-bars (topValue,bottomValue,topLabel,bottomLabel), timeline-counter (year/value and events), and globe-map (from,to and points). Never invent unsupported precise statistics: use contextual counts or date markers and clearly label illustrative values. User image filenames: '+JSON.stringify(images)+' Timed Bengali transcript: '+JSON.stringify(compact);
+  const prompt='You are a careful Bengali documentary editor and archival footage researcher. The supplied SRT/transcript is authoritative: do not correct, translate, paraphrase, or alter it. Never infer a year or statistic; every date and number in visual data must appear in the supplied transcript. Return strict JSON {"scenes":[{"id":"","headline":"3-6 natural Bengali words, Bengali Unicode only","subtitle":"one short natural Bengali sentence","kicker":"short Bengali label","tone":"white|gold|crimson","template":"one from '+templates.join(', ')+'","queries":["specific English archival search query 1","specific English archival search query 2","specific English archival search query 3"],"mediaType":"wikimedia|archive|loc|nasa","userImage":null,"data":{}}]}. Preserve IDs and exact order. Make all headlines/subtitles natural, concise Bengali; never put English in headline. Queries must be concrete English visual subjects, people, places, events, years, spacecraft or objects, not generic terms. Generate 2-3 different queries per scene. Rotate templates with no consecutive duplicate. Target real archive imagery for about two-thirds of scenes, graphics for the rest. Populate numeric data for dot-matrix (highlightedCount and totalCount), comparison-bars (topValue,bottomValue,topLabel,bottomLabel), timeline-counter (year/value and events), and globe-map (from,to and points). Never invent unsupported precise statistics: use contextual counts or date markers and clearly label illustrative values. User image filenames: '+JSON.stringify(images)+' Timed Bengali transcript: '+JSON.stringify(compact);
   const answer=parseJson(await router([{role:'system',content:'Return valid JSON only. All Bengali text must be UTF-8 Bengali script.'},{role:'user',content:prompt}],false,'scene-planning'));
   const rows=Array.isArray(answer)?answer:answer.scenes;
   if(!Array.isArray(rows))throw new Error('No scenes array');
@@ -196,7 +240,7 @@ async function main(){
    if(i&&template===plan?.[i-1]?.template)template=templates.find(t=>t!==template)||'editorial';
    const queries=(Array.isArray(r.queries)?r.queries:[r.query]).filter(q=>typeof q==='string'&&q.trim()).map(q=>q.trim()).slice(0,3);
    while(queries.length<2)queries.push((queries[0]||'historical documentary archival')+' archival photograph');
-   const data={...defaultData(template,s,i),...(r.data&&typeof r.data==='object'?r.data:{})};
+   const data=safeSceneData({...defaultData(template,s,i),...(r.data&&typeof r.data==='object'?r.data:{})},s.transcript);
    const subtitle=String(r.subtitle||s.transcript).replace(/\uFFFD/g,'').replace(/[A-Za-z][A-Za-z0-9 .'-]*/g,' ').replace(/[0-9]/g,d=>'০১২৩৪৫৬৭৮৯'[Number(d)]).replace(/\s+/g,' ').trim().slice(0,240);
    const kicker=String(r.kicker||'').replace(/[A-Za-z][A-Za-z0-9 .'-]*/g,' ').trim();
    return{...s,headline:validHeadline?h.join(' '):makeHeadline(s.transcript,i),subtitle:/[\u0980-\u09FF]/.test(subtitle)?subtitle:s.transcript,kicker:/[\u0980-\u09FF]/.test(kicker)?kicker:'তথ্যচিত্র',tone:tones.includes(r.tone)?r.tone:'white',template,queries,userImage:images.includes(r.userImage)?r.userImage:null,data};
@@ -208,9 +252,12 @@ async function main(){
   if(s.userImage)continue;
   const collected=[];
   for(const query of s.queries.slice(0,3)){
-   try{const found=await collectPublicDomainMedia(query,2);collected.push(...found);}
+   try{const found=await collectPublicDomainMedia(query,4);collected.push(...found);}
    catch(e){log('Collector error',s.id,query,e.message);}
   }
+  const perSource={nasa:0,wikimedia:0,archive:0,loc:0};
+  for(const candidate of collected)if(candidate.source in perSource&&metadataQc(candidate))perSource[candidate.source]++;
+  log('Archive candidate counts',s.id,JSON.stringify(perSource),'queries:',JSON.stringify(s.queries));
   const allUnique=[...new Map(collected.filter(metadataQc).map(c=>[c.url,c])).values()];
   const sourceOrder=['nasa','wikimedia','archive','loc'],unique=[];
   for(let offset=0;offset<sourceOrder.length&&unique.length<3;offset++){const source=sourceOrder[(sceneIndex+offset)%sourceOrder.length];const match=allUnique.find(c=>c.source===source&&!unique.includes(c));if(match)unique.push(match);}
@@ -265,7 +312,7 @@ async function main(){
    const c=downloaded.find(x=>x.sceneId===s.id&&approved.has(x.id));
    if(c){const ext=c.candidate.kind==='video'?'.mp4':(path.extname(c.file)||'.jpg');await fs.copyFile(c.file,path.join(mediaDir,s.id+ext));media='media/'+s.id+ext;credit=c.candidate.credit;kind=c.candidate.kind;}
   }
-  const data={...defaultData(template,s,i),...(s.data||{}),headline:s.headline,subtitle:s.subtitle,excerpt:s.transcript.slice(0,180)};
+  const data={...safeSceneData({...defaultData(template,s,i),...(s.data||{})},s.transcript),headline:s.headline,subtitle:s.subtitle,excerpt:s.transcript.slice(0,180)};
   if(media&&kind==='video'){template='editorial';data.video=media;}
   else if(media&&kind==='image'){if(template==='parallax-depth')data.backgroundImage=media;else if(template==='detective-board')data.nodes=[{label:s.headline,image:media}];else template='editorial';data.image=media;}
   if(!media&&!dataTemplates.includes(template))template=dataTemplates[i%dataTemplates.length];
@@ -288,6 +335,8 @@ async function main(){
  await fs.writeFile(path.join(root,'loom.txt'),loom.join('\n')+'\n','utf8');
  const meta={styleId:'bizgist-editorial',fps:24,enableSfx:true,aspectRatio:'16:9',language:'bn',autoDirector:true,durationSec:dur,scenes:output.map(s=>({id:s.id,start:s.start,end:s.end,template:s.template,tone:s.tone,title:s.headline,subtitle:s.subtitle,kicker:s.kicker,data:s.data,mediaPath:s.media,credit:s.credit||undefined}))};
  await fs.writeFile(path.join(root,'meta.json'),JSON.stringify(meta,null,2)+'\n','utf8');
- log('Generated loom.txt + meta.json. Approved archival:',output.filter(s=>s.credit).length,'user images:',output.filter(s=>s.media&&!s.credit).length,'graphics:',output.filter(s=>!s.media).length);
+ const archival=output.filter(s=>s.media&&s.credit).length,graphics=output.filter(s=>!s.media).length;
+ log('Final scene media mix:',archival,'real archival scenes ('+Math.round(archival/Math.max(1,output.length)*100)+'%)',graphics,'motion-graphics scenes ('+Math.round(graphics/Math.max(1,output.length)*100)+'%)','user-image scenes:',output.filter(s=>s.media&&!s.credit).length);
+ log('Generated loom.txt + meta.json.');
 }
 main().catch(e=>{console.error('[auto-director] fatal:',e.stack||e.message);process.exitCode=1;});

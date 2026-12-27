@@ -89,9 +89,16 @@ jobs:
           if [ -f "$JOB_DIR/project.zip" ]; then unzip -oq "$JOB_DIR/project.zip" -d "$JOB_DIR"; rm -f "$JOB_DIR/project.zip"; fi
           if [ "$AUTO_DIRECT" = "true" ] || { find "$JOB_DIR" -type f \( -iname 'audio.mp3' -o -iname 'audio.wav' -o -iname 'audio.m4a' -o -iname 'audio.aac' -o -iname 'audio.ogg' \) -print -quit | grep -q . && ! find "$JOB_DIR" -type f -iname 'loom.txt' -print -quit | grep -q .; }; then
             if ! find "$JOB_DIR" -type f \( -iname 'audio.mp3' -o -iname 'audio.wav' -o -iname 'audio.m4a' -o -iname 'audio.aac' -o -iname 'audio.ogg' \) -print -quit | grep -q .; then echo 'Auto-Director requires an audio file (mp3/wav/m4a/aac/ogg).'; exit 1; fi
-            python3 -m venv .venv-autodirect
-            . .venv-autodirect/bin/activate
-            python -m pip install --disable-pip-version-check --no-warn-script-location faster-whisper
+            SRT_FILE="$(find "$JOB_DIR" -type f -iname '*.srt' -print -quit || true)"
+            if [ -n "$SRT_FILE" ]; then
+              echo "Clean SRT found: $SRT_FILE"
+              echo "Skipping Python venv, faster-whisper installation, and model setup."
+            else
+              echo 'No SRT found; installing Faster-Whisper fallback.'
+              python3 -m venv .venv-autodirect
+              . .venv-autodirect/bin/activate
+              python -m pip install --disable-pip-version-check --no-warn-script-location faster-whisper
+            fi
             node scripts/auto-director.mjs "$JOB_DIR"
             test -s "$JOB_DIR/loom.txt"
             test -s "$JOB_DIR/meta.json"

@@ -182,8 +182,9 @@ export async function downloadCandidate(candidate, outputFile, { trimVideo = tru
   }
   if (candidate.kind === 'video' && trimVideo) {
     const seconds = Number(spawnSync('ffprobe',['-v','error','-show_entries','format=duration','-of','default=noprint_wrappers=1:nokey=1',rawFile],{encoding:'utf8'}).stdout || 0);
-    if (seconds < 19) { await fs.rm(rawFile,{force:true}); throw new Error('Video is too short for a 12s offset plus 7s clip'); }
-    const result = spawnSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-ss', '12', '-i', rawFile, '-t', '7', '-vf', 'scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2', '-r', '24', '-an', '-c:v', 'libx264', '-preset', 'veryfast', '-pix_fmt', 'yuv420p', outputFile], { encoding: 'utf8' });
+    if (seconds < 2) { await fs.rm(rawFile,{force:true}); throw new Error('Video is too short for a usable documentary clip'); }
+    const clipSeconds = Math.min(7, Math.max(1, seconds - 0.25));
+    const result = spawnSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-ss', '0.25', '-i', rawFile, '-t', String(clipSeconds), '-vf', 'scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2', '-r', '24', '-an', '-c:v', 'libx264', '-preset', 'veryfast', '-pix_fmt', 'yuv420p', outputFile], { encoding: 'utf8' });
     await fs.rm(rawFile, { force: true });
     if (result.status !== 0) throw new Error('ffmpeg trim failed: ' + (result.stderr || '').slice(-800));
   }

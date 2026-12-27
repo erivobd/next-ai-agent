@@ -331,7 +331,7 @@ function mergeChunks(props) {
   if(bgmIndex>=0) mixInputs.push(voiceIndex>=0?'[ducked]':'[bgmbase]');
 
   for(let i=0;i<events.length;i++){
-    const ev=events[i],duration=ev.kind==='thud'?0.62:ev.kind==='typing'?(ev.duration||2.1):ev.kind==='light-leak'?0.72:0.48;
+    const ev=events[i],duration=ev.kind==='thud'?0.62:ev.kind==='typing'?(ev.duration||2.1):ev.kind==='light-leak'?0.72:ev.kind==='chime'?0.9:ev.kind==='ding'?0.42:ev.kind==='pop'?0.24:0.48;
     const amplitude=Math.pow(10,(Number(ev.level??(ev.kind==='thud'?-14:ev.kind==='light-leak'?-18:ev.kind==='key'?-18:-16)))/20);
     let source;
     if(ev.kind==='thud')source='sine=frequency=68:sample_rate=48000:duration='+duration+',volume='+amplitude.toFixed(5)+',afade=t=out:st=0.12:d=0.5';

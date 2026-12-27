@@ -44,7 +44,7 @@ const SceneCamera: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   return <AbsoluteFill style={{ transform: 'scale(' + (1.035 - 0.035 * progress) + ') translateX(' + ((progress - 0.5) * 0.5) + '%)', transformOrigin: 'center center' }}>{children}</AbsoluteFill>;
 };
 
-const DocumentaryFootageScene: React.FC<{src?:string;type?:'video'|'image';headline:string}> = ({src,type,headline,index}) => {
+const DocumentaryFootageScene: React.FC<{src?:string;type?:'video'|'image';headline:string}> = ({src,type,headline}) => {
   const frame=useCurrentFrame();
   const {fps}=useVideoConfig();
   const zoom=1.025+0.075*interpolate(frame,[0,fps*5],[0,1],{extrapolateRight:'clamp',easing:Easing.bezier(0.22,1,0.36,1)});
@@ -64,6 +64,7 @@ export interface MainVideoProps {
   bgmSrc?: string;
   mediaManifest?: Record<string, { type: 'video' | 'image'; file: string }>;
   showCaptions?: boolean;
+  renderMode?: 'documentary' | 'motion-explainer' | 'standard';
   totalDurationSec?: number;
   fps?: number;
 }
@@ -77,6 +78,7 @@ export const MainVideo: React.FC<MainVideoProps> = ({
   bgmSrc,
   mediaManifest = {},
   showCaptions = true,
+  renderMode = 'standard',
   totalDurationSec,
 }) => {
   const { fps } = useVideoConfig();

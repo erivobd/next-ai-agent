@@ -116,6 +116,8 @@ fun MotionStudioApp(activity: MainActivity) {
     var altMap by remember { mutableStateOf(emptyMap<String, Boolean>()) }
     var audioUri by remember { mutableStateOf<Uri?>(null) }
     var audioName by remember { mutableStateOf("") }
+    var selectedAudioUri by remember { mutableStateOf<Uri?>(null) }
+    var selectedImageUris by remember { mutableStateOf<List<Uri>>(emptyList()) }
     var duration by remember { mutableDoubleStateOf(15.0) }
     var mediaFiles by remember { mutableStateOf<Map<String, File>>(emptyMap()) }
     var sourceZipFile by remember { mutableStateOf<File?>(null) }
@@ -212,6 +214,7 @@ fun MotionStudioApp(activity: MainActivity) {
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) {
             audioUri = uri
+            selectedAudioUri = uri
             sourceZipFile = null
             originalZipName = "MotionStudio.zip"
             runCatching {
@@ -260,91 +263,107 @@ fun MotionStudioApp(activity: MainActivity) {
         }
     }
     val autoDirectorImagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { imageUris ->
-        val selectedAudio = audioUri
+        selectedImageUris = imageUris
+    }
+
+    fun startAutoDirectorRender() {
+        val selectedAudio = selectedAudioUri
         if (selectedAudio == null) {
-            Toast.makeText(context, "প্রথমে একটি audio.mp3 নির্বাচন করো", Toast.LENGTH_LONG).show()
-        } else {
-            scope.launch {
-                try {
-                    val zipFile = File(context.cacheDir, "motionstudio-auto-director-" + System.currentTimeMillis() + ".zip")
-                    ZipOutputStream(FileOutputStream(zipFile).buffered()).use { zip ->
-                        fun addUri(uri: Uri, entryName: String) {
-                            zip.putNextEntry(ZipEntry(entryName))
-                            context.contentResolver.openInputStream(uri)?.use { input -> input.copyTo(zip, 64 * 1024) }
-                                ?: throw IllegalStateException("নির্বাচিত মিডিয়া ফাইল পড়া যায়নি")
-                            zip.closeEntry()
-                        }
-                        val audioExt = when (context.contentResolver.getType(selectedAudio)?.lowercase()) {
-                            "audio/wav", "audio/x-wav" -> "wav"
-                            "audio/mp4", "audio/x-m4a" -> "m4a"
-                            "audio/ogg" -> "ogg"
-                            else -> "mp3"
-                        }
-                        addUri(selectedAudio, "audio." + audioExt)
-                        imageUris.forEachIndexed { index, uri ->
-                            val ext = when (context.contentResolver.getType(uri)?.lowercase()) {
-                                "image/png" -> "png"
-                                "image/webp" -> "webp"
-                                else -> "jpg"
-                            }
-                            addUri(uri, "image-" + (index + 1).toString().padStart(2, '0') + "." + ext)
-                        }
-                        bgmFile?.takeIf { it.exists() }?.let { bgm ->
-                            zip.putNextEntry(ZipEntry("bgm." + bgm.extension.lowercase()))
-                            bgm.inputStream().use { it.copyTo(zip, 64 * 1024) }
-                            zip.closeEntry()
-                        }
+            Toast.makeText(context, "প্রথমে অডিও সিলেক্ট করো", Toast.LENGTH_LONG).show()
+            return
+        }
+        if (isRendering) return
+        val imagesForRender = selectedImageUris.toList()
+        val selectedAudioFilename = audioName.ifBlank { "audio.mp3" }
+        val selectedDuration = duration
+        isRendering = true
+        renderProgress = 0
+        uploadPercent = 0
+        renderError = null
+        completedVideo = null
+        activeJobId = null
+        originalZipName = selectedAudioFilename
+        projectBaseName = selectedAudioFilename.substringBeforeLast('.', selectedAudioFilename)
+        renderStageLabel = "Auto-Director ZIP প্রস্তুত"
+        tab = 1
+        scope.launch {
+            try {
+                val zipFile = File(context.cacheDir, "motionstudio-auto-director-" + System.currentTimeMillis() + ".zip")
+                ZipOutputStream(FileOutputStream(zipFile).buffered()).use { zip ->
+                    fun addUri(uri: Uri, entryName: String) {
+                        zip.putNextEntry(ZipEntry(entryName))
+                        context.contentResolver.openInputStream(uri)?.use { input -> input.copyTo(zip, 64 * 1024) }
+                            ?: throw IllegalStateException("নির্বাচিত মিডিয়া ফাইল পড়া যায়নি")
+                        zip.closeEntry()
                     }
-                    isRendering = true
-                    renderProgress = 0
-                    uploadPercent = 0
-                    renderError = null
-                    completedVideo = null
-                    renderStageLabel = "Auto-Director ZIP প্রস্তুত"
-                    tab = 1
-                    val queued = CloudRenderer.uploadAndTriggerRender(
-                        context = context,
-                        loomText = "",
-                        styleId = "bizgist-editorial",
-                        aspectRatio = ratio,
-                        showCaptions = showCaptions,
-                        audioUri = selectedAudio,
-                        sourceZipFile = zipFile,
-                        bgmFile = bgmFile,
-                        mediaFiles = emptyMap(),
-                        originalZipName = "Auto-Director.zip",
-                        onStatus = { value -> scope.launch { renderStageLabel = value } },
-                        onUploadProgress = { sent, total ->
-                            scope.launch { uploadPercent = ((sent * 100L) / total.coerceAtLeast(1L)).toInt().coerceIn(0, 100) }
-                        },
-                        autoDirect = true
-                    )
-                    activeJobId = queued.jobId
-                    renderStageLabel = "Auto-Director চলছে"
-                    val video = CloudRenderer.pollRenderJob(
-                        context = context,
-                        jobId = queued.jobId,
-                        startedAt = queued.dispatchStartedMs,
-                        onStatus = { value -> scope.launch { renderStageLabel = value } },
-                        onProgress = { percent, label -> scope.launch { renderProgress = percent; renderStageLabel = label } },
-                        expectedOutputName = queued.outputName,
-                        audioDurationSec = duration,
-                        onWorkers = { workers -> scope.launch { workerProgress = workers } }
-                    )
-                    if (video == null) throw IllegalStateException("Auto-Director render শেষ হয়নি")
-                    completedVideo = video
-                    renderProgress = 100
-                    renderStageLabel = "রেন্ডার সম্পন্ন"
-                    activeJobId = null
-                    galleryRefreshKey++
-                } catch (error: Exception) {
-                    renderError = error.localizedMessage ?: "Auto-Director ব্যর্থ হয়েছে"
-                    renderStageLabel = "রেন্ডার ব্যর্থ"
-                    activeJobId = null
-                } finally {
-                    isRendering = false
-                    uploadPercent = 0
+                    val audioExt = when (context.contentResolver.getType(selectedAudio)?.lowercase()) {
+                        "audio/wav", "audio/x-wav" -> "wav"
+                        "audio/mp4", "audio/x-m4a" -> "m4a"
+                        "audio/ogg" -> "ogg"
+                        else -> selectedAudioFilename.substringAfterLast('.', "mp3").lowercase()
+                            .takeIf { it.matches(Regex("[a-z0-9]{2,5}")) } ?: "mp3"
+                    }
+                    addUri(selectedAudio, "audio." + audioExt)
+                    imagesForRender.forEachIndexed { index, uri ->
+                        val ext = when (context.contentResolver.getType(uri)?.lowercase()) {
+                            "image/png" -> "png"
+                            "image/webp" -> "webp"
+                            else -> "jpg"
+                        }
+                        addUri(uri, "image-" + (index + 1).toString().padStart(2, '0') + "." + ext)
+                    }
+                    bgmFile?.takeIf { it.exists() }?.let { bgm ->
+                        zip.putNextEntry(ZipEntry("bgm." + bgm.extension.lowercase()))
+                        bgm.inputStream().use { it.copyTo(zip, 64 * 1024) }
+                        zip.closeEntry()
+                    }
                 }
+                val queued = CloudRenderer.uploadAndTriggerRender(
+                    context = context,
+                    loomText = "",
+                    styleId = "bizgist-editorial",
+                    aspectRatio = ratio,
+                    showCaptions = showCaptions,
+                    audioUri = selectedAudio,
+                    sourceZipFile = zipFile,
+                    bgmFile = bgmFile,
+                    mediaFiles = emptyMap(),
+                    originalZipName = selectedAudioFilename,
+                    onStatus = { value -> scope.launch { renderStageLabel = value } },
+                    onUploadProgress = { sent, total ->
+                        scope.launch { uploadPercent = ((sent * 100L) / total.coerceAtLeast(1L)).toInt().coerceIn(0, 100) }
+                    },
+                    autoDirect = true
+                )
+                activeJobId = queued.jobId
+                renderStageLabel = "Auto-Director চলছে"
+                selectedAudioUri = null
+                selectedImageUris = emptyList()
+                audioUri = null
+                audioName = ""
+                val video = CloudRenderer.pollRenderJob(
+                    context = context,
+                    jobId = queued.jobId,
+                    startedAt = queued.dispatchStartedMs,
+                    onStatus = { value -> scope.launch { renderStageLabel = value } },
+                    onProgress = { percent, label -> scope.launch { renderProgress = percent; renderStageLabel = label } },
+                    expectedOutputName = queued.outputName,
+                    audioDurationSec = selectedDuration,
+                    onWorkers = { workers -> scope.launch { workerProgress = workers } }
+                )
+                if (video == null) throw IllegalStateException("Auto-Director render শেষ হয়নি")
+                completedVideo = video
+                renderProgress = 100
+                renderStageLabel = "রেন্ডার সম্পন্ন"
+                activeJobId = null
+                galleryRefreshKey++
+            } catch (error: Exception) {
+                renderError = error.localizedMessage ?: "Auto-Director ব্যর্থ হয়েছে"
+                renderStageLabel = "রেন্ডার ব্যর্থ"
+                activeJobId = null
+            } finally {
+                isRendering = false
+                uploadPercent = 0
             }
         }
     }
@@ -393,21 +412,6 @@ fun MotionStudioApp(activity: MainActivity) {
 
     Box(Modifier.fillMaxSize()) {
     Scaffold(
-        floatingActionButton = {
-            if (tab == 0) {
-                ExtendedFloatingActionButton(
-                    onClick = {
-                        if (isRendering) Toast.makeText(context, "একটি রেন্ডার ইতিমধ্যে চলছে", Toast.LENGTH_SHORT).show()
-                        else if (audioUri == null) picker.launch("audio/*")
-                        else autoDirectorImagePicker.launch("image/*")
-                    },
-                    icon = { Icon(Icons.Rounded.AutoAwesome, contentDescription = null) },
-                    text = { Text("Auto-Director (শুধু Audio + ছবি)", fontWeight = FontWeight.Black) },
-                    containerColor = NeonLime,
-                    contentColor = ForestBg
-                )
-            }
-        },
         containerColor = ForestBg,
         topBar = {
             TopAppBar(
@@ -503,6 +507,13 @@ fun MotionStudioApp(activity: MainActivity) {
                         bgmFile = bgmFile,
                         mediaFiles = mediaFiles,
                         onPickZip = { zipPicker.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) },
+                        selectedAudioName = audioName,
+                        selectedImageCount = selectedImageUris.size,
+                        onPickAudio = { if (!isRendering) picker.launch("audio/*") },
+                        onClearAudio = { selectedAudioUri = null; audioUri = null; audioName = ""; duration = 15.0 },
+                        onPickImages = { if (!isRendering) autoDirectorImagePicker.launch("image/*") },
+                        onClearImages = { selectedImageUris = emptyList() },
+                        onStartAutoDirector = { startAutoDirectorRender() },
                         onGoPrompt = { tab = 3 },
                         onRenderStarted = { tab = 1 },
                         onGoLibrary = { tab = 2; galleryRefreshKey++ },
@@ -518,10 +529,15 @@ fun MotionStudioApp(activity: MainActivity) {
                         completedVideo?.name ?: originalZipName.substringBeforeLast(".") + ".mp4",
                         renderError, completedVideo, workerProgress,
                         { tab = 0 }, { tab = 0; zipPicker.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) },
-                        { completedVideo = null; renderError = null; selectedZipUri = null; sourceZipFile = null; originalZipName = "MotionStudio.zip"; tab = 0 },
+                        { completedVideo = null; renderError = null; selectedZipUri = null; sourceZipFile = null; originalZipName = "MotionStudio.zip"; selectedAudioUri = null; selectedImageUris = emptyList(); audioUri = null; audioName = ""; duration = 15.0; tab = 0 },
                         { video -> theaterPreview = video },
                         { video -> CloudRenderer.downloadMp4ToDevice(context, video.downloadUrl, video.name) },
                         {
+                            selectedAudioUri = null
+                            selectedImageUris = emptyList()
+                            audioUri = null
+                            audioName = ""
+                            duration = 15.0
                             scope.launch {
                                 runCatching { CloudRenderer.cancelActiveRender(context) }.onSuccess { cancelled ->
                                     isRendering = false

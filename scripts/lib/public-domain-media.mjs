@@ -66,8 +66,10 @@ export async function searchInternetArchive(query, limit = 8) {
     for (const doc of data.response?.docs || []) {
       try {
         const metadata = await getJson('https://archive.org/metadata/' + encodeURIComponent(doc.identifier));
-        const rights = String(metadata.metadata?.license || metadata.metadata?.rights || metadata.metadata?.description || '').toLowerCase();
-        if (!/(public domain|no known copyright restrictions|prelinger)/i.test(rights)) continue;
+        const archiveMeta = metadata.metadata || {};
+        const rights = [archiveMeta.license, archiveMeta.rights, archiveMeta.description].flat().filter(Boolean).join(' ').toLowerCase();
+        const collections = Array.isArray(archiveMeta.collection) ? archiveMeta.collection.join(' ').toLowerCase() : String(archiveMeta.collection || '').toLowerCase();
+        if (!/(public[ _-]?domain|no known copyright)/i.test(rights) && !collections.includes('prelinger')) continue;
         const files = metadata.files || [];
         const mp4 = files.filter((f) => /\.mp4$/i.test(f.name || '') && !/thumb|preview|sample/i.test(f.name || '') && Number(f.size || 0) > 2_000_000)
           .sort((a, b) => Number(b.size || 0) - Number(a.size || 0))[0];

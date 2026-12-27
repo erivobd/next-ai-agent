@@ -121,14 +121,24 @@ function parseSrt(raw,dur){
  log('Parsed SRT cues:',cues.length,'subtitle lines:',words.length);
  return {words,transcript,source:'SRT',cues};
 }
+function normalizedTokens(value){
+ const normalized=String(value||'').normalize('NFKC').replace(/[০-৯]/g,d=>'০১২৩৪৫৬৭৮৯'.indexOf(d)).toLowerCase();
+ return normalized.match(/[\\p{L}\\p{N}%]+/gu)||[];
+}
+function groundedPhrase(value,transcript,minWords=1,maxWords=Infinity){
+ const raw=String(value||'').replace(/\\uFFFD/g,'').replace(/\\s+/g,' ').trim();
+ const tokens=normalizedTokens(raw),evidence=new Set(normalizedTokens(transcript));
+ if(tokens.length<minWords||tokens.length>maxWords||!tokens.every(token=>evidence.has(token)))return '';
+ return raw;
+}
 function safeSceneData(value, transcript){
  const digits=String(transcript||'').replace(/[০-৯]/g,d=>'০১২৩৪৫৬৭৮৯'.indexOf(d)).replace(/[,٬]/g,'');
- const evidence=new Set((digits.match(/\d+(?:\.\d+)?/g)||[]));
+ const evidence=new Set((digits.match(/\\d+(?:\\.\\d+)?/g)||[]));
  const visit=(item)=>{
   if(typeof item==='number')return evidence.has(String(item))?item:undefined;
   if(typeof item==='string'){
-   const matches=item.replace(/[০-৯]/g,d=>'০১২৩৪৫৬৭৮৯'.indexOf(d)).match(/\d+(?:\.\d+)?/g)||[];
-   return matches.every(n=>evidence.has(n))?item:undefined;
+   const matches=item.replace(/[০-৯]/g,d=>'০১২৩৪৫৬৭৮৯'.indexOf(d)).match(/\\d+(?:\\.\\d+)?/g)||[];
+   return matches.every(n=>evidence.has(n))&&groundedPhrase(item,transcript,1)?item:undefined;
   }
   if(Array.isArray(item))return item.map(visit).filter(v=>v!==undefined);
   if(item&&typeof item==='object'){const out={};for(const [key,child] of Object.entries(item)){const v=visit(child);if(v!==undefined)out[key]=v;}return out;}
@@ -207,7 +217,9 @@ function makeHeadline(value,index){
  const words=String(value||'').replace(/\uFFFD/g,'').trim().split(/\s+/).filter(Boolean);
  const bengali=words.filter(w=>/^[\u0980-\u09FF\u09E6-\u09EF.,!?।-]+$/.test(w));
  const chosen=bengali.slice(0,5);
- return chosen.length>=3?chosen.join(' '):(['অজানা ইতিহাসের বিস্ময়কর অধ্যায়','মহাকাশ অভিযানের অজানা গল্প','বিশ্ব ইতিহাসের গুরুত্বপূর্ণ ঘটনা'][index%3]);
+ if(chosen.length>=3)return chosen.join(' ');
+ if(chosen.length)return chosen.join(' ');
+ return words.slice(0,4).join(' ');
 }
 
 const EXPLAINER_TEMPLATES=['explainer-hero','explainer-checklist','explainer-comparison-bars','explainer-hub-spoke','explainer-layers','explainer-gauge','explainer-reviews','explainer-versus','explainer-reject','explainer-trophy'];
@@ -242,12 +254,12 @@ async function planExplainerScenes(scenes){
    const headline=explainerHeadline(row.headline,scene.transcript,index);
    const data=safeSceneData(row.data&&typeof row.data==='object'?row.data:{},scene.transcript);
    const sub=safeSceneData(String(row.sub||''),scene.transcript)||scene.transcript.slice(0,130);
-   const kicker=safeSceneData(String(row.kicker||'সহজ ব্যাখ্যা'),scene.transcript)||'সহজ ব্যাখ্যা';
+   const kicker=safeSceneData(String(row.kicker||''),scene.transcript)||headline;
    return {...scene,template,headline,kicker,subtitle:sub,queries:[],userImage:null,data:{...data,headline,sub,kicker}};
   });
  }catch(error){
   log('Motion explainer AI planning fallback:',error.message);
-  return scenes.map((scene,index)=>{const headline=explainerHeadline('',scene.transcript,index);return {...scene,template:EXPLAINER_TEMPLATES[index%EXPLAINER_TEMPLATES.length],headline,kicker:'সহজ ব্যাখ্যা',subtitle:scene.transcript,queries:[],userImage:null,data:{headline,sub:scene.transcript.slice(0,130),kicker:'সহজ ব্যাখ্যা'}};});
+  return scenes.map((scene,index)=>{const headline=explainerHeadline('',scene.transcript,index);return {...scene,template:EXPLAINER_TEMPLATES[index%EXPLAINER_TEMPLATES.length],headline,kicker:headline,subtitle:scene.transcript,queries:[],userImage:null,data:{headline,sub:scene.transcript.slice(0,130),kicker:headline}};});
  }
 }
 

@@ -14,7 +14,7 @@ const queryCases = [
 ];
 for (const [input, expected] of queryCases) {
   const actual = sanitizeArchiveQuery(input);
-  if (actual !== expected || actual.split(/\\s+/).length < 2 || actual.split(/\\s+/).length > 3) {
+  if (actual !== expected || actual.split(/\s+/).length < 2 || actual.split(/\s+/).length > 3) {
     throw new Error('Archive query sanitizer failed: ' + JSON.stringify({input, expected, actual}));
   }
   console.log('Short archive query passed:', JSON.stringify(actual));

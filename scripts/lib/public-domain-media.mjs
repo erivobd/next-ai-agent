@@ -30,7 +30,7 @@ function eligible(candidate, kind) {
 }
 const QUERY_FLUFF = new Set(['archival','archive','archives','footage','historic','historical','public','domain','documentary','photographs','photograph','photos','photo','film','films','video','videos','clip','clips','nasa','images','image','collection','free','hd']);
 export function sanitizeArchiveQuery(value) {
-  const words = String(value || '').normalize('NFKC').replace(/[^A-Za-z0-9' -]/g, ' ').split(/\\s+/)
+  const words = String(value || '').normalize('NFKC').replace(/[^A-Za-z0-9' -]/g, ' ').split(/\s+/)
     .map((word) => word.trim()).filter(Boolean).filter((word) => !QUERY_FLUFF.has(word.toLowerCase()));
   const unique = [];
   for (const word of words) if (!unique.some((existing) => existing.toLowerCase() === word.toLowerCase())) unique.push(word);

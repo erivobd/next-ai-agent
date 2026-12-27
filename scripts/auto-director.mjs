@@ -19,7 +19,7 @@ const key=sanitizeOpenRouterKey(process.env.OPENROUTER_API_KEY);
 const geminiKey=String(process.env.GEMINI_API_KEY||'').replace(/[\\r\\n]/g,'').trim().replace(/^['\"]|['\"]$/g,'').trim();
 const log=(...v)=>console.log('[auto-director]',...v);
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-const BLOCKED_MEDIA=/\b(logo|icon|watermark|promo|commercial|interview|talk[\s-]?show|title[\s-]?card)\b/i;
+const BLOCKED_MEDIA=/\b(logo|icon|watermark|promo|commercial|interview|talk[\s-]?show|talking[\s-]?head|face[\s-]?cam|selfie|vlog|presenter|title[\s-]?card)\b/i;
 const OPENROUTER_BASE_URL='https://openrouter.ai/api/v1';
 
 function metadataQc(candidate){
@@ -413,20 +413,19 @@ async function planCrimsonScenes(scenes,images){
   const items=(Array.isArray(row.items)?row.items:[]).map(x=>groundedPhrase(x,scene.transcript,2,5)).filter(Boolean);
   const labels=(Array.isArray(row.labels)?row.labels:[]).map(x=>groundedPhrase(x,scene.transcript,1,5)).filter(Boolean);
   if(template==='crimson-live-counter'){
-   const digits=scene.transcript.replace(/[০-৯]/g,d=>'০১২৩৪৫৬৭৮৯'.indexOf(d));
-   const match=digits.match(/\d+(?:[,.]\d+)?/);
+   const match=scene.transcript.match(/[০-৯0-9]+(?:[,.][০-৯0-9]+)?/);
    if(!match)template='crimson-scanner-card';
    else{data.value=match[0];const unit=scene.transcript.match(/(%|শতাংশ|কোটি|মিলিয়ন|মিলিয়ন|ডলার|টাকা|\$)/);data.unit=unit?.[0]||'';}
   }
   if(template==='crimson-numbered-list'||template==='crimson-scanner-card'){
    data.items=items.length>=2?items.slice(0,4):phrases.slice(0,4);
-   if(template==='crimson-numbered-list'&&data.items.length<2)template='crimson-chapter-card';
+   if(template==='crimson-numbered-list'&&data.items.length<3)template='crimson-chapter-card';
   }
   if(template==='crimson-toggle-switches')data.labels=labels.length>=2?labels.slice(0,3):phrases.slice(0,3);
   if(template==='crimson-strikethrough-warning'){data.claim=groundedPhrase(row.data?.claim,scene.transcript,1,6)||phrases[0]||headline;data.takeaway=groundedPhrase(row.data?.takeaway,scene.transcript,1,8)||phrases[1]||headline;}
   if(template==='crimson-alert-popup')data.body=groundedPhrase(row.data?.body,scene.transcript,1,12)||phrases[0]||headline;
   if(template==='crimson-newspaper-clipping')data.body=phrases.slice(1,4).join(' • ');
-  if(template==='crimson-chapter-card')data.chapterNumber=['১','২','৩','৪','৫','৬','৭','৮','৯','১০'][index%10];
+  if(template==='crimson-chapter-card')data.chapterNumber=['১','২','৩','৪','৫','৬','৭','৮','৯','১০'][Math.floor(index/2)%10];
   if(template==='crimson-alert-popup')data.cta='বিস্তারিত দেখুন';
   return {...scene,layout,template,headline,title:data.title,queries:[],userImage:null,data,transition:index%2?'whip-zoom':'glitch-bar',sfx:CRIMSON_SFX[template]||'pop'};
  });

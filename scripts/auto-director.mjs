@@ -122,7 +122,7 @@ function defaultData(template,s,index){
 function offlinePlan(scenes,images){return scenes.map((s,i)=>{const pairs=[[/সমুদ্র|সাগর|মহাসাগর|জাহাজ/,'ocean archival documentary, ship at sea'],[/মহাকাশ|পৃথিবী|গ্রহ|চাঁদ/,'NASA Earth space satellite lunar mission'],[/যুদ্ধ|সেনা|সাম্রাজ্য|রাজা|ইতিহাস/,'historical archival documentary'],[/জঙ্গল|বন|প্রাণী|বাঘ/,'wildlife rainforest documentary'],[/নদী|পাহাড়|দ্বীপ|শহর/,'geography landscape aerial']],q=pairs.find(p=>p[0].test(s.transcript))?.[1]||'historical documentary archival photograph';const template=templates[i%templates.length];return{...s,headline:makeHeadline(s.transcript,i),kicker:'তথ্যচিত্র',tone:tones[i%3],template,queries:[q,q+' historical photographs'],userImage:images[i%Math.max(1,images.length)]||null,data:defaultData(template,s,i)};});}
 function makeHeadline(value,index){
  const words=String(value||'').replace(/\uFFFD/g,'').trim().split(/\s+/).filter(Boolean);
- const bengali=words.filter(w=>/[\u0980-\u09FF]/.test(w));
+ const bengali=words.filter(w=>/^[\u0980-\u09FF\u09E6-\u09EF.,!?।-]+$/.test(w));
  const chosen=bengali.slice(0,5);
  return chosen.length>=3?chosen.join(' '):(['অজানা ইতিহাসের বিস্ময়কর অধ্যায়','মহাকাশ অভিযানের অজানা গল্প','বিশ্ব ইতিহাসের গুরুত্বপূর্ণ ঘটনা'][index%3]);
 }
@@ -182,14 +182,15 @@ async function main(){
   if(!Array.isArray(rows))throw new Error('No scenes array');
   plan=scenes.map((s,i)=>{
    const r=rows.find(x=>x.id===s.id)||rows[i]||{};
-   const h=String(r.headline||'').trim().replace(/\uFFFD/g,'').split(/\s+/);
-   const validHeadline=h.length>=3&&h.length<=6&&h.every(w=>/[\u0980-\u09FF]/.test(w));
+   const h=String(r.headline||'').trim().replace(/\uFFFD/g,'').split(/\s+/).filter(w=>/^[\u0980-\u09FF\u09E6-\u09EF.,!?।-]+$/.test(w));
+   const validHeadline=h.length>=3&&h.length<=6;
    let template=templates.includes(r.template)?r.template:templates[i%templates.length];
    if(i&&template===plan?.[i-1]?.template)template=templates.find(t=>t!==template)||'editorial';
    const queries=(Array.isArray(r.queries)?r.queries:[r.query]).filter(q=>typeof q==='string'&&q.trim()).map(q=>q.trim()).slice(0,3);
    while(queries.length<2)queries.push((queries[0]||'historical documentary archival')+' archival photograph');
    const data={...defaultData(template,s,i),...(r.data&&typeof r.data==='object'?r.data:{})};
-   return{...s,headline:validHeadline?h.join(' '):makeHeadline(s.transcript,i),subtitle:String(r.subtitle||s.transcript).replace(/\uFFFD/g,'').slice(0,240),kicker:String(r.kicker||'তথ্যচিত্র'),tone:tones.includes(r.tone)?r.tone:'white',template,queries,userImage:images.includes(r.userImage)?r.userImage:null,data};
+   const subtitle=String(r.subtitle||s.transcript).replace(/\uFFFD/g,'').slice(0,240);
+   return{...s,headline:validHeadline?h.join(' '):makeHeadline(s.transcript,i),subtitle:/[\u0980-\u09FF]/.test(subtitle)?subtitle:s.transcript,kicker:/[\u0980-\u09FF]/.test(String(r.kicker||''))?String(r.kicker):'তথ্যচিত্র',tone:tones.includes(r.tone)?r.tone:'white',template,queries,userImage:images.includes(r.userImage)?r.userImage:null,data};
   });
  }catch(e){log('Text director offline fallback:',e.message);plan=offlinePlan(scenes,images);}
 
@@ -237,7 +238,7 @@ async function main(){
   }
  }else if(downloaded.length){visionUnavailable=true;log('Vision QC skipped: OPENROUTER_API_KEY unavailable');for(const item of downloaded)visionUnavailableIds.add(item.id);}
  if(visionUnavailable){
-  for(const item of downloaded)if(!approved.has(item.id)&&officialArchiveAsset(item.candidate)&&item.actualMetadataPass){approved.add(item.id);log('Trusted official archive fallback accepted after strict metadata QC:',item.id,item.candidate.source);}
+  for(const item of downloaded)if(visionUnavailableIds.has(item.id)&&!approved.has(item.id)&&officialArchiveAsset(item.candidate)&&item.actualMetadataPass){approved.add(item.id);log('Trusted official archive fallback accepted after strict metadata QC:',item.id,item.candidate.source);}
  }
  log('Vision QC counts: pass='+visionPass,'reject='+visionReject,'official archive fallback='+[...approved].filter(id=>{const x=downloaded.find(d=>d.id===id);return x&&officialArchiveAsset(x.candidate);}).length);
 

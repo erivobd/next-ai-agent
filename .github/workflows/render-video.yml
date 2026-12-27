@@ -77,7 +77,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.cache/huggingface/hub
-          key: motionstudio-faster-whisper-base-v1
+          key: motionstudio-faster-whisper-small-v1
       - name: Auto-Director for audio-only ZIPs
         env:
           JOB_ID: ${{ inputs.job_id }}

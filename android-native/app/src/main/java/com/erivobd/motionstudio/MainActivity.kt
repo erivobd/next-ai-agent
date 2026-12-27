@@ -296,6 +296,7 @@ fun MotionStudioApp(activity: MainActivity) {
         val selectedAudioFilename = audioName.ifBlank { "audio.mp3" }
         val selectedDuration = duration
         val selectedAspectRatio = ratio
+        val safeRenderMode = if (renderMode == "motion-explainer") "motion-explainer" else "documentary"
         isRendering = true
         renderProgress = 0
         uploadPercent = 0
@@ -325,7 +326,6 @@ fun MotionStudioApp(activity: MainActivity) {
                     }
                     addUri(selectedAudio, "audio." + audioExt)
                     zip.putNextEntry(ZipEntry("meta.json"))
-                    val safeRenderMode = if (renderMode == "motion-explainer") "motion-explainer" else "documentary"
                     val metaJson = """{"autoDirector":true,"renderMode":"$safeRenderMode","aspectRatio":"$selectedAspectRatio","showCaptions":false,"language":"bn"}"""
                     zip.write(metaJson.toByteArray(Charsets.UTF_8))
                     zip.closeEntry()

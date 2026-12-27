@@ -10,7 +10,7 @@ function run(cmd,args){const r=spawnSync(cmd,args,{encoding:'utf8',maxBuffer:64*
 function walk(dir){if(!fsSync.existsSync(dir))return[];return fsSync.readdirSync(dir,{withFileTypes:true}).flatMap(e=>e.isDirectory()?walk(path.join(dir,e.name)):[path.join(dir,e.name)]);}
 function find(names){return walk(root).find(f=>names.includes(path.basename(f).toLowerCase()))||null;}
 function duration(file){return Number(run('ffprobe',['-v','error','-show_entries','format=duration','-of','default=noprint_wrappers=1:nokey=1',file]).trim());}
-function parseJson(text){const s=String(text||'').replace(/^\x60\x60\x60(?:json)?\\s*/i,'').replace(/\\s*\x60\x60\x60$/,'').trim();if(s.startsWith('[')||s.startsWith('{'))return JSON.parse(s);const a=s.indexOf('['),b=s.lastIndexOf(']');if(a>=0&&b>a)return JSON.parse(s.slice(a,b+1));const x=s.indexOf('{'),y=s.lastIndexOf('}');if(x>=0&&y>x)return JSON.parse(s.slice(x,y+1));throw new Error('Model did not return JSON');}
+function parseJson(text){const s=String(text||'').replace(/^\x60\x60\x60(?:json)?\s*/i,'').replace(/\s*\x60\x60\x60$/,'').trim();if(s.startsWith('[')||s.startsWith('{'))return JSON.parse(s);const a=s.indexOf('['),b=s.lastIndexOf(']');if(a>=0&&b>a)return JSON.parse(s.slice(a,b+1));const x=s.indexOf('{'),y=s.lastIndexOf('}');if(x>=0&&y>x)return JSON.parse(s.slice(x,y+1));throw new Error('Model did not return JSON');}
 let modelCatalog=null;
 async function getModels(vision){
  if(modelCatalog===null){

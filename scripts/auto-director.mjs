@@ -204,7 +204,7 @@ async function main(){
   }
   const allUnique=[...new Map(collected.filter(metadataQc).map(c=>[c.url,c])).values()];
   const sourceOrder=['nasa','wikimedia','archive','loc'],unique=[];
-  for(let offset=0;offset<sourceOrder.length&&unique.length<3;offset++){const source=sourceOrder[(sceneIndex+offset)%sourceOrder.length];const match=allUnique.find(c=>c.source===source&&!unique.includes(c));if(match)unique.push(match)]}
+  for(let offset=0;offset<sourceOrder.length&&unique.length<3;offset++){const source=sourceOrder[(sceneIndex+offset)%sourceOrder.length];const match=allUnique.find(c=>c.source===source&&!unique.includes(c));if(match)unique.push(match);}
   for(const match of allUnique)if(unique.length<3&&!unique.includes(match))unique.push(match);
   for(const c of unique){sourceHits[c.source]=(sourceHits[c.source]||0)+1;const ext=c.kind==='video'?'.mp4':(path.extname(new URL(c.url).pathname)||'.jpg');candidates.push({id:s.id+'-C'+(candidates.filter(x=>x.sceneId===s.id).length+1),sceneId:s.id,candidate:c,file:path.join(root,'.qc',s.id+'-'+candidates.filter(x=>x.sceneId===s.id).length+ext)});}
  }

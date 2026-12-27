@@ -397,8 +397,8 @@ fun MotionStudioApp(activity: MainActivity) {
             if (tab == 0) {
                 ExtendedFloatingActionButton(
                     onClick = {
-                        if (audioUri == null) Toast.makeText(context, "প্রথমে হোম স্ক্রিন থেকে audio.mp3 নির্বাচন করো", Toast.LENGTH_LONG).show()
-                        else if (isRendering) Toast.makeText(context, "একটি রেন্ডার ইতিমধ্যে চলছে", Toast.LENGTH_SHORT).show()
+                        if (isRendering) Toast.makeText(context, "একটি রেন্ডার ইতিমধ্যে চলছে", Toast.LENGTH_SHORT).show()
+                        else if (audioUri == null) picker.launch("audio/*")
                         else autoDirectorImagePicker.launch("image/*")
                     },
                     icon = { Icon(Icons.Rounded.AutoAwesome, contentDescription = null) },

@@ -422,7 +422,7 @@ fun MotionStudioApp(activity: MainActivity) {
                         }
                         Column(Modifier.padding(start = 10.dp)) {
                             Text("MotionStudio", fontWeight = FontWeight.Black, fontSize = 17.sp)
-                            Text("v" + BuildConfig.VERSION_NAME + " • " + selectedStyle.bnName, color = MutedMint, fontSize = 10.sp)
+                            Text("v${BuildConfig.VERSION_NAME} • ${selectedStyle.bnName}", color = MutedMint, fontSize = 10.sp)
                         }
                     }
                 },

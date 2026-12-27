@@ -157,7 +157,7 @@ function sceneGroups(words,dur){
   const spoken=words.filter(w=>((w.start+w.end)/2)>=start&&((w.start+w.end)/2)<end);
   out.push({id:'S'+String(i+1).padStart(2,'0'),start,end,transcript:spoken.map(w=>w.text).join(' ')});
  }
- if(dur>maxCut&&out.some(s=>(s.end-s.start)<minCut-0.002||(s.end-s.start)>maxCut+0.002))throw new Error('Could not satisfy strict 3.5–5.5 second scene pacing');
+ if(dur>=7&&out.some(s=>(s.end-s.start)<minCut-0.002||(s.end-s.start)>maxCut+0.002))throw new Error('Could not satisfy strict 3.5–5.5 second scene pacing');
  return out;
 }
 

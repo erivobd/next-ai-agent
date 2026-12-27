@@ -129,7 +129,8 @@ jobs:
           JOB_ID: ${{ inputs.job_id }}
           STYLE_ID: ${{ inputs.style_id }}
           ASPECT_RATIO: ${{ inputs.aspect_ratio }}
-          RENDER_MODE: ${{ inputs.render_mode }}
+          RENDER_MODE: ${{ inputs.style_mode != '' && inputs.style_mode || inputs.render_mode || 'documentary' }}
+          STYLE_MODE: ${{ inputs.style_mode }}
           OUTPUT_NAME: ${{ inputs.output_name }}
         run: node scripts/render-job.mjs --mode=prepare --job "$JOB_ID" --style "$STYLE_ID" --aspect "$ASPECT_RATIO" --output-name "$OUTPUT_NAME"
       - name: Bundle committed Bengali fonts for all render workers

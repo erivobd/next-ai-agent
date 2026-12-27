@@ -142,15 +142,28 @@ export async function searchNasa(query, limit = 8) {
 }
 
 export async function collectPublicDomainMedia(query, limit = 8) {
-  const groups = await Promise.allSettled([
-    searchWikimedia(query, limit), searchInternetArchive(query, limit),
-    searchLibraryOfCongress(query, limit), searchNasa(query, limit),
-  ]);
-  const results = groups.flatMap((group) => group.status === 'fulfilled' ? group.value : []);
-  const seen = new Set();
-  return results.filter((item) => {
-    const key = item.url; if (!key || seen.has(key)) return false; seen.add(key); return true;
-  }).slice(0, limit * 4);
+  const sources = [
+    ['wikimedia', () => searchWikimedia(query, limit)],
+    ['archive', () => searchInternetArchive(query, limit)],
+    ['loc', () => searchLibraryOfCongress(query, limit)],
+    ['nasa', () => searchNasa(query, limit)],
+  ];
+  const settled = await Promise.all(sources.map(async ([name, search]) => {
+    try { return [name, await search()]; }
+    catch (error) { console.warn('[' + name + '] ' + error.message); return [name, []]; }
+  }));
+  const buckets = new Map(settled.map(([name, items]) => [name, items]));
+  const seen = new Set(), results = [];
+  const maxPerSource = Math.max(1, Number(limit) || 1);
+  for (let index = 0; index < maxPerSource * 2; index++) {
+    for (const [name] of sources) {
+      const item = (buckets.get(name) || [])[index];
+      if (!item || !item.url || seen.has(item.url)) continue;
+      seen.add(item.url);
+      results.push(item);
+    }
+  }
+  return results.slice(0, Math.max(4, maxPerSource * 4));
 }
 
 export async function downloadCandidate(candidate, outputFile, { trimVideo = true } = {}) {

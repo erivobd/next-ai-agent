@@ -315,7 +315,7 @@ function mergeChunks(props) {
           for(let tick=0;tick<tickCount;tick++)events.push({time:scene.start+.34+tick*.16,kind:'ding',level:-17});
         }
         if(template==='explainer-reviews'){
-          for(let card=0;card<3;card++)events.push({time:scene.start+.42+card*.24,kind:'ding',level:-17});
+          for(let star=0;star<5;star++)events.push({time:scene.start+.38+star*.12,kind:'ding',level:-18});
         }
         if(template==='explainer-reject')events.push({time:scene.start+.25,kind:'thud',level:-14});
         if(template==='explainer-trophy')events.push({time:scene.start+.52,kind:'chime',level:-16});

@@ -33,6 +33,14 @@ on:
         required: false
         default: false
         type: boolean
+      render_mode:
+        description: 'Auto-Director render mode'
+        required: false
+        default: 'documentary'
+        type: choice
+        options:
+          - 'documentary'
+          - 'motion-explainer'
       aspect_ratio:
         description: 'Video format (9:16 or 16:9)'
         required: true

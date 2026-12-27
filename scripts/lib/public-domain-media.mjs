@@ -123,7 +123,7 @@ export async function searchNasa(query, limit = 8) {
       let mediaUrl = '', width = 1600, height = 900;
       try {
         const assets = await getJson(item.href);
-        const hrefs = (assets || []).filter((href) => typeof href === 'string');
+        const hrefs = (assets.collection?.items || []).map((entry) => entry.href).filter((href) => typeof href === 'string');
         const matching = kind === 'video' ? hrefs.filter((href) => /\.mp4(?:$|\?)/i.test(href)) : hrefs.filter((href) => /\.(jpg|jpeg|png|tif|tiff)(?:$|\?)/i.test(href));
         mediaUrl = matching.find((href) => /~orig/i.test(href)) || matching.find((href) => /~large|~medium/i.test(href)) || matching[0] || '';
       } catch { mediaUrl = ''; }

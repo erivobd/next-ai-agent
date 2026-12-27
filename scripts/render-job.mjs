@@ -310,9 +310,7 @@ function mergeChunks(props) {
       }
       if(template==='typewriter-card'||template==='newspaper-highlight'){
         const headline=String(scene.title||scene.headline||'');
-        const clicks=Math.min(28,Math.max(8,headline.length));
-        const revealDuration=2.1;
-        for(let k=0;k<clicks;k++)events.push({time:scene.start+.12+k*(revealDuration/clicks),kind:'key',level:-18});
+        events.push({time:scene.start+.12,kind:'typing',level:-18,duration:Math.min(2.4,Math.max(1.1,headline.length*.075))});
       }
       if(['stamp-debunk','timeline-counter','comparison-bars'].includes(template))events.push({time:scene.start+.18,kind:'thud',level:-14});
     }
@@ -326,11 +324,11 @@ function mergeChunks(props) {
   if(bgmIndex>=0) mixInputs.push(voiceIndex>=0?'[ducked]':'[bgmbase]');
 
   for(let i=0;i<events.length;i++){
-    const ev=events[i],duration=ev.kind==='thud'?0.62:ev.kind==='key'?0.045:ev.kind==='light-leak'?0.72:0.48;
+    const ev=events[i],duration=ev.kind==='thud'?0.62:ev.kind==='typing'?(ev.duration||2.1):ev.kind==='light-leak'?0.72:0.48;
     const amplitude=Math.pow(10,(Number(ev.level??(ev.kind==='thud'?-14:ev.kind==='light-leak'?-18:ev.kind==='key'?-18:-16)))/20);
     let source;
     if(ev.kind==='thud')source='sine=frequency=68:sample_rate=48000:duration='+duration+',volume='+amplitude.toFixed(5)+',afade=t=out:st=0.12:d=0.5';
-    else if(ev.kind==='key')source='anoisesrc=color=white:sample_rate=48000:amplitude='+amplitude.toFixed(5)+':duration='+duration+',highpass=f=1800,lowpass=f=7200,afade=t=out:st=0.008:d=0.037';
+    else if(ev.kind==='typing')source='anoisesrc=color=white:sample_rate=48000:amplitude=1:duration='+duration+',highpass=f=1800,lowpass=f=7200,volume=\'if(lt(mod(t*13,1),0.035),'+amplitude.toFixed(5)+',0)\',afade=t=out:st='+Math.max(0,duration-.18).toFixed(3)+':d=0.18';
     else if(ev.kind==='light-leak')source='anoisesrc=color=pink:sample_rate=48000:amplitude='+amplitude.toFixed(5)+':duration='+duration+',lowpass=f=1200,afade=t=in:d=0.16,afade=t=out:st=0.28:d=0.42';
     else source='anoisesrc=color=pink:sample_rate=48000:amplitude='+amplitude.toFixed(5)+':duration='+duration+',highpass=f=260,lowpass=f=4800,afade=t=in:d=0.035,afade=t=out:st=0.14:d=0.34';
     args.push('-f','lavfi','-i',source);

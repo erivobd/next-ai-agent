@@ -212,10 +212,10 @@ function makeHeadline(value,index){
 
 const EXPLAINER_TEMPLATES=['explainer-hero','explainer-checklist','explainer-comparison-bars','explainer-hub-spoke','explainer-layers','explainer-gauge','explainer-reviews','explainer-versus','explainer-reject','explainer-trophy'];
 function explainerHeadline(value, transcript, index){
- const source=String(value||'').replace(/[^\\u0980-\\u09FF\\u09E6-\\u09EFA-Za-z0-9% -]/g,' ').trim().split(/\\s+/).filter(Boolean).slice(0,4);
+ const source=String(value||'').replace(/[^\u0980-\u09FF\u09E6-\u09EF A-Za-z0-9% -]/g,' ').trim().split(/\s+/).filter(Boolean).slice(0,4);
  const grounded=source.length>=2&&source.every(word=>String(transcript||'').toLowerCase().includes(word.toLowerCase()));
  if(grounded)return source.join(' ');
- const words=String(transcript||'').replace(/\\uFFFD/g,'').trim().split(/\\s+/).filter(Boolean).slice(0,4);
+ const words=String(transcript||'').replace(/\uFFFD/g,'').trim().split(/\s+/).filter(Boolean).slice(0,4);
  return words.length>=2?words.join(' '):['মূল বিষয়টি বুঝুন','গুরুত্বপূর্ণ তথ্য','ঘটনার সহজ ব্যাখ্যা'][index%3];
 }
 async function planExplainerScenes(scenes){
@@ -331,11 +331,11 @@ async function main(){
    const h=String(r.headline||'').trim().replace(/\uFFFD/g,'').split(/\s+/).filter(w=>/^[\u0980-\u09FF\u09E6-\u09EF.,!?।-]+$/.test(w));
    const validHeadline=h.length>=3&&h.length<=6&&safeSceneData(h.join(' '),s.transcript)!==undefined;
    let template='documentary-footage';
-   if(i&&template===plan?.[i-1]?.template)template=templates.find(t=>t!==template)||'editorial';
    const evidenceDigits=s.transcript.replace(/[০-৯]/g,d=>'০১২৩৪৫৬৭৮৯'.indexOf(d)).replace(/[,٬]/g,'');
    const modelQueries=(Array.isArray(r.queries)?r.queries:[r.query]).filter(q=>typeof q==='string'&&q.trim()&&/[A-Za-z]/.test(q)&&!/[\u0980-\u09FF]/.test(q)&&((q.match(/\d+/g)||[]).every(n=>evidenceDigits.includes(n)))).map(q=>q.trim());
    const fallback=fallbackQueries(s.transcript);
    const queries=[...new Set([fallback[0],...modelQueries,...fallback.slice(1)].map(sanitizeArchiveQuery).filter(Boolean))].slice(0,3);
+  if(!queries.length)queries.push('historic event','scientific discovery');
    const data={headline:validHeadline?h.join(' '):makeHeadline(s.transcript,i)};
    if(template==='globe-map'){const locations=extractLocations(s.transcript);if(locations.length<2)template='newspaper-highlight';else{data.from=locations[0];data.to=locations[1];}}
    if(template==='dot-matrix'&&!Number.isFinite(Number(data.total)))template='newspaper-highlight';
@@ -347,9 +347,9 @@ async function main(){
   });
  }catch(e){log('Text director offline fallback:',e.message);plan=offlinePlan(scenes,images).map(s=>({...s,template:'documentary-footage',data:{headline:s.headline}}));}
 
- const targetMediaScenes=Math.ceil(plan.length*0.65);
- log('Planned visual mix:',targetMediaScenes,'archival-media target scenes;',plan.length-targetMediaScenes,'motion-graphics target scenes.');
- const candidates=[],sourceHits={nasa:0,wikimedia:0,archive:0,loc:0};
+ const targetMediaScenes=plan.length;
+ log('Documentary-only footage target:',targetMediaScenes,'scenes; motion graphics disabled.');
+ const candidates=[],sourceHits={nasa:0,wikimedia:0,archive:0,loc:0,user:0};
  for(const [sceneIndex,s] of plan.entries()){
   if(sceneIndex>=targetMediaScenes)continue;
   const collected=[];

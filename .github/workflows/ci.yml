@@ -42,6 +42,9 @@ jobs:
       - name: Validate Auto-Director JavaScript and workflow YAML
         run: |
           node --check scripts/auto-director.mjs
+          node --check scripts/lib/openrouter-auth.mjs
+          node --check scripts/verify-openrouter-auth.mjs
+          node scripts/verify-openrouter-auth.mjs
           node --check scripts/render-job.mjs
           node --check scripts/lib/public-domain-media.mjs
           ruby -e 'require "yaml"; YAML.load_file(".github/workflows/render-video.yml"); YAML.load_file(".github/workflows/ci.yml"); puts "Workflow YAML parsed successfully"'

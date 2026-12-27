@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { collectPublicDomainMedia, downloadCandidate } from './lib/public-domain-media.mjs';
+import { OPENROUTER_CHAT_URL, OPENROUTER_MODELS_URL, openRouterHeaders, sanitizeOpenRouterKey } from './lib/openrouter-auth.mjs';
 
 const UA='MotionStudio-AutoDirector/1.0 (https://github.com/erivobd/next-ai-agent)';
 const root=path.resolve(process.env.JOB_DIR||process.argv[2]||'jobs/auto-direct');
@@ -12,10 +13,8 @@ const scriptDir=path.dirname(fileURLToPath(import.meta.url));
 const templates=['editorial','parallax-depth','globe-map','newspaper-highlight','detective-board','timeline-counter','before-after','dot-matrix','comparison-bars','stamp-debunk'];
 const dataTemplates=['globe-map','newspaper-highlight','comparison-bars','timeline-counter','dot-matrix'];
 const tones=['white','gold','crimson'];
-function sanitizeOpenRouterKey(value){let clean=String(value??'').replace(/[\r\n]/g,'').trim();clean=clean.replace(/^['"]+|['"]+$/g,'').trim();clean=clean.replace(/^Bearer\s+/i,'').trim();return clean.replace(/^['"]+|['"]+$/g,'').trim();}
+
 const key=sanitizeOpenRouterKey(process.env.OPENROUTER_API_KEY);
-const OPENROUTER_CHAT_URL='https://openrouter.ai/api/v1/chat/completions';
-const OPENROUTER_MODELS_URL='https://openrouter.ai/api/v1/models';
 const log=(...v)=>console.log('[auto-director]',...v);
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const BLOCKED_MEDIA=/\b(logo|icon|watermark|promo|commercial|interview|talk[\s-]?show|title[\s-]?card)\b/i;
@@ -38,7 +37,7 @@ function parseJson(text){const s=String(text||'').replace(/^\x60\x60\x60(?:json)
 let modelCatalog=null,modelCatalogAvailable=false;
 async function getModels(vision){
  if(modelCatalog===null){
-  try{const r=await fetch(OPENROUTER_MODELS_URL,{redirect:'error',headers:{'Authorization':'Bearer '+key,'User-Agent':UA},signal:AbortSignal.timeout(20000)});log('OpenRouter model catalog HTTP '+r.status);if(!r.ok)throw new Error('models endpoint HTTP '+r.status);const j=await r.json();modelCatalog=Array.isArray(j.data)?j.data:[];modelCatalogAvailable=true;}
+  try{const r=await fetch(OPENROUTER_MODELS_URL,{redirect:'error',headers:openRouterHeaders(key,{'User-Agent':UA}),signal:AbortSignal.timeout(20000)});log('OpenRouter model catalog HTTP '+r.status);if(!r.ok)throw new Error('models endpoint HTTP '+r.status);const j=await r.json();modelCatalog=Array.isArray(j.data)?j.data:[];modelCatalogAvailable=true;}
   catch(e){log('OpenRouter model catalog unavailable:',e.message);modelCatalog=[];}
  }
  const free=m=>String(m.id||'').endsWith(':free')||(Number(m.pricing?.prompt)===0&&Number(m.pricing?.completion)===0);
@@ -70,7 +69,7 @@ async function router(messages,vision=false,label='scene-planning'){
  for(const model of models){
   for(let attempt=0;attempt<3;attempt++){
    try{
-    const r=await fetch(OPENROUTER_CHAT_URL,{method:'POST',redirect:'error',headers:{'Authorization':'Bearer '+key,'Content-Type':'application/json','HTTP-Referer':'https://github.com/erivobd/next-ai-agent','X-Title':'MotionStudio Auto-Director','User-Agent':UA},body:JSON.stringify({model,temperature:0.2,max_tokens:7000,messages}),signal:AbortSignal.timeout(90000)});
+    const r=await fetch(OPENROUTER_CHAT_URL,{method:'POST',redirect:'error',headers:openRouterHeaders(key,{'Content-Type':'application/json','HTTP-Referer':'https://github.com/erivobd/next-ai-agent','X-Title':'MotionStudio Auto-Director','User-Agent':UA}),body:JSON.stringify({model,temperature:0.2,max_tokens:7000,messages}),signal:AbortSignal.timeout(90000)});
     log('OpenRouter',label,'model='+model,'HTTP '+r.status);
     if(r.status===429||r.status===503||r.status>=500)throw Object.assign(new Error('OpenRouter HTTP '+r.status),{retry:true,status:r.status});
     if(!r.ok)throw Object.assign(new Error('OpenRouter HTTP '+r.status+' '+(await r.text()).slice(0,300)),{status:r.status});

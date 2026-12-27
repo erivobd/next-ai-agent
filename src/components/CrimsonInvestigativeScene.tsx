@@ -56,7 +56,7 @@ export const CrimsonInvestigativeScene: React.FC<Props> = ({templateId,data,medi
     <div style={{fontSize:titleSize*.95,fontWeight:950,lineHeight:1.2,textShadow:'0 4px 22px #000'}}>{title}</div>
    </div>}
    {templateId==='crimson-alert-popup'&&<Glass>
-    <div style={{display:'flex',alignItems:'center',gap:'3%',background:'linear-gradient(90deg,#991B1B,#DC2626)',margin:'-5.5% -6% 6%',padding:'3.5% 6%',fontSize:bodySize*.78,fontWeight:950,letterSpacing:'.08em'}}><span style={{fontSize:bodySize*1.25}}>⚠</span>SYSTEM ALERT</div>
+    <div style={{display:'flex',alignItems:'center',gap:'3%',background:'linear-gradient(90deg,#991B1B,#DC2626)',margin:'-5.5% -6% 6%',padding:'3.5% 6%',fontSize:bodySize*.78,fontWeight:950,letterSpacing:'.08em'}}><span style={{display:"inline-flex",alignItems:"center"}}><svg viewBox="0 0 32 32" width={bodySize*1.35} height={bodySize*1.35}><path d="M16 3 29 27H3Z" fill="none" stroke="#FFF" strokeWidth="2.8" strokeLinejoin="round"/><path d="M16 10v8m0 4v.5" stroke="#FFF" strokeWidth="3" strokeLinecap="round"/></svg></span>SYSTEM ALERT</div>
     <div style={{fontSize:titleSize*.70,fontWeight:950,marginBottom:'3%'}}>{title}</div>
     <div style={{color:'#FECACA',fontSize:bodySize*.82,lineHeight:1.4,marginBottom:'7%'}}>{txt(data.body,items[0]||headline)}</div>
     <div style={{display:'flex',justifyContent:'flex-end'}}><div style={{background:'#DC2626',padding:'2.6% 7%',borderRadius:12,fontSize:bodySize*.78,fontWeight:950,transform:'scale('+(1-.08*Math.sin(frame/5))+')',boxShadow:'0 0 25px rgba(220,38,38,.55)'}}>{txt(data.cta,'বিস্তারিত দেখুন')}</div></div>

@@ -416,7 +416,7 @@ async function main(){
   const sceneApproved=downloaded.filter(x=>x.sceneId===s.id&&approved.has(x.id));
   const selected=sceneApproved.find(x=>x.candidate.source==='user')||sceneApproved[0];
   if(!selected)throw new Error('Documentary scene '+s.id+' has no Vision-QC-approved HD footage/photo. Graphic-card fallback is forbidden; add a suitable user image or retry archive discovery.');
-  const ext=selected.candidate.kind==='video'?'.mp4':(path.extname(selected.file)||'.jpg');
+  const ext=selected.candidate.kind==='video'?'.mp4':(selected.candidate.localPath?(path.extname(selected.candidate.localPath)||'.jpg'):(path.extname(selected.file)||'.jpg'));
   const target=path.join(mediaDir,s.id+ext);
   if(selected.candidate.kind==='video'){
    run('ffmpeg',['-hide_banner','-loglevel','error','-y','-i',selected.file,'-an','-c:v','libx264','-preset','veryfast','-pix_fmt','yuv420p','-movflags','+faststart',target]);

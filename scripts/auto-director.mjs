@@ -393,7 +393,7 @@ async function main(){
   plan=scenes.map((s,i)=>{
    const r=rows.find(x=>x.id===s.id)||rows[i]||{};
    const h=String(r.headline||'').trim().replace(/\uFFFD/g,'').split(/\s+/).filter(w=>/^[\u0980-\u09FF\u09E6-\u09EF.,!?।-]+$/.test(w));
-   const validHeadline=h.length>=3&&h.length<=6&&safeSceneData(h.join(' '),s.transcript)!==undefined;
+   const validHeadline=h.length>=3&&h.length<=6&&Boolean(groundedPhrase(h.join(' '),s.transcript,3,6));
    let template='documentary-footage';
    const evidenceDigits=s.transcript.replace(/[০-৯]/g,d=>'০১২৩৪৫৬৭৮৯'.indexOf(d)).replace(/[,٬]/g,'');
    const modelQueries=(Array.isArray(r.queries)?r.queries:[r.query]).filter(q=>typeof q==='string'&&q.trim()&&/[A-Za-z]/.test(q)&&!/[\u0980-\u09FF]/.test(q)&&((q.match(/\d+/g)||[]).every(n=>evidenceDigits.includes(n)))).map(q=>q.trim());

@@ -86,7 +86,18 @@ jobs:
         run: |
           set -euo pipefail
           JOB_DIR="jobs/$JOB_ID"
-          HAS_AUDIO="$(find "$JOB_DIR" -type f | grep -Ei '/audio\.(mp3|wav|m4a|ogg)        id: prepare
+          if [ "$AUTO_DIRECT" = "true" ] || { find "$JOB_DIR" -type f \( -iname 'audio.mp3' -o -iname 'audio.wav' -o -iname 'audio.m4a' -o -iname 'audio.ogg' \) -print -quit | grep -q . && ! find "$JOB_DIR" -type f -iname 'loom.txt' -print -quit | grep -q .; }; then
+            if ! find "$JOB_DIR" -type f \( -iname 'audio.mp3' -o -iname 'audio.wav' -o -iname 'audio.m4a' -o -iname 'audio.ogg' \) -print -quit | grep -q .; then echo 'Auto-Director requires audio.mp3.'; exit 1; fi
+            python3 -m venv .venv-autodirect
+            . .venv-autodirect/bin/activate
+            python -m pip install --disable-pip-version-check --no-warn-script-location faster-whisper
+            node scripts/auto-director.mjs "$JOB_DIR"
+            test -s "$JOB_DIR/loom.txt"
+            test -s "$JOB_DIR/meta.json"
+          else
+            echo 'Full project detected; preserving existing loom/meta render path.'
+          fi
+        id: prepare
         env:
           JOB_ID: ${{ inputs.job_id }}
           STYLE_ID: ${{ inputs.style_id }}

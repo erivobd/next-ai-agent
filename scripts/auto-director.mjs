@@ -248,9 +248,11 @@ async function main(){
   });
  }catch(e){log('Text director offline fallback:',e.message);plan=offlinePlan(scenes,images);}
 
+ const targetMediaScenes=Math.ceil(plan.length*0.6);
+ log('Planned visual mix:',targetMediaScenes,'archival-media target scenes;',plan.length-targetMediaScenes,'motion-graphics target scenes.');
  const candidates=[],sourceHits={nasa:0,wikimedia:0,archive:0,loc:0};
  for(const [sceneIndex,s] of plan.entries()){
-  if(s.userImage)continue;
+  if(s.userImage||sceneIndex>=targetMediaScenes)continue;
   const collected=[];
   for(const query of s.queries.slice(0,3)){
    try{const found=await collectPublicDomainMedia(query,4);collected.push(...found);}

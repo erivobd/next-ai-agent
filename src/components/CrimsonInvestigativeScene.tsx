@@ -56,7 +56,7 @@ export const CrimsonInvestigativeScene: React.FC<Props> = ({templateId,data,medi
     <div style={{fontSize:titleSize*.70,fontWeight:950,marginBottom:'3%'}}>{title}</div>
     <div style={{color:'#FECACA',fontSize:bodySize*.82,lineHeight:1.4,marginBottom:'7%'}}>{txt(data.body,items[0]||headline)}</div>
     <div style={{display:'flex',justifyContent:'flex-end'}}><div style={{background:'#DC2626',padding:'2.6% 7%',borderRadius:12,fontSize:bodySize*.78,fontWeight:950,transform:'scale('+(1-.08*Math.sin(frame/5))+')',boxShadow:'0 0 25px rgba(220,38,38,.55)'}}>{txt(data.cta,'বিস্তারিত দেখুন')}</div></div>
-    <div style={{position:'absolute',right:(18+36*reveal(12))+'%',bottom:(18+25*reveal(12))+'%',fontSize:unit*.07,filter:'drop-shadow(0 2px 3px #000)',transform:'rotate(-18deg) translate('+(1-reveal(12))*70+'px,'+(1-reveal(12))*60+'px)'}}>↖</div>
+    <svg viewBox="0 0 36 48" width={unit*.065} height={unit*.085} style={{position:'absolute',right:(18+36*reveal(12))+'%',bottom:(18+25*reveal(12))+'%',filter:'drop-shadow(0 2px 3px #000)',transform:'translate('+(1-reveal(12))*70+'px,'+(1-reveal(12))*60+'px)'}}><path d="M3 2 L3 37 L12 28 L20 45 L27 42 L19 25 L32 24 Z" fill="#FFFFFF" stroke="#111827" strokeWidth="2.5" strokeLinejoin="round"/></svg>
    </Glass>}
    {templateId==='crimson-toggle-switches'&&<Glass>
     <div style={{fontSize:titleSize*.72,fontWeight:950,marginBottom:'5%'}}>{title}</div>
@@ -91,6 +91,5 @@ export const CrimsonInvestigativeScene: React.FC<Props> = ({templateId,data,medi
     <div style={{fontFamily:'serif',fontSize:bodySize*.68,lineHeight:1.45,borderTop:'1px solid #9B8F80',paddingTop:'4%'}}>{txt(data.body,items[0]||headline)}</div>
    </div>}
   </div>
-  <div style={{position:'absolute',left:pad,right:pad,bottom:'5%',display:'flex',justifyContent:'space-between',color:'rgba(254,202,202,.55)',fontSize:bodySize*.48,letterSpacing:'.15em',fontWeight:900}}><span>CASE FILE / {txt(data.caseId,'01')}</span><span style={{color:'#F59E0B'}}>●</span></div>
  </AbsoluteFill>;
 };

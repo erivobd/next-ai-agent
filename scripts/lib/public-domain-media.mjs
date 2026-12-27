@@ -131,7 +131,7 @@ export async function searchNasa(query, limit = 8) {
           mediaUrl = matching.find((href) => /~orig/i.test(href)) || matching.find((href) => /~large|~medium|hd/i.test(href)) || matching[0] || '';
         } catch (error) { console.warn('[nasa assets] ' + error.message); }
         if (!mediaUrl) continue;
-        if (meta.photographer && !/NASA|JPL|USGS|public domain/i.test(meta.photographer)) continue;
+        // NASA credits may name an individual astronaut or photographer; that is not a copyright signal. The official NASA API + explicit rights metadata are the gate.
         const copyright = String(meta.copyright || meta.rights || '').toLowerCase();
         if (copyright && !/(public domain|no copyright)/i.test(copyright)) continue;
         const candidate = { source:'nasa', title:cleanTitle(meta.title), url:mediaUrl, kind:mediaType,

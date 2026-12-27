@@ -322,7 +322,7 @@ async function main(){
  let plan;
  try{
   const compact=scenes.map(s=>({id:s.id,start:s.start,end:s.end,text:s.transcript}));
-  const prompt='You are a careful Bengali documentary editor and archival footage researcher. The supplied SRT/transcript is authoritative: do not correct, translate, paraphrase, or alter it. Never infer a year or statistic; every date and number in visual data must appear in the supplied transcript. Return strict JSON {"scenes":[{"id":"","headline":"3-6 natural Bengali words, Bengali Unicode only","subtitle":"one short natural Bengali sentence","kicker":"short Bengali label","tone":"white|gold|crimson","template":"one from '+templates.join(', ')+'","queries":["specific English archival search query 1","specific English archival search query 2","specific English archival search query 3"],"mediaType":"wikimedia|archive|loc|nasa","userImage":null,"data":{}}]}. Preserve IDs and exact order. Make all headlines/subtitles natural, concise Bengali; never put English in headline. Queries must be concrete English visual subjects, people, places, events, years, spacecraft or objects, not generic terms. Generate 2-3 different queries per scene. Rotate templates with no consecutive duplicate. Target verified real archive imagery for 60–70% of scenes; rotate split-3, typewriter-card, newspaper-highlight, timeline-counter, comparison-bars and stamp-debunk for the remaining 30–40%. Every downloaded candidate must pass visual QC. Populate numeric data for dot-matrix (highlightedCount and totalCount), comparison-bars (topValue,bottomValue,topLabel,bottomLabel), timeline-counter (year/value and events), and globe-map (from,to and points). Never invent unsupported precise statistics: use contextual counts or date markers and clearly label illustrative values. User image filenames: '+JSON.stringify(images)+' Timed Bengali transcript: '+JSON.stringify(compact);
+  const prompt='You are a strict documentary footage editor. The supplied SRT is the only factual source. Return strict JSON {"scenes":[{"id":"","headline":"3-6 Bengali words","subtitle":"short Bengali editorial phrase","kicker":"short Bengali label","queries":["2-3 word English search query","2-3 word English search query","2-3 word English search query"],"userImage":null}]}. Preserve IDs and order. Every scene must use verified copyright-free HD video footage or HD photos from NASA, Wikimedia Commons, Internet Archive, Library of Congress, or an exact user-uploaded image filename. Never plan motion graphics, cards, maps, timelines, comparisons, title cards, or vector graphics. Queries must be concrete English visual subjects of 2-3 words only. Headlines must be 3-6 Bengali words grounded in the scene transcript. Return userImage only when its exact filename is listed. Every scene needs a real visual and mandatory Vision QC. Timed Bengali transcript: '+JSON.stringify(compact);
   const answer=parseJson(await router([{role:'system',content:'Return valid JSON only. All Bengali text must be UTF-8 Bengali script.'},{role:'user',content:prompt}],false,'scene-planning'));
   const rows=Array.isArray(answer)?answer:answer.scenes;
   if(!Array.isArray(rows))throw new Error('No scenes array');
@@ -330,28 +330,28 @@ async function main(){
    const r=rows.find(x=>x.id===s.id)||rows[i]||{};
    const h=String(r.headline||'').trim().replace(/\uFFFD/g,'').split(/\s+/).filter(w=>/^[\u0980-\u09FF\u09E6-\u09EF.,!?।-]+$/.test(w));
    const validHeadline=h.length>=3&&h.length<=6&&safeSceneData(h.join(' '),s.transcript)!==undefined;
-   let template=templates.includes(r.template)?r.template:templates[i%templates.length];
+   let template='documentary-footage';
    if(i&&template===plan?.[i-1]?.template)template=templates.find(t=>t!==template)||'editorial';
    const evidenceDigits=s.transcript.replace(/[০-৯]/g,d=>'০১২৩৪৫৬৭৮৯'.indexOf(d)).replace(/[,٬]/g,'');
    const modelQueries=(Array.isArray(r.queries)?r.queries:[r.query]).filter(q=>typeof q==='string'&&q.trim()&&/[A-Za-z]/.test(q)&&!/[\u0980-\u09FF]/.test(q)&&((q.match(/\d+/g)||[]).every(n=>evidenceDigits.includes(n)))).map(q=>q.trim());
    const fallback=fallbackQueries(s.transcript);
    const queries=[...new Set([fallback[0],...modelQueries,...fallback.slice(1)].map(sanitizeArchiveQuery).filter(Boolean))].slice(0,3);
-   const data=safeSceneData({...defaultData(template,s,i),...(r.data&&typeof r.data==='object'?r.data:{})},s.transcript);
+   const data={headline:validHeadline?h.join(' '):makeHeadline(s.transcript,i)};
    if(template==='globe-map'){const locations=extractLocations(s.transcript);if(locations.length<2)template='newspaper-highlight';else{data.from=locations[0];data.to=locations[1];}}
    if(template==='dot-matrix'&&!Number.isFinite(Number(data.total)))template='newspaper-highlight';
    const subtitleCandidate=String(r.subtitle||s.transcript).replace(/\uFFFD/g,'').replace(/[A-Za-z][A-Za-z0-9 .'-]*/g,' ').replace(/[0-9]/g,d=>'০১২৩৪৫৬৭৮৯'[Number(d)]).replace(/\s+/g,' ').trim().slice(0,240);
    const subtitle=safeSceneData(subtitleCandidate,s.transcript)||s.transcript;
    const kickerCandidate=String(r.kicker||'').replace(/[A-Za-z][A-Za-z0-9 .'-]*/g,' ').trim();
    const kicker=safeSceneData(kickerCandidate,s.transcript)||'তথ্যচিত্র';
-   return{...s,headline:validHeadline?h.join(' '):makeHeadline(s.transcript,i),subtitle:/[\u0980-\u09FF]/.test(subtitle)?subtitle:s.transcript,kicker:/[\u0980-\u09FF]/.test(kicker)?kicker:'তথ্যচিত্র',tone:tones.includes(r.tone)?r.tone:'white',template,queries,userImage:images.includes(r.userImage)?r.userImage:null,data};
+   return{...s,headline:validHeadline?h.join(' '):makeHeadline(s.transcript,i),subtitle:/[\u0980-\u09FF]/.test(subtitle)?subtitle:s.transcript,kicker:/[\u0980-\u09FF]/.test(kicker)?kicker:'তথ্যচিত্র',tone:'white',template,queries:queries.map(q=>q.split(/\s+/).slice(0,3).join(' ')).filter(q=>q.split(/\s+/).length>=2),userImage:images.includes(r.userImage)?r.userImage:null,data};
   });
- }catch(e){log('Text director offline fallback:',e.message);plan=offlinePlan(scenes,images);}
+ }catch(e){log('Text director offline fallback:',e.message);plan=offlinePlan(scenes,images).map(s=>({...s,template:'documentary-footage',data:{headline:s.headline}}));}
 
  const targetMediaScenes=Math.ceil(plan.length*0.65);
  log('Planned visual mix:',targetMediaScenes,'archival-media target scenes;',plan.length-targetMediaScenes,'motion-graphics target scenes.');
  const candidates=[],sourceHits={nasa:0,wikimedia:0,archive:0,loc:0};
  for(const [sceneIndex,s] of plan.entries()){
-  if(s.userImage||sceneIndex>=targetMediaScenes)continue;
+  if(sceneIndex>=targetMediaScenes)continue;
   const collected=[];
   for(const query of s.queries.slice(0,3)){
    try{const found=await collectPublicDomainMedia(query,4);collected.push(...found);}

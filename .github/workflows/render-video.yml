@@ -41,6 +41,7 @@ on:
         options:
           - 'documentary'
           - 'crimson_investigative'
+          - 'motion_explainer'
           - 'motion-explainer'
       style_mode:
         description: 'Optional compatibility alias for render_mode'

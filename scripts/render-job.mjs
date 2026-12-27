@@ -95,7 +95,7 @@ if (metaPath && fs.existsSync(metaPath)) {
         ]) {
           if (value !== undefined) rebuilt.push('@' + directive + ' ' + String(value));
         }
-        if (scene.data !== undefined) rebuilt.push('@DATA ' + (typeof scene.data === 'string' ? scene.data : JSON.stringify(scene.data)));
+        if (scene.data !== undefined) { const sceneData = typeof scene.data === 'object' && scene.data ? { ...scene.data } : scene.data; if (sceneData && typeof sceneData === 'object') { if (scene.transition !== undefined) sceneData.transition = scene.transition; if (scene.sfx !== undefined) sceneData.sfx = scene.sfx; } rebuilt.push('@DATA ' + (typeof sceneData === 'string' ? sceneData : JSON.stringify(sceneData))); }
       }
       rawLoom = rebuilt.join('\n');
     }
@@ -139,7 +139,8 @@ for (const line of lines) {
 }
 const maxSceneEndSec = scenes.reduce((max, scene) => Math.max(max, scene.end || 0), 0);
 
-const renderMode = ['documentary','motion-explainer'].includes(process.env.RENDER_MODE) ? process.env.RENDER_MODE : (metaConfig.renderMode === 'motion-explainer' ? 'motion-explainer' : (metaConfig.renderMode === 'documentary' ? 'documentary' : 'standard'));
+const requestedRenderMode = String(process.env.RENDER_MODE || process.env.STYLE_MODE || metaConfig.renderMode || metaConfig.styleMode || 'standard').trim();
+const renderMode = requestedRenderMode === 'motion_explainer' ? 'motion-explainer' : requestedRenderMode === 'crimson-investigative' ? 'crimson_investigative' : ['documentary','motion-explainer','crimson_investigative'].includes(requestedRenderMode) ? requestedRenderMode : 'standard';
 const fps = metaConfig.fps === 24 ? 24 : 30;
 const enableSfx = metaConfig.enableSfx !== false;
 const publicDir = path.resolve('public');
@@ -171,11 +172,31 @@ function emitOutput(key,value) {
   if(process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT,line+'\n');
   else console.log(line);
 }
+
+function generateCrimsonSfx() {
+  const sfxDir = path.join(preparedDir, 'sfx');
+  fs.rmSync(sfxDir, { recursive: true, force: true });
+  fs.mkdirSync(sfxDir, { recursive: true });
+  const generate = (name, sources, graph) => {
+    const output = path.join(sfxDir, name + '.wav');
+    const args = ['-hide_banner','-loglevel','error','-y'];
+    for (const source of sources) args.push('-f','lavfi','-i',source);
+    args.push('-filter_complex',graph,'-map','[out]','-ac','2','-ar','48000','-c:a','pcm_s16le',output);
+    execFileSync('ffmpeg', args, { stdio: 'inherit' });
+    if (!fs.existsSync(output) || fs.statSync(output).size < 1024) throw new Error('Crimson SFX generation failed: ' + name);
+  };
+  generate('glitch',['anoisesrc=color=white:sample_rate=48000:amplitude=0.55:duration=0.18:seed=41','sine=frequency=72:sample_rate=48000:duration=0.18'],'[0:a]highpass=f=900,lowpass=f=7800,afade=t=in:d=0.004,afade=t=out:st=0.105:d=0.075[n];[1:a]lowpass=f=150,volume=0.8,afade=t=out:st=0.07:d=0.11[t];[n][t]amix=inputs=2:normalize=0,alimiter=limit=0.92[out]');
+  generate('click',['sine=frequency=1850:sample_rate=48000:duration=0.06','sine=frequency=420:sample_rate=48000:duration=0.06'],'[0:a]volume=0.65,afade=t=in:d=0.001,afade=t=out:st=0.018:d=0.042[a];[1:a]volume=0.35,afade=t=out:st=0.012:d=0.048[b];[a][b]amix=inputs=2:normalize=0,alimiter=limit=0.9[out]');
+  generate('pop',['sine=frequency=620:sample_rate=48000:duration=0.09','sine=frequency=1180:sample_rate=48000:duration=0.09'],'[0:a]volume=0.7,afade=t=in:d=0.004,afade=t=out:st=0.025:d=0.065[a];[1:a]volume=0.24,afade=t=in:d=0.006,afade=t=out:st=0.018:d=0.072[b];[a][b]amix=inputs=2:normalize=0,alimiter=limit=0.9[out]');
+  generate('slam',['sine=frequency=54:sample_rate=48000:duration=0.26','anoisesrc=color=pink:sample_rate=48000:amplitude=0.45:duration=0.26:seed=73'],'[0:a]lowpass=f=125,volume=0.9,afade=t=in:d=0.006,afade=t=out:st=0.10:d=0.16[a];[1:a]lowpass=f=1400,volume=0.55,afade=t=in:d=0.002,afade=t=out:st=0.045:d=0.215[b];[a][b]amix=inputs=2:normalize=0,alimiter=limit=0.92[out]');
+  generate('whoosh',['anoisesrc=color=white:sample_rate=48000:amplitude=0.5:duration=0.22:seed=97'],'[0:a]highpass=f=350,lowpass=f=7200,volume=0.8,afade=t=in:d=0.045,afade=t=out:st=0.13:d=0.09,alimiter=limit=0.9[out]');
+  console.log('Generated deterministic zero-dependency Crimson WAV SFX:', fs.readdirSync(sfxDir).join(', '));
+}
 function normalizeScenes(durationSec) {
   scenes.sort((a,b)=>a.start-b.start);
   const metaScenes=Array.isArray(metaConfig.scenes)?metaConfig.scenes:Object.entries(metaConfig.scenes||{}).map(([id,value])=>({id,...(value&&typeof value==='object'?value:{})}));
   const metaById=new Map(metaScenes.map(scene=>[String(scene.id||scene.sceneId||''),scene]));
-  return scenes.map((scene,index)=>{const meta=metaById.get(String(scene.id))||{};const data=meta.data&&typeof meta.data==='object'?meta.data:{};return {...scene,title:String(meta.title||data.headline||data.title||''),data,transition:(index-1)%3,end:index<scenes.length-1?scenes[index+1].start:durationSec};});
+  return scenes.map((scene,index)=>{const meta=metaById.get(String(scene.id))||{};const sourceData=meta.data&&typeof meta.data==='object'?meta.data:{};const transition=String(meta.transition||sourceData.transition||((index-1)%3));const sfx=String(meta.sfx||sourceData.sfx||'');const data={...sourceData,transition,sfx};return {...scene,templateId:String(meta.template||meta.templateId||scene.templateId||''),title:String(meta.title||data.headline||data.title||''),data,transition,sfx,end:index<scenes.length-1?scenes[index+1].start:durationSec};});
 }
 function prepareProject() {
   const audioFile=findNamedFile(projectRoot,name=>/^audio\./i.test(name));
@@ -187,6 +208,7 @@ function prepareProject() {
   const normalizedScenes=normalizeScenes(durationSec);
   fs.rmSync(preparedDir,{recursive:true,force:true});
   fs.mkdirSync(path.join(preparedDir,'media'),{recursive:true});
+  if (renderMode === 'crimson_investigative') generateCrimsonSfx();
   const mediaDir=path.join(projectRoot,'media');
   const mediaFiles=walkFiles(mediaDir);
   const mediaManifest={};
@@ -249,11 +271,13 @@ function loadPrepared() {
   for (const [sceneId, asset] of Object.entries(props.mediaManifest || {})) {
     const copied = path.resolve(publicDir, asset.file);
     if (!copied.startsWith(path.resolve(targetMedia) + path.sep) || !fs.existsSync(copied) || fs.statSync(copied).size <= 15 * 1024) {
-      if(props.renderMode==='documentary') throw new Error('Documentary scene '+sceneId+' media failed bundle verification: '+copied);
+      if(props.renderMode==='documentary'||(props.renderMode==='crimson_investigative'&&String((props.normalizedScenes||[]).find(s=>s.id===sceneId)?.templateId||'')==='crimson-footage-hook')) throw new Error('Required footage media failed bundle verification: '+sceneId+' '+copied);
       console.warn('Removing unavailable/tiny bundled scene media:', sceneId, copied);
       delete props.mediaManifest[sceneId];
     } else console.log('Verified Remotion public media:', sceneId, asset.type, fs.statSync(copied).size + ' bytes', asset.file);
   }
+  const preparedSfx=path.join(preparedDir,'sfx');
+  if(fs.existsSync(preparedSfx)) { const publicSfx=path.join(publicDir,'sfx'); fs.rmSync(publicSfx,{recursive:true,force:true}); fs.cpSync(preparedSfx,publicSfx,{recursive:true}); }
   for(const [sourceName,targetName] of [['audio.mp3','job-audio.mp3'],['bgm.mp3','job-bgm.mp3']]) {
     const source=path.join(preparedDir,sourceName);
     if(fs.existsSync(source)) fs.copyFileSync(source,path.join(publicDir,targetName));
@@ -302,10 +326,10 @@ function mergeChunks(props) {
     for(let i=0;i<ordered.length;i++){
       const scene=ordered[i],template=String(scene.templateId||'').toLowerCase();
       if(i>0&&scene.start>0){
-        const transition=(i-1)%3;
-        events.push({time:scene.start,kind:'whoosh',level:-16});
-        if(props.renderMode==='documentary'&&transition===1)events.push({time:scene.start+.06,kind:'light-leak',level:-18});
+        if(props.renderMode==='crimson_investigative') events.push({time:scene.start,kind:scene.transition==='glitch-bar'?'glitch':'whoosh',level:-12});
+        else { const transition=(i-1)%3; events.push({time:scene.start,kind:'whoosh',level:-16}); if(props.renderMode==='documentary'&&transition===1)events.push({time:scene.start+.06,kind:'light-leak',level:-18}); }
       }
+      if(props.renderMode==='crimson_investigative'&&['glitch','click','pop','slam','whoosh'].includes(scene.sfx)) events.push({time:scene.start+.12,kind:scene.sfx,level:-12});
       if(props.renderMode==='motion-explainer'){
         events.push({time:scene.start+.08,kind:'pop',level:-15});
         const headline=String(scene.title||scene.headline||'');
@@ -339,9 +363,15 @@ function mergeChunks(props) {
   if(bgmIndex>=0) mixInputs.push(voiceIndex>=0?'[ducked]':'[bgmbase]');
 
   for(let i=0;i<events.length;i++){
-    const ev=events[i],duration=ev.kind==='thud'?0.62:ev.kind==='typing'?(ev.duration||2.1):ev.kind==='light-leak'?0.72:ev.kind==='chime'?0.9:ev.kind==='ding'?0.42:ev.kind==='pop'?0.24:0.48;
+    const ev=events[i],duration=ev.kind==='thud'?0.62:ev.kind==='typing'?(ev.duration||2.1):ev.kind==='light-leak'?0.72:ev.kind==='chime'?0.9:ev.kind==='ding'?0.42:ev.kind==='pop'?0.24:ev.kind==='glitch'?0.18:ev.kind==='click'?0.06:ev.kind==='slam'?0.26:ev.kind==='whoosh'?0.22:0.48;
     const amplitude=Math.pow(10,(Number(ev.level??(ev.kind==='thud'?-14:ev.kind==='light-leak'?-18:ev.kind==='key'?-18:-16)))/20);
     let source;
+    if(['glitch','click','pop','slam','whoosh'].includes(ev.kind)&&fs.existsSync(path.join(preparedDir,'sfx',ev.kind+'.wav'))){
+      const sfxInput=nextInput++;args.push('-i',path.join(preparedDir,'sfx',ev.kind+'.wav'));
+      filters.push('['+sfxInput+':a]adelay='+delay+'|'+delay+',volume='+amplitude.toFixed(5)+'[fx'+i+']');
+      mixInputs.push('[fx'+i+']');
+      continue;
+    }
     if(ev.kind==='thud')source='sine=frequency=68:sample_rate=48000:duration='+duration+',volume='+amplitude.toFixed(5)+',afade=t=out:st=0.12:d=0.5';
     else if(ev.kind==='typing')source='anoisesrc=color=white:sample_rate=48000:amplitude=1:duration='+duration+',highpass=f=1800,lowpass=f=7200,volume=\'if(lt(mod(t*13,1),0.035),'+amplitude.toFixed(5)+',0)\',afade=t=out:st='+Math.max(0,duration-.18).toFixed(3)+':d=0.18';
     else if(ev.kind==='light-leak')source='anoisesrc=color=pink:sample_rate=48000:amplitude='+amplitude.toFixed(5)+':duration='+duration+',lowpass=f=1200,afade=t=in:d=0.16,afade=t=out:st=0.28:d=0.42';

@@ -84,6 +84,7 @@ fun HomeScreen(
     styleId: String,
     onStyleChange: (String) -> Unit,
     aspectRatio: String,
+    onAspectRatioChange: (String) -> Unit,
     audioUri: Uri?,
     sourceZipFile: File?,
     bgmFile: File?,
@@ -199,6 +200,13 @@ fun HomeScreen(
                 Text("MOTIONSTUDIO • AUTO-DIRECTOR", color = MutedMint, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                 Text("Auto-Director Studio", color = Color(0xFFF5F7F4), fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.Black)
                 Text("অডিও বেছে নিয়ে ডকুমেন্টারি ফুটেজ বা সম্পূর্ণ 2D মোশন এক্সপ্লেইনার মোড নির্বাচন করো। চাইলে SRT ও নিজের ছবি যোগ করতে পারো।", color = MutedMint, fontSize = 13.sp, lineHeight = 20.sp)
+                Row(Modifier.fillMaxWidth().background(ForestBg, RoundedCornerShape(14.dp)).padding(10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("VIDEO FORMAT", color = MutedMint, fontSize = 10.sp, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
+                    listOf("16:9", "9:16").forEach { format ->
+                        if (aspectRatio == format) Button(onClick = { onAspectRatioChange(format) }, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 7.dp), shape = RoundedCornerShape(10.dp), colors = ButtonDefaults.buttonColors(containerColor = NeonLime, contentColor = ForestBg)) { Text(format, fontWeight = FontWeight.Black, fontSize = 12.sp) }
+                        else OutlinedButton(onClick = { onAspectRatioChange(format) }, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 7.dp), shape = RoundedCornerShape(10.dp), border = BorderStroke(1.dp, ForestBorder), colors = ButtonDefaults.outlinedButtonColors(contentColor = MutedMint)) { Text(format, fontWeight = FontWeight.Bold, fontSize = 12.sp) }
+                    }
+                }
                 Column(Modifier.fillMaxWidth().background(ForestBg, RoundedCornerShape(15.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("01  •  REQUIRED AUDIO", color = NeonLime, fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 0.8.sp)
                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(11.dp)).clickable(enabled = !isRendering) { onPickAudio() }.padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -258,6 +266,9 @@ fun HomeScreen(
                         if (isRendering) CircularProgressIndicator(Modifier.size(18.dp), color = ForestBg, strokeWidth = 2.dp) else Icon(Icons.Rounded.Movie, null)
                         Spacer(Modifier.width(8.dp))
                         Text(if (isRendering) "রেন্ডার চলছে..." else "🎬 ডকুমেন্টারি (ফুটেজ + টেক্সট)", fontWeight = FontWeight.Black, fontSize = 13.sp)
+                    }
+                    OutlinedButton(onClick = { onStartAutoDirector("crimson_investigative") }, enabled = selectedAudioName.isNotBlank() && !isRendering, modifier = Modifier.fillMaxWidth().height(54.dp), shape = CircleShape, border = BorderStroke(1.dp, Color(0xFFDC2626)), colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFFF7777), disabledContentColor = MutedMint)) {
+                        Text("🔥 ক্রিমসন ডার্ক এডিট", fontWeight = FontWeight.Black, fontSize = 13.sp)
                     }
                     OutlinedButton(onClick = { onStartAutoDirector("motion-explainer") }, enabled = selectedAudioName.isNotBlank() && !isRendering, modifier = Modifier.fillMaxWidth().height(54.dp), shape = CircleShape, border = BorderStroke(1.dp, NeonLime), colors = ButtonDefaults.outlinedButtonColors(contentColor = NeonLime, disabledContentColor = MutedMint)) {
                         Icon(Icons.Rounded.AutoAwesome, null)

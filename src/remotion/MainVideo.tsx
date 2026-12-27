@@ -14,18 +14,20 @@ const SceneTransition: React.FC<{ kind: number; children: React.ReactNode }> = (
   });
   const scale = 1.03 - 0.03 * progress;
   const flash = kind === 1 ? Math.sin(Math.PI * progress) : 0;
+  const whip = kind === 0 ? (1-progress)*110 : 0;
   return (
     <AbsoluteFill style={{
       opacity: progress,
-      transform: kind === 2 ? `translateX(${40 * (1 - progress)}px)` : `scale(${scale})`,
+      transform: kind === 0 ? `translateX(${whip}px) scale(${1.04-progress*.04})` : kind === 2 ? `scale(${scale})` : `scale(${scale})`,
+      filter: kind === 0 ? `blur(${(1-progress)*9}px)` : undefined,
       transformOrigin: 'center center',
     }}>
       {children}
       {kind === 1 && flash > 0.001 && (
         <AbsoluteFill style={{
           pointerEvents: 'none', opacity: flash,
-          background: 'radial-gradient(ellipse at 52% 48%, rgba(234, 179, 8, 0.28) 0%, rgba(234, 179, 8, 0.12) 34%, rgba(234, 179, 8, 0) 72%)',
-          transform: `translateX(${(progress - 0.5) * 90}px) scale(1.12)`, mixBlendMode: 'screen',
+          background: 'linear-gradient(105deg, rgba(255,210,120,0) 0%, rgba(255,205,110,.22) 28%, rgba(255,245,205,.48) 48%, rgba(198,92,34,.20) 68%, rgba(255,210,120,0) 100%)',
+          transform: `translateX(${(progress - 0.5) * 140}px) scale(1.18)`, mixBlendMode: 'screen',
         }} />
       )}
     </AbsoluteFill>

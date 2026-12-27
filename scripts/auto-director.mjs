@@ -11,7 +11,7 @@ const UA='MotionStudio-AutoDirector/1.0 (https://github.com/erivobd/next-ai-agen
 const root=path.resolve(process.env.JOB_DIR||process.argv[2]||'jobs/auto-direct');
 const mediaDir=path.join(root,'media');
 const scriptDir=path.dirname(fileURLToPath(import.meta.url));
-const templates=['editorial','parallax-depth','globe-map','newspaper-highlight','detective-board','timeline-counter','before-after','dot-matrix','comparison-bars','stamp-debunk'];
+const templates=['editorial','parallax-depth','globe-map','newspaper-highlight','detective-board','timeline-counter','before-after','dot-matrix','comparison-bars','stamp-debunk','split-3','typewriter-card'];
 const dataTemplates=['globe-map','newspaper-highlight','comparison-bars','timeline-counter','dot-matrix'];
 const tones=['white','gold','crimson'];
 
@@ -138,12 +138,14 @@ function safeSceneData(value, transcript){
 }
 
 function sceneGroups(words,dur){
- const count=Math.max(1,Math.ceil(dur/8));
+ const minCut=3.5,maxCut=5.5;
+ let count=Math.max(1,Math.ceil(dur/maxCut));
+ while(count>1&&dur/count<minCut)count--;
  const boundaries=[0];
  for(let i=1;i<count;i++){
   const previous=boundaries.at(-1),remaining=count-i,ideal=dur*i/count;
-  const lower=Math.max(previous+4.5,dur-remaining*8);
-  const upper=Math.min(previous+8,dur-remaining*4.5);
+  const lower=Math.max(previous+minCut,dur-remaining*maxCut);
+  const upper=Math.min(previous+maxCut,dur-remaining*minCut);
   const wordEnds=words.map(w=>Number(w.end)).filter(t=>Number.isFinite(t)&&t>lower&&t<=upper);
   const boundary=wordEnds.length?wordEnds.reduce((best,t)=>Math.abs(t-ideal)<Math.abs(best-ideal)?t:best,wordEnds[0]):Math.min(upper,Math.max(lower,ideal));
   boundaries.push(Number(boundary.toFixed(3)));
@@ -151,12 +153,11 @@ function sceneGroups(words,dur){
  boundaries.push(dur);
  const out=[];
  for(let i=0;i<count;i++){
-  const start=i===0?0:boundaries[i];
-  const end=i===count-1?dur:boundaries[i+1];
+  const start=i===0?0:boundaries[i],end=i===count-1?dur:boundaries[i+1];
   const spoken=words.filter(w=>((w.start+w.end)/2)>=start&&((w.start+w.end)/2)<end);
   out.push({id:'S'+String(i+1).padStart(2,'0'),start,end,transcript:spoken.map(w=>w.text).join(' ')});
  }
- if(dur>=9&&out.some(s=>(s.end-s.start)<4.5||(s.end-s.start)>8.0))throw new Error('Could not satisfy strict 4.5–8.0 second scene pacing');
+ if(dur>maxCut&&out.some(s=>(s.end-s.start)<minCut-0.002||(s.end-s.start)>maxCut+0.002))throw new Error('Could not satisfy strict 3.5–5.5 second scene pacing');
  return out;
 }
 
@@ -232,7 +233,7 @@ async function qcBatch(items,index){
  run('ffmpeg',['-hide_banner','-loglevel','error','-y','-f','concat','-safe','0','-i',list,'-vf','scale=420:260:force_original_aspect_ratio=decrease,pad=420:260:(ow-iw)/2:(oh-ih)/2,tile=3x3:padding=8:margin=8:color=white,drawtext=text=1:x=12:y=12:fontsize=34:fontcolor=yellow:box=1:boxcolor=black@0.8,drawtext=text=2:x=436:y=12:fontsize=34:fontcolor=yellow:box=1:boxcolor=black@0.8,drawtext=text=3:x=860:y=12:fontsize=34:fontcolor=yellow:box=1:boxcolor=black@0.8,drawtext=text=4:x=12:y=280:fontsize=34:fontcolor=yellow:box=1:boxcolor=black@0.8,drawtext=text=5:x=436:y=280:fontsize=34:fontcolor=yellow:box=1:boxcolor=black@0.8,drawtext=text=6:x=860:y=280:fontsize=34:fontcolor=yellow:box=1:boxcolor=black@0.8,drawtext=text=7:x=12:y=548:fontsize=34:fontcolor=yellow:box=1:boxcolor=black@0.8,drawtext=text=8:x=436:y=548:fontsize=34:fontcolor=yellow:box=1:boxcolor=black@0.8','-frames:v','1',sheet]);
  const image=(await fs.readFile(sheet)).toString('base64');
  const mapping=items.map((x,i)=>({id:x.id,slot:i+1,title:x.candidate.title,source:x.candidate.source,scene:x.sceneId}));
- const prompt='Inspect the numbered contact sheet. Return ONLY JSON array of { "id": string, "hasLogoOrText": boolean, "relevanceScore": 0-10, "qualityScore": 0-10, "reason": string }. Hard reject visible logos, watermarks, overlays, title cards, mismatched subjects, blur or poor quality. Score each numbered asset independently. '+JSON.stringify(mapping);
+ const prompt='Inspect every numbered candidate using its visible three-frame video strip or full image. Return ONLY strict JSON array of { "id": string, "hasLogoOrText": boolean, "relevanceScore": 0-10, "qualityScore": 0-10, "reason": string }. PASS only when hasLogoOrText=false AND relevanceScore>=7 AND qualityScore>=7. Any logo, watermark, readable overlay/text, mismatch, blur, compression damage or missing view is FAIL. Score each candidate independently. '+JSON.stringify(mapping);
  const answer=parseJson(await router([{role:'user',content:[{type:'text',text:prompt},{type:'image_url',image_url:{url:'data:image/jpeg;base64,'+image,detail:'high'}}]}],true,'vision-qc'));
  return Array.isArray(answer)?answer:(answer.candidates||[]);
 }
@@ -267,7 +268,7 @@ async function main(){
  let plan;
  try{
   const compact=scenes.map(s=>({id:s.id,start:s.start,end:s.end,text:s.transcript}));
-  const prompt='You are a careful Bengali documentary editor and archival footage researcher. The supplied SRT/transcript is authoritative: do not correct, translate, paraphrase, or alter it. Never infer a year or statistic; every date and number in visual data must appear in the supplied transcript. Return strict JSON {"scenes":[{"id":"","headline":"3-6 natural Bengali words, Bengali Unicode only","subtitle":"one short natural Bengali sentence","kicker":"short Bengali label","tone":"white|gold|crimson","template":"one from '+templates.join(', ')+'","queries":["specific English archival search query 1","specific English archival search query 2","specific English archival search query 3"],"mediaType":"wikimedia|archive|loc|nasa","userImage":null,"data":{}}]}. Preserve IDs and exact order. Make all headlines/subtitles natural, concise Bengali; never put English in headline. Queries must be concrete English visual subjects, people, places, events, years, spacecraft or objects, not generic terms. Generate 2-3 different queries per scene. Rotate templates with no consecutive duplicate. Target real archive imagery for about two-thirds of scenes, graphics for the rest. Populate numeric data for dot-matrix (highlightedCount and totalCount), comparison-bars (topValue,bottomValue,topLabel,bottomLabel), timeline-counter (year/value and events), and globe-map (from,to and points). Never invent unsupported precise statistics: use contextual counts or date markers and clearly label illustrative values. User image filenames: '+JSON.stringify(images)+' Timed Bengali transcript: '+JSON.stringify(compact);
+  const prompt='You are a careful Bengali documentary editor and archival footage researcher. The supplied SRT/transcript is authoritative: do not correct, translate, paraphrase, or alter it. Never infer a year or statistic; every date and number in visual data must appear in the supplied transcript. Return strict JSON {"scenes":[{"id":"","headline":"3-6 natural Bengali words, Bengali Unicode only","subtitle":"one short natural Bengali sentence","kicker":"short Bengali label","tone":"white|gold|crimson","template":"one from '+templates.join(', ')+'","queries":["specific English archival search query 1","specific English archival search query 2","specific English archival search query 3"],"mediaType":"wikimedia|archive|loc|nasa","userImage":null,"data":{}}]}. Preserve IDs and exact order. Make all headlines/subtitles natural, concise Bengali; never put English in headline. Queries must be concrete English visual subjects, people, places, events, years, spacecraft or objects, not generic terms. Generate 2-3 different queries per scene. Rotate templates with no consecutive duplicate. Target verified real archive imagery for 60–70% of scenes; rotate split-3, typewriter-card, newspaper-highlight, timeline-counter, comparison-bars and stamp-debunk for the remaining 30–40%. Every downloaded candidate must pass visual QC. Populate numeric data for dot-matrix (highlightedCount and totalCount), comparison-bars (topValue,bottomValue,topLabel,bottomLabel), timeline-counter (year/value and events), and globe-map (from,to and points). Never invent unsupported precise statistics: use contextual counts or date markers and clearly label illustrative values. User image filenames: '+JSON.stringify(images)+' Timed Bengali transcript: '+JSON.stringify(compact);
   const answer=parseJson(await router([{role:'system',content:'Return valid JSON only. All Bengali text must be UTF-8 Bengali script.'},{role:'user',content:prompt}],false,'scene-planning'));
   const rows=Array.isArray(answer)?answer:answer.scenes;
   if(!Array.isArray(rows))throw new Error('No scenes array');
@@ -292,7 +293,7 @@ async function main(){
   });
  }catch(e){log('Text director offline fallback:',e.message);plan=offlinePlan(scenes,images);}
 
- const targetMediaScenes=Math.ceil(plan.length*0.6);
+ const targetMediaScenes=Math.ceil(plan.length*0.65);
  log('Planned visual mix:',targetMediaScenes,'archival-media target scenes;',plan.length-targetMediaScenes,'motion-graphics target scenes.');
  const candidates=[],sourceHits={nasa:0,wikimedia:0,archive:0,loc:0};
  for(const [sceneIndex,s] of plan.entries()){
@@ -343,9 +344,7 @@ async function main(){
    }catch(e){visionUnavailable=true;log('Vision QC batch unavailable:',e.message);for(const item of group){rejected.add(item.id);visionUnavailableIds.add(item.id);visionReject++;}}
   }
  }else if(downloaded.length){visionUnavailable=true;log('Vision QC skipped: GEMINI_API_KEY and OPENROUTER_API_KEY unavailable');for(const item of downloaded)visionUnavailableIds.add(item.id);}
- if(visionUnavailable){
-  for(const item of downloaded)if(visionUnavailableIds.has(item.id)&&!approved.has(item.id)&&officialArchiveAsset(item.candidate)&&item.actualMetadataPass){approved.add(item.id);log('Trusted official archive fallback accepted after strict metadata QC:',item.id,item.candidate.source);}
- }
+ if(visionUnavailable){log('Strict visual QC fail-closed: unscanned candidates will not be rendered.');}
  log('Vision QC counts: pass='+visionPass,'reject='+visionReject,'official archive fallback='+[...approved].filter(id=>{const x=downloaded.find(d=>d.id===id);return x&&officialArchiveAsset(x.candidate);}).length);
 
  let prev='',output=[];
@@ -355,15 +354,24 @@ async function main(){
    const src=path.resolve(root,s.userImage);
    if(src.startsWith(root+path.sep)&&fsSync.existsSync(src)){const ext=path.extname(src)||'.jpg';await fs.copyFile(src,path.join(mediaDir,s.id+ext));media='media/'+s.id+ext;kind='image';}
   }
-  if(!media){
-   const c=downloaded.find(x=>x.sceneId===s.id&&approved.has(x.id));
-   if(c){const ext=c.candidate.kind==='video'?'.mp4':(path.extname(c.file)||'.jpg');await fs.copyFile(c.file,path.join(mediaDir,s.id+ext));media='media/'+s.id+ext;credit=c.candidate.credit;kind=c.candidate.kind;}
+  const sceneApproved=downloaded.filter(x=>x.sceneId===s.id&&approved.has(x.id));
+  if(!media&&sceneApproved.length){
+   const c=sceneApproved[0],ext=c.candidate.kind==='video'?'.mp4':(path.extname(c.file)||'.jpg');
+   await fs.copyFile(c.file,path.join(mediaDir,s.id+ext));media='media/'+s.id+ext;credit=c.candidate.credit;kind=c.candidate.kind;
   }
   const data={...safeSceneData({...defaultData(template,s,i),...(s.data||{})},s.transcript),headline:s.headline,subtitle:s.subtitle,excerpt:s.transcript.slice(0,180)};
-  if(media&&kind==='video'){template='editorial';data.video=media;}
-  else if(media&&kind==='image'){if(template==='parallax-depth')data.backgroundImage=media;else if(template==='detective-board')data.nodes=[{label:s.headline,image:media}];else template='editorial';data.image=media;}
-  if(!media){template='newspaper-highlight';data.headline=s.headline;data.excerpt=s.transcript.slice(0,180);data.kicker=s.kicker||'তথ্যচিত্র';data.fallbackVisual=true;}
-  if(template===prev){template=dataTemplates.find(t=>t!==prev)||'editorial';}
+  if(media&&sceneApproved.length>=3&&i%3===1){
+   const panels=[];
+   for(const [panelIndex,candidate] of sceneApproved.slice(0,3).entries()){
+    const ext=candidate.candidate.kind==='video'?'.mp4':(path.extname(candidate.file)||'.jpg');
+    const name=s.id+'-panel'+(panelIndex+1)+ext;await fs.copyFile(candidate.file,path.join(mediaDir,name));panels.push('media/'+name);
+   }
+   if(panels.length===3){template='split-3';data.mediaPanels=panels;data.image=undefined;}
+  }
+  if(media&&kind==='video'&&template!=='split-3'){template='editorial';data.video=media;}
+  else if(media&&kind==='image'&&template!=='split-3'){if(template==='parallax-depth')data.backgroundImage=media;else if(template==='detective-board')data.nodes=[{label:s.headline,image:media}];else template='editorial';data.image=media;}
+  if(!media){template=(i%2===0?'typewriter-card':'newspaper-highlight');data.headline=s.headline;data.excerpt=s.transcript.slice(0,180);data.kicker=s.kicker||'তথ্যচিত্র';data.fallbackVisual=true;}
+  if(template===prev){template=['typewriter-card','newspaper-highlight','timeline-counter','comparison-bars','stamp-debunk'].find(t=>t!==prev)||'editorial';}
   prev=template;
   output.push({...s,template,media,credit,data});
  }
@@ -383,7 +391,7 @@ async function main(){
  const meta={styleId:'bizgist-editorial',fps:24,enableSfx:true,showCaptions:false,aspectRatio:'16:9',language:'bn',autoDirector:true,durationSec:dur,scenes:output.map(s=>({id:s.id,start:s.start,end:s.end,template:s.template,tone:s.tone,title:s.headline,subtitle:s.subtitle,kicker:s.kicker,data:s.data,mediaPath:s.media,credit:s.credit||undefined}))};
  await fs.writeFile(path.join(root,'meta.json'),JSON.stringify(meta,null,2)+'\n','utf8');
  const archival=output.filter(s=>s.media&&s.credit).length,graphics=output.filter(s=>!s.media).length;
- log('Final scene media mix:',archival,'real archival scenes ('+Math.round(archival/Math.max(1,output.length)*100)+'%)',graphics,'motion-graphics scenes ('+Math.round(graphics/Math.max(1,output.length)*100)+'%)','user-image scenes:',output.filter(s=>s.media&&!s.credit).length);
+ log('Final scene media mix:',archival,'real archival scenes ('+Math.round(archival/Math.max(1,output.length)*100)+'%)',graphics,'motion-graphics scenes ('+Math.round(graphics/Math.max(1,output.length)*100)+'%)','split-3 scenes:',output.filter(s=>s.template==='split-3').length,'typewriter cards:',output.filter(s=>s.template==='typewriter-card').length,'user-image scenes:',output.filter(s=>s.media&&!s.credit).length);
  log('Generated loom.txt + meta.json.');
 }
 main().catch(e=>{console.error('[auto-director] fatal:',e.stack||e.message);process.exitCode=1;});

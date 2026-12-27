@@ -296,9 +296,23 @@ function mergeChunks(props) {
   if(props.enableSfx!==false){
     const ordered=(props.normalizedScenes||[]).slice().sort((a,b)=>a.start-b.start);
     for(let i=0;i<ordered.length;i++){
-      const scene=ordered[i];
-      if(i>0&&scene.start>0) events.push({time:scene.start,kind:'whoosh'});
-      if(String(scene.templateId||'').toLowerCase()==='stamp-debunk') events.push({time:scene.start,kind:'thud'});
+      const scene=ordered[i],template=String(scene.templateId||'').toLowerCase();
+      if(i>0&&scene.start>0){
+        const transition=(i-1)%3;
+        events.push({time:scene.start,kind:transition===1?'light-leak':'whoosh'});
+      }
+      if(template==='split-3'){
+        events.push({time:scene.start,kind:'whoosh',level:-16});
+        events.push({time:scene.start+.27,kind:'whoosh',level:-16});
+        events.push({time:scene.start+.53,kind:'whoosh',level:-16});
+      }
+      if(template==='typewriter-card'||template==='newspaper-highlight'){
+        const headline=String(scene.title||scene.headline||'');
+        const clicks=Math.min(28,Math.max(8,headline.length));
+        const revealDuration=2.1;
+        for(let k=0;k<clicks;k++)events.push({time:scene.start+.12+k*(revealDuration/clicks),kind:'key',level:-18});
+      }
+      if(['stamp-debunk','timeline-counter','comparison-bars'].includes(template))events.push({time:scene.start+.18,kind:'thud',level:-14});
     }
   }
   const filters=[],mixInputs=[];
@@ -310,13 +324,16 @@ function mergeChunks(props) {
   if(bgmIndex>=0) mixInputs.push(voiceIndex>=0?'[ducked]':'[bgmbase]');
 
   for(let i=0;i<events.length;i++){
-    const ev=events[i],duration=ev.kind==='thud'?0.62:0.48;
-    const source=ev.kind==='thud'
-      ? 'sine=frequency=68:sample_rate=48000:duration='+duration+',volume=0.18,afade=t=out:st=0.12:d=0.5'
-      : 'anoisesrc=color=pink:sample_rate=48000:amplitude=0.18:duration='+duration+',highpass=f=260,lowpass=f=4800,afade=t=in:d=0.04,afade=t=out:st=0.16:d=0.32';
+    const ev=events[i],duration=ev.kind==='thud'?0.62:ev.kind==='key'?0.045:ev.kind==='light-leak'?0.72:0.48;
+    const amplitude=Math.pow(10,(Number(ev.level??(ev.kind==='thud'?-14:ev.kind==='light-leak'?-18:ev.kind==='key'?-18:-16)))/20);
+    let source;
+    if(ev.kind==='thud')source='sine=frequency=68:sample_rate=48000:duration='+duration+',volume='+amplitude.toFixed(5)+',afade=t=out:st=0.12:d=0.5';
+    else if(ev.kind==='key')source='anoisesrc=color=white:sample_rate=48000:amplitude='+amplitude.toFixed(5)+':duration='+duration+',highpass=f=1800,lowpass=f=7200,afade=t=out:st=0.008:d=0.037';
+    else if(ev.kind==='light-leak')source='anoisesrc=color=pink:sample_rate=48000:amplitude='+amplitude.toFixed(5)+':duration='+duration+',lowpass=f=1200,afade=t=in:d=0.16,afade=t=out:st=0.28:d=0.42';
+    else source='anoisesrc=color=pink:sample_rate=48000:amplitude='+amplitude.toFixed(5)+':duration='+duration+',highpass=f=260,lowpass=f=4800,afade=t=in:d=0.035,afade=t=out:st=0.14:d=0.34';
     args.push('-f','lavfi','-i',source);
     const inputIndex=nextInput++,delay=Math.max(0,Math.round(ev.time*1000));
-    filters.push('['+inputIndex+':a]adelay='+delay+'|'+delay+',volume=0.1[fx'+i+']');
+    filters.push('['+inputIndex+':a]adelay='+delay+'|'+delay+',volume=1[fx'+i+']');
     mixInputs.push('[fx'+i+']');
   }
 

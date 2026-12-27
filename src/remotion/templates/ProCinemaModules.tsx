@@ -1,5 +1,5 @@
 import React, { useId } from 'react';
-import { AbsoluteFill, Img, interpolate, spring, staticFile, useCurrentFrame, useVideoConfig, Easing } from 'remotion';
+import { AbsoluteFill, Img, OffthreadVideo, interpolate, spring, staticFile, useCurrentFrame, useVideoConfig, Easing } from 'remotion';
 
 type Data = Record<string, unknown>;
 const s = (v: unknown, d = ''): string => typeof v === 'string' || typeof v === 'number' ? String(v) : d;
@@ -95,9 +95,40 @@ const ParallaxDepth: React.FC<{data:Data}> = ({data}) => {
  </AbsoluteFill>;
 };
 
+
+const SplitThree: React.FC<{data:Data}> = ({data}) => {
+ const frame=useCurrentFrame(),{fps}=useVideoConfig();
+ const panels=arr<string>(data.mediaPanels).slice(0,3);
+ const title=s(data.title,s(data.headline));
+ return <AbsoluteFill style={{...font,background:'#090d12'}}>
+  <div style={{position:'absolute',inset:0,display:'grid',gridTemplateColumns:'repeat(3,1fr)',gap:3,background:'#f4e7c5'}}>
+   {[0,1,2].map(i=>{const source=panels[i]||'';const delay=i*8;const progress=interpolate(frame,[delay,delay+14],[0,1],{extrapolateLeft:'clamp',extrapolateRight:'clamp',easing:ease});const ext=source.toLowerCase().split('?')[0].split('.').pop();const video=ext==='mp4'||ext==='webm';return <div key={i} style={{position:'relative',overflow:'hidden',background:'#18222b',transform:'translateY('+((1-progress)*7)+'%)',opacity:progress,borderLeft:i?'2px solid #f4e7c5':undefined,borderRight:i<2?'2px solid #f4e7c5':undefined}}>{source?(video?<OffthreadVideo src={imgSrc(source)} muted style={{...full,transform:'scale('+(1.02+Math.min(1,frame/fps/5)*.07)+')'}}/>:<Img src={imgSrc(source)} style={{...full,transform:'scale('+(1.02+Math.min(1,frame/fps/5)*.07)+')'}}/>):<AbsoluteFill style={{background:'linear-gradient(145deg,#263b4a,#111820)'}}/>}</div>})}
+  </div>
+  {title&&<div style={{position:'absolute',left:'5%',right:'5%',bottom:'7%',fontSize:'clamp(24px,4.3vw,66px)',fontWeight:900,textShadow:'0 3px 18px #000',background:'linear-gradient(90deg,#090d12dd,transparent)',padding:'1.5% 2%'}}>{title}</div>}
+ </AbsoluteFill>;
+};
+const TypewriterCard: React.FC<{data:Data}> = ({data}) => {
+ const frame=useCurrentFrame(),{fps}=useVideoConfig();
+ const headline=s(data.headline,s(data.title,'ঘটনার অজানা দিক'));
+ const chars=Math.min(headline.length,Math.floor(Math.max(0,frame-5)/(Math.max(1,fps*2.1/Math.max(1,headline.length)))));
+ const shown=headline.slice(0,chars),done=chars>=headline.length;
+ const sweep=interpolate(frame,[fps*2.15,fps*2.8],[0,100],{extrapolateLeft:'clamp',extrapolateRight:'clamp',easing:ease});
+ const crimson=s(data.tone)==='crimson';
+ return <AbsoluteFill style={{...font,background:'radial-gradient(ellipse at 50% 45%,#26313a,#0c1117 78%)',justifyContent:'center',alignItems:'center',padding:'8%'}}>
+  <div style={{width:'82%',minHeight:'52%',padding:'6% 7%',boxSizing:'border-box',position:'relative',background:'linear-gradient(135deg,#fff8e9,#e9dfca)',color:'#24211d',boxShadow:'0 28px 70px #0009',borderTop:'8px solid '+(crimson?'#a51f2d':'#eab308')}}>
+   <div style={{fontSize:'clamp(14px,1.8vw,26px)',letterSpacing:'.14em',color:'#796f5d',marginBottom:'7%'}}>{s(data.kicker,'তথ্যচিত্র')}</div>
+   <div style={{fontSize:'clamp(34px,6vw,92px)',lineHeight:1.18,fontWeight:900,minHeight:'2.4em',whiteSpace:'pre-wrap',wordBreak:'break-word'}}>{shown}<span style={{display:'inline-block',width:'.09em',height:'.95em',background:done?'transparent':'#a51f2d',verticalAlign:'-.08em',opacity:frame%18<9?1:0,marginLeft:'.08em'}}/></div>
+   <div style={{height:12,marginTop:'5%',width:sweep+'%',background:crimson?'#a51f2d':'#f2c400',boxShadow:'0 2px 0 #6b5510',transform:'rotate(-.6deg)',transformOrigin:'left center'}}/>
+   <div style={{fontSize:'clamp(16px,2.2vw,32px)',lineHeight:1.5,color:'#514b40',marginTop:'4%'}}>{s(data.excerpt,s(data.subtitle))}</div>
+  </div>
+ </AbsoluteFill>;
+};
+
 export const ProCinemaScene: React.FC<{templateId:string;data:Data}> = ({templateId,data}) => {
  if (templateId.toLowerCase() === 'globe-map' && (!s(data.from).trim() || !s(data.to).trim() || s(data.from).toLowerCase() === s(data.to).toLowerCase())) return <Newspaper data={{...data, kicker:s(data.kicker,'তথ্যচিত্র'), headline:s(data.headline,s(data.title,'ঘটনার পটভূমি')), excerpt:s(data.excerpt,s(data.sub,'প্রাপ্ত তথ্যের ভিত্তিতে ঘটনাটি বিশ্লেষণ করা হচ্ছে।'))}} />;
  switch(templateId.toLowerCase()) {
+  case 'split-3': return <SplitThree data={data}/>;
+  case 'typewriter-card': return <TypewriterCard data={data}/>;
   case 'newspaper-highlight': return <Newspaper data={data}/>;
   case 'detective-board': return <DetectiveBoard data={data}/>;
   case 'globe-map': return <GlobeMap data={data}/>;
@@ -107,4 +138,4 @@ export const ProCinemaScene: React.FC<{templateId:string;data:Data}> = ({templat
   default: return <Newspaper data={data}/>;
  }
 };
-export const PRO_CINEMA_TEMPLATE_IDS = ['newspaper-highlight','detective-board','globe-map','before-after','timeline-counter','parallax-depth'];
+export const PRO_CINEMA_TEMPLATE_IDS = ['newspaper-highlight','detective-board','globe-map','before-after','timeline-counter','parallax-depth','split-3','typewriter-card'];

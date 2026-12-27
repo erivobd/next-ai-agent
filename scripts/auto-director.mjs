@@ -12,12 +12,14 @@ const scriptDir=path.dirname(fileURLToPath(import.meta.url));
 const templates=['editorial','parallax-depth','globe-map','newspaper-highlight','detective-board','timeline-counter','before-after','dot-matrix','comparison-bars','stamp-debunk'];
 const dataTemplates=['globe-map','newspaper-highlight','comparison-bars','timeline-counter','dot-matrix'];
 const tones=['white','gold','crimson'];
-const key=process.env.OPENROUTER_API_KEY||'';
+function sanitizeOpenRouterKey(value){let clean=String(value??'').replace(/[\r\n\t]/g,' ').trim();clean=clean.replace(/^['"]+|['"]+$/g,'').trim();clean=clean.replace(/^Bearer\s+/i,'').trim();return clean.replace(/^['"]+|['"]+$/g,'').trim();}
+const key=sanitizeOpenRouterKey(process.env.OPENROUTER_API_KEY);
+const OPENROUTER_CHAT_URL='https://openrouter.ai/api/v1/chat/completions';
+const OPENROUTER_MODELS_URL='https://openrouter.ai/api/v1/models';
 const log=(...v)=>console.log('[auto-director]',...v);
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const BLOCKED_MEDIA=/\b(logo|icon|watermark|promo|commercial|interview|talk[\s-]?show|title[\s-]?card)\b/i;
-const rawBase=String(process.env.OPENROUTER_BASE_URL||'').trim().replace(/\/+$/,'');
-const OPENROUTER_BASE_URL=(!rawBase||! /\/v1$/i.test(rawBase))?'https://openrouter.ai/api/v1':rawBase;
+const OPENROUTER_BASE_URL='https://openrouter.ai/api/v1';
 
 function metadataQc(candidate){
  const title=String(candidate.title||''),tags=Array.isArray(candidate.tags)?candidate.tags.join(' '):String(candidate.tags||'');
@@ -36,18 +38,25 @@ function parseJson(text){const s=String(text||'').replace(/^\x60\x60\x60(?:json)
 let modelCatalog=null,modelCatalogAvailable=false;
 async function getModels(vision){
  if(modelCatalog===null){
-  try{const r=await fetch(OPENROUTER_BASE_URL+'/models',{headers:{Authorization:'Bearer '+key,'User-Agent':UA},signal:AbortSignal.timeout(20000)});log('OpenRouter model catalog HTTP '+r.status);if(!r.ok)throw new Error('models endpoint HTTP '+r.status);const j=await r.json();modelCatalog=Array.isArray(j.data)?j.data:[];modelCatalogAvailable=true;}
+  try{const r=await fetch(OPENROUTER_MODELS_URL,{redirect:'error',headers:{'Authorization':'Bearer '+key,'User-Agent':UA},signal:AbortSignal.timeout(20000)});log('OpenRouter model catalog HTTP '+r.status);if(!r.ok)throw new Error('models endpoint HTTP '+r.status);const j=await r.json();modelCatalog=Array.isArray(j.data)?j.data:[];modelCatalogAvailable=true;}
   catch(e){log('OpenRouter model catalog unavailable:',e.message);modelCatalog=[];}
  }
  const free=m=>String(m.id||'').endsWith(':free')||(Number(m.pricing?.prompt)===0&&Number(m.pricing?.completion)===0);
  const fallback=vision
   ?['qwen/qwen2.5-vl-7b-instruct:free','google/gemma-3-12b-it:free','meta-llama/llama-3.2-11b-vision-instruct:free']
   :['meta-llama/llama-3.3-70b-instruct:free','qwen/qwen3-4b:free','google/gemma-3-12b-it:free'];
+ const blocked=/(?:lyria|music|audio|tts|speech|whisper|embedding|embed|image|flux|stable[-_]?diffusion|dall[-_]?e|recraft|video|veo|sora|rerank|moderation|transcri|asr|toolcall|~)/i;
  if(modelCatalogAvailable){
   const eligible=modelCatalog.filter(m=>{
-   const modality=String(m.architecture?.modality||'').toLowerCase();
-   const inputs=m.architecture?.input_modalities||m.input_modalities||[];
-   return free(m)&&(vision?(modality.includes('image')||inputs.includes('image')):(!modality||modality.includes('text')||inputs.includes('text')));
+   const id=String(m.id||'');
+   if(!id||blocked.test(id)||!free(m))return false;
+   const modality=String(m.architecture?.modality||'').toLowerCase().replace(/\s/g,'');
+   const inputs=(m.architecture?.input_modalities||m.input_modalities||[]).map(x=>String(x).toLowerCase());
+   const outputs=(m.architecture?.output_modalities||m.output_modalities||[]).map(x=>String(x).toLowerCase());
+   const textInput=inputs.includes('text')||modality.startsWith('text');
+   const textOutput=outputs.includes('text')||modality.endsWith('text');
+   const imageInput=inputs.includes('image')||modality.includes('image');
+   return textInput&&textOutput&&(!vision||imageInput);
   }).map(m=>m.id);
   return [...fallback.filter(id=>eligible.includes(id)),...eligible.filter(id=>!fallback.includes(id))].slice(0,vision?3:12);
  }
@@ -61,7 +70,7 @@ async function router(messages,vision=false,label='scene-planning'){
  for(const model of models){
   for(let attempt=0;attempt<3;attempt++){
    try{
-    const r=await fetch(OPENROUTER_BASE_URL+'/chat/completions',{method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json','HTTP-Referer':'https://github.com/erivobd/next-ai-agent','X-Title':'MotionStudio Auto-Director','User-Agent':UA},body:JSON.stringify({model,temperature:0.2,max_tokens:7000,messages}),signal:AbortSignal.timeout(90000)});
+    const r=await fetch(OPENROUTER_CHAT_URL,{method:'POST',redirect:'error',headers:{'Authorization':'Bearer '+key,'Content-Type':'application/json','HTTP-Referer':'https://github.com/erivobd/next-ai-agent','X-Title':'MotionStudio Auto-Director','User-Agent':UA},body:JSON.stringify({model,temperature:0.2,max_tokens:7000,messages}),signal:AbortSignal.timeout(90000)});
     log('OpenRouter',label,'model='+model,'HTTP '+r.status);
     if(r.status===429||r.status===503||r.status>=500)throw Object.assign(new Error('OpenRouter HTTP '+r.status),{retry:true,status:r.status});
     if(!r.ok)throw Object.assign(new Error('OpenRouter HTTP '+r.status+' '+(await r.text()).slice(0,300)),{status:r.status});
@@ -169,15 +178,21 @@ function extractLocations(transcript){
 function fallbackQueries(transcript){
  const t=String(transcript||'');
  const rules=[
-  [/অ্যাপোলো|চাঁদে অবতরণ|চন্দ্রযান|নাসা|মহাকাশ|স্যাটার্ন|চাঁদ/,'Apollo 11 lunar mission NASA archival footage','Saturn V rocket launch historic NASA film','Apollo lunar module on Moon archival photographs'],
-  [/সমুদ্র|সাগর|মহাসাগর|জাহাজ|টাইটানিক/,'historic ocean expedition archival film','deep sea research vessel documentary footage','historic ship at sea public domain photographs'],
-  [/যুদ্ধ|সেনা|সাম্রাজ্য|রাজা|ইতিহাস|বিপ্লব|যুদ্ধক্ষেত্র/,'historical documentary war archive footage','historic military archive photographs','public domain historical city and people photographs'],
-  [/বিজ্ঞান|আবিষ্কার|পরীক্ষা|প্রযুক্তি|পরমাণু/,'historic science laboratory archival film','scientific experiment public domain photographs','historical technology documentary footage'],
-  [/জঙ্গল|বন|প্রাণী|বাঘ|কঙ্গো/,'Congo rainforest aerial documentary footage','wildlife research archival film','tropical rainforest public domain photographs'],
-  [/নদী|পাহাড়|দ্বীপ|শহর|দেশ|মানচিত্র/,'historic city aerial documentary footage','public domain landscape archive photographs','historical geography documentary film']
+  [/অ্যাপোলো|চাঁদে অবতরণ|চন্দ্রযান|নাসা|মহাকাশ|স্যাটার্ন|চাঁদ/,'Apollo 11','Saturn V launch','Lunar Module Eagle'],
+  [/সমুদ্র|সাগর|মহাসাগর|জাহাজ|টাইটানিক/,'Titanic ship','deep sea submersible','ocean expedition'],
+  [/যুদ্ধ|সেনা|সাম্রাজ্য|রাজা|ইতিহাস|বিপ্লব|যুদ্ধক্ষেত্র/,'World War II','historic battlefield','ancient empire'],
+  [/বিজ্ঞান|আবিষ্কার|পরীক্ষা|প্রযুক্তি|পরমাণু/,'science laboratory','atomic experiment','early computers'],
+  [/জঙ্গল|বন|প্রাণী|বাঘ|কঙ্গো/,'Congo rainforest','Bengal tiger','tropical wildlife'],
+  [/নদী|পাহাড়|দ্বীপ|শহর|দেশ|মানচিত্র/,'historic city','river delta','mountain landscape']
  ];
  const hit=rules.find(([re])=>re.test(t));
- return hit?hit.slice(1):['NASA and public domain documentary archive footage','Library of Congress historical photographs','Wikimedia Commons public domain documentary film'];
+ return hit?hit.slice(1):['NASA spacecraft','Library Congress','Wikimedia history'];
+}
+function sanitizeArchiveQuery(value){
+ const fluff=new Set(['archival','archive','archives','footage','historic','historical','public','domain','documentary','photographs','photograph','photos','photo','film','films','video','videos','clip','clips','nasa','images','image','collection','free','hd']);
+ const words=String(value||'').normalize('NFKC').replace(/[^A-Za-z0-9' -]/g,' ').split(/\s+/).map(w=>w.trim()).filter(Boolean).filter(w=>!fluff.has(w.toLowerCase()));
+ const unique=[];for(const word of words)if(!unique.some(x=>x.toLowerCase()===word.toLowerCase()))unique.push(word);
+ return unique.length>=2?unique.slice(0,4).join(''):'';
 }
 function offlinePlan(scenes,images){return scenes.map((s,i)=>{
  const locations=extractLocations(s.transcript);
@@ -229,7 +244,7 @@ function officialArchiveAsset(candidate){
 }
 
 async function main(){
- log('OpenRouter endpoint:',OPENROUTER_BASE_URL,'API key configured:',Boolean(key));
+ log('OpenRouter endpoint:',OPENROUTER_BASE_URL,'chat request URL:',OPENROUTER_CHAT_URL,'API key configured:',Boolean(key),'key length:',key.length,'key starts sk-or-:',key.startsWith('sk-or-'));
  await fs.mkdir(mediaDir,{recursive:true});
  const audio=find(['audio.mp3','audio.wav','audio.m4a','audio.aac','audio.ogg']);
  if(!audio)throw new Error('ZIP needs an audio file (mp3/wav/m4a/aac/ogg)');
@@ -264,7 +279,7 @@ async function main(){
    const evidenceDigits=s.transcript.replace(/[০-৯]/g,d=>'০১২৩৪৫৬৭৮৯'.indexOf(d)).replace(/[,٬]/g,'');
    const modelQueries=(Array.isArray(r.queries)?r.queries:[r.query]).filter(q=>typeof q==='string'&&q.trim()&&/[A-Za-z]/.test(q)&&!/[\u0980-\u09FF]/.test(q)&&((q.match(/\d+/g)||[]).every(n=>evidenceDigits.includes(n)))).map(q=>q.trim());
    const fallback=fallbackQueries(s.transcript);
-   const queries=[...new Set([fallback[0],...modelQueries,...fallback.slice(1)])].slice(0,3);
+   const queries=[...new Set([fallback[0],...modelQueries,...fallback.slice(1)].map(sanitizeArchiveQuery).filter(Boolean))].slice(0,3);
    const data=safeSceneData({...defaultData(template,s,i),...(r.data&&typeof r.data==='object'?r.data:{})},s.transcript);
    if(template==='globe-map'){const locations=extractLocations(s.transcript);if(locations.length<2)template='newspaper-highlight';else{data.from=locations[0];data.to=locations[1];}}
    if(template==='dot-matrix'&&!Number.isFinite(Number(data.total)))template='newspaper-highlight';
@@ -346,7 +361,7 @@ async function main(){
   const data={...safeSceneData({...defaultData(template,s,i),...(s.data||{})},s.transcript),headline:s.headline,subtitle:s.subtitle,excerpt:s.transcript.slice(0,180)};
   if(media&&kind==='video'){template='editorial';data.video=media;}
   else if(media&&kind==='image'){if(template==='parallax-depth')data.backgroundImage=media;else if(template==='detective-board')data.nodes=[{label:s.headline,image:media}];else template='editorial';data.image=media;}
-  if(!media&&!dataTemplates.includes(template))template=dataTemplates[i%dataTemplates.length];
+  if(!media){template='newspaper-highlight';data.headline=s.headline;data.excerpt=s.transcript.slice(0,180);data.kicker=s.kicker||'তথ্যচিত্র';data.fallbackVisual=true;}
   if(template===prev){template=dataTemplates.find(t=>t!==prev)||'editorial';}
   prev=template;
   output.push({...s,template,media,credit,data});

@@ -192,7 +192,7 @@ function sanitizeArchiveQuery(value){
  const fluff=new Set(['archival','archive','archives','footage','historic','historical','public','domain','documentary','photographs','photograph','photos','photo','film','films','video','videos','clip','clips','nasa','images','image','collection','free','hd']);
  const words=String(value||'').normalize('NFKC').replace(/[^A-Za-z0-9' -]/g,' ').split(/\s+/).map(w=>w.trim()).filter(Boolean).filter(w=>!fluff.has(w.toLowerCase()));
  const unique=[];for(const word of words)if(!unique.some(x=>x.toLowerCase()===word.toLowerCase()))unique.push(word);
- return unique.length>=2?unique.slice(0,4).join(''):'';
+ return unique.length>=2?unique.slice(0,4).join(' '):'';
 }
 function offlinePlan(scenes,images){return scenes.map((s,i)=>{
  const locations=extractLocations(s.transcript);

@@ -15,6 +15,10 @@ export const CrimsonInvestigativeScene: React.FC<Props> = ({templateId,data,medi
  const reveal=(delay:number)=>spring({frame:Math.max(0,frame-delay),fps,config:{damping:15,stiffness:145,mass:.65}});
  const headline=txt(data.headline||data.title,'তথ্য অনুসন্ধান'),parts=headline.split(/\s+/).filter(Boolean).slice(0,4),key=parts.pop()||headline;
  const title=txt(data.chapterTitle||data.label||data.title,headline);
+ const counterRaw=txt(data.value,'০');
+ const counterNumber=Number(counterRaw.replace(/[০-৯]/g,d=>'০১২৩৪৫৬৭৮৯'.indexOf(d)).replace(/,/g,''));
+ const counterProgress=interpolate(frame,[0,fps*1.45],[0,1],{extrapolateRight:'clamp',easing:Easing.out(Easing.cubic)});
+ const counterDisplay=Number.isFinite(counterNumber)?String(Math.round(counterNumber*counterProgress)).replace(/\d/g,d=>/[০-৯]/.test(counterRaw)?'০১২৩৪৫৬৭৮৯'[Number(d)]:d):counterRaw;
  const items=arr(data.items,[txt(data.item1,'প্রথম তথ্য'),txt(data.item2,'পরের তথ্য'),txt(data.item3,'শেষ তথ্য')]).slice(0,4);
  const labels=arr(data.labels,[txt(data.label1,'তথ্য'),txt(data.label2,'বিশ্লেষণ'),txt(data.label3,'প্রমাণ')]).slice(0,3);
  const background=<><AbsoluteFill style={{background:'radial-gradient(ellipse at 50% 38%,#431116 0%,#1E0808 43%,#0F0505 100%)'}}/><Grid/><AbsoluteFill style={{background:'linear-gradient(90deg,rgba(0,0,0,.22),transparent 45%,rgba(0,0,0,.2))'}}/></>;
@@ -73,7 +77,7 @@ export const CrimsonInvestigativeScene: React.FC<Props> = ({templateId,data,medi
    </Glass>}
    {templateId==='crimson-live-counter'&&<Glass style={{textAlign:'center'}}>
     <div style={{display:'flex',justifyContent:'center',alignItems:'center',gap:'2%',color:'#FCA5A5',fontSize:bodySize*.68,fontWeight:900,letterSpacing:'.12em'}}><span style={{width:unit*.016,height:unit*.016,borderRadius:99,background:'#EF4444',boxShadow:'0 0 20px #EF4444'}}/>LIVE DATA</div>
-    <div style={{fontSize:unit*.22,lineHeight:1.2,fontWeight:950,color:'#FCA5A5',textShadow:'0 0 28px rgba(220,38,38,.65)',margin:'4% 0'}}>{txt(data.value,'০')}<span style={{fontSize:titleSize*.52,color:'#F59E0B'}}> {txt(data.unit,'')}</span></div>
+    <div style={{fontSize:unit*.22,lineHeight:1.2,fontWeight:950,color:'#FCA5A5',textShadow:'0 0 28px rgba(220,38,38,.65)',margin:'4% 0'}}>{counterDisplay}<span style={{fontSize:titleSize*.52,color:'#F59E0B'}}> {txt(data.unit,'')}</span></div>
     <div style={{fontSize:bodySize*.9,fontWeight:850}}>{title}</div>
    </Glass>}
    {templateId==='crimson-scanner-card'&&<Glass>

@@ -123,21 +123,21 @@ function parseSrt(raw,dur){
 }
 function normalizedTokens(value){
  const normalized=String(value||'').normalize('NFKC').replace(/[০-৯]/g,d=>'০১২৩৪৫৬৭৮৯'.indexOf(d)).toLowerCase();
- return normalized.match(/[\\p{L}\\p{N}%]+/gu)||[];
+ return normalized.match(/[\p{L}\p{N}%]+/gu)||[];
 }
 function groundedPhrase(value,transcript,minWords=1,maxWords=Infinity){
- const raw=String(value||'').replace(/\\uFFFD/g,'').replace(/\\s+/g,' ').trim();
+ const raw=String(value||'').replace(/\uFFFD/g,'').replace(/\s+/g,' ').trim();
  const tokens=normalizedTokens(raw),evidence=new Set(normalizedTokens(transcript));
  if(tokens.length<minWords||tokens.length>maxWords||!tokens.every(token=>evidence.has(token)))return '';
  return raw;
 }
 function safeSceneData(value, transcript){
  const digits=String(transcript||'').replace(/[০-৯]/g,d=>'০১২৩৪৫৬৭৮৯'.indexOf(d)).replace(/[,٬]/g,'');
- const evidence=new Set((digits.match(/\\d+(?:\\.\\d+)?/g)||[]));
+ const evidence=new Set((digits.match(/\d+(?:\.\d+)?/g)||[]));
  const visit=(item)=>{
   if(typeof item==='number')return evidence.has(String(item))?item:undefined;
   if(typeof item==='string'){
-   const matches=item.replace(/[০-৯]/g,d=>'০১২৩৪৫৬৭৮৯'.indexOf(d)).match(/\\d+(?:\\.\\d+)?/g)||[];
+   const matches=item.replace(/[০-৯]/g,d=>'০১২৩৪৫৬৭৮৯'.indexOf(d)).match(/\d+(?:\.\d+)?/g)||[];
    return matches.every(n=>evidence.has(n))&&groundedPhrase(item,transcript,1)?item:undefined;
   }
   if(Array.isArray(item))return item.map(visit).filter(v=>v!==undefined);
@@ -224,11 +224,9 @@ function makeHeadline(value,index){
 
 const EXPLAINER_TEMPLATES=['explainer-hero','explainer-checklist','explainer-comparison-bars','explainer-hub-spoke','explainer-layers','explainer-gauge','explainer-reviews','explainer-versus','explainer-reject','explainer-trophy'];
 function explainerHeadline(value, transcript, index){
- const source=String(value||'').replace(/[^\u0980-\u09FF\u09E6-\u09EF A-Za-z0-9% -]/g,' ').trim().split(/\s+/).filter(Boolean).slice(0,4);
- const grounded=source.length>=2&&source.every(word=>String(transcript||'').toLowerCase().includes(word.toLowerCase()));
- if(grounded)return source.join(' ');
- const words=String(transcript||'').replace(/\uFFFD/g,'').trim().split(/\s+/).filter(Boolean).slice(0,4);
- return words.length>=2?words.join(' '):['মূল বিষয়টি বুঝুন','গুরুত্বপূর্ণ তথ্য','ঘটনার সহজ ব্যাখ্যা'][index%3];
+ const grounded=groundedPhrase(value,transcript,2,4);
+ if(grounded)return grounded;
+ return String(transcript||'').replace(/\uFFFD/g,'').trim().split(/\s+/).filter(Boolean).slice(0,4).join(' ');
 }
 async function planExplainerScenes(scenes){
  const compact=scenes.map(s=>({id:s.id,start:s.start,end:s.end,transcript:s.transcript}));

@@ -40,7 +40,13 @@ on:
         type: choice
         options:
           - 'documentary'
+          - 'crimson_investigative'
           - 'motion-explainer'
+      style_mode:
+        description: 'Optional compatibility alias for render_mode'
+        required: false
+        default: ''
+        type: string
       aspect_ratio:
         description: 'Video format (9:16 or 16:9)'
         required: true
@@ -89,7 +95,8 @@ jobs:
         env:
           JOB_ID: ${{ inputs.job_id }}
           AUTO_DIRECT: ${{ inputs.auto_direct }}
-          RENDER_MODE: ${{ inputs.render_mode }}
+          RENDER_MODE: ${{ inputs.style_mode != '' && inputs.style_mode || inputs.render_mode || 'documentary' }}
+          STYLE_MODE: ${{ inputs.style_mode }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           OPENROUTER_BASE_URL: ${{ vars.OPENROUTER_BASE_URL }}

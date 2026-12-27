@@ -5,6 +5,7 @@ import type { ParsedLoomProject } from '../parser/types';
 import { Captions } from './Captions';
 import { getStyleById } from './styles/registry';
 import { ProCinemaScene, PRO_CINEMA_TEMPLATE_IDS } from './templates/ProCinemaModules';
+import { MotionExplainerScene, MOTION_EXPLAINER_TEMPLATE_IDS } from './MotionExplainerModules';
 
 const SCENE_TRANSITION_FRAMES = 12;
 const SceneTransition: React.FC<{ kind: number; children: React.ReactNode }> = ({ kind, children }) => {
@@ -41,6 +42,17 @@ const SceneCamera: React.FC<{ children: React.ReactNode }> = ({ children }) => {
     extrapolateLeft: 'clamp', extrapolateRight: 'clamp', easing: Easing.bezier(0.22, 1, 0.36, 1),
   });
   return <AbsoluteFill style={{ transform: 'scale(' + (1.035 - 0.035 * progress) + ') translateX(' + ((progress - 0.5) * 0.5) + '%)', transformOrigin: 'center center' }}>{children}</AbsoluteFill>;
+};
+
+const DocumentaryFootageScene: React.FC<{src?:string;type?:'video'|'image';headline:string;index:number}> = ({src,type,headline,index}) => {
+  const frame=useCurrentFrame();
+  const {fps}=useVideoConfig();
+  const zoom=1.025+0.075*interpolate(frame,[0,fps*5],[0,1],{extrapolateRight:'clamp',easing:Easing.bezier(0.22,1,0.36,1)});
+  return <AbsoluteFill style={{background:'#17211c'}}>
+    {src && type==='video' ? <OffthreadVideo src={staticFile(src)} muted loop style={{width:'100%',height:'100%',objectFit:'cover'}} /> : src ? <Img src={staticFile(src)} style={{width:'100%',height:'100%',objectFit:'cover',transform:'scale('+zoom+')'}} /> : <AbsoluteFill style={{background:'linear-gradient(135deg,#263b31,#101b16)'}}/>}
+    <AbsoluteFill style={{background:'linear-gradient(180deg,rgba(0,0,0,.04) 35%,rgba(0,0,0,.82) 100%)'}} />
+    <div style={{position:'absolute',left:'6%',right:'6%',bottom:'8%',color:'#fff',fontFamily:'"Hind Siliguri","Noto Sans Bengali",sans-serif',fontSize:'clamp(28px,5.2vw,78px)',lineHeight:1.18,fontWeight:900,textShadow:'0 3px 18px #000',maxWidth:'90%'}}>{headline}</div>
+  </AbsoluteFill>;
 };
 
 export interface MainVideoProps {
@@ -131,16 +143,17 @@ export const MainVideo: React.FC<MainVideoProps> = ({
           ...(nestedData && typeof nestedData === 'object' && !Array.isArray(nestedData) ? nestedData : {}),
         };
         const isProCinema = PRO_CINEMA_TEMPLATE_IDS.includes(sceneTemplateId.toLowerCase());
-
-        const rawMediaPath = typeof active.params?.mediaPath === 'string'
-          ? active.params.mediaPath
-          : active.mediaPath ?? scene.mediaPath;
+        const isMotionExplainer = renderMode === 'motion-explainer' || MOTION_EXPLAINER_TEMPLATE_IDS.includes(sceneTemplateId.toLowerCase());
         const mappedMedia = mediaManifest[scene.id]?.file;
         const mediaSrc = mappedMedia;
-        const isEditorialMedia = isProCinema || ['bizgist-editorial','documentary-pro','editorial-vox','vox-editorial','lemmino-noir','magnates-cinema','kurz-motion','fern-investigative','second-look-classic'].includes(styleId);
-        const renderedScene = isProCinema
-          ? <ProCinemaScene templateId={sceneTemplateId} data={sceneData} />
-          : <SceneComp templateId={active.templateId} params={active.params} mediaSrc={isEditorialMedia ? mediaSrc : undefined} styleId={styleId} />;
+        const isEditorialMedia = renderMode === 'documentary' || isProCinema || ['bizgist-editorial','documentary-pro','editorial-vox','vox-editorial','lemmino-noir','magnates-cinema','kurz-motion','fern-investigative','second-look-classic'].includes(styleId);
+        const renderedScene = renderMode === 'documentary'
+          ? <DocumentaryFootageScene src={mediaSrc} type={mediaManifest[scene.id]?.type} headline={String(sceneData.headline || sceneData.title || scene.title || '')} index={index} />
+          : isMotionExplainer
+            ? <MotionExplainerScene templateId={sceneTemplateId} data={sceneData} />
+            : isProCinema
+              ? <ProCinemaScene templateId={sceneTemplateId} data={sceneData} />
+              : <SceneComp templateId={active.templateId} params={active.params} mediaSrc={isEditorialMedia ? mediaSrc : undefined} styleId={styleId} />;
 
 
         return (
@@ -172,7 +185,7 @@ export const MainVideo: React.FC<MainVideoProps> = ({
         );
       })}
 
-      {showCaptions && <Captions words={project.words} />}
+      {showCaptions && renderMode === 'standard' && <Captions words={project.words} />}
     </AbsoluteFill>
   );
 };

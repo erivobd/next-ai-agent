@@ -188,7 +188,7 @@ fun HomeScreen(
                 Text("Cloud Render Studio", color = Color(0xFFF5F7F4), fontSize = 30.sp, lineHeight = 36.sp, fontWeight = FontWeight.Black)
                 Text("তোমার প্রজেক্ট ZIP আপলোড করো। ক্লাউডে ভিডিও তৈরি হবে, মূল ফাইলের নামও থাকবে।", color = MutedMint, fontSize = 13.sp, lineHeight = 20.sp)
                 Button(onClick = { if (hasProject) startRender() else onPickZip() }, enabled = !isRendering, modifier = Modifier.fillMaxWidth().height(50.dp), shape = CircleShape, colors = ButtonDefaults.buttonColors(containerColor = NeonLime, contentColor = Color(0xFF10150A))) {
-                    Icon(if (hasProject) Icons.Rounded.PlayArrow else Icons.Rounded.Add, null); Spacer(Modifier.width(7.dp)); Text(if (hasProject) "Start Cloud Render" else "+ New Cloud Render", fontWeight = FontWeight.Black)
+                    Icon(if (hasProject) Icons.Rounded.PlayArrow else Icons.Rounded.Add, null); Spacer(Modifier.width(7.dp)); Text(if (hasProject) "Start Cloud Render" else "New Cloud Render", fontWeight = FontWeight.Black)
                 }
                 if (hasProject) Text("প্রস্তুত ZIP: $originalZipName", color = NeonLime, fontSize = 12.sp, fontWeight = FontWeight.Bold)
             }

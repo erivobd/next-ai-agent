@@ -21,22 +21,22 @@ function walk(dir){if(!fsSync.existsSync(dir))return[];return fsSync.readdirSync
 function find(names){return walk(root).find(f=>names.includes(path.basename(f).toLowerCase()))||null;}
 function duration(file){return Number(run('ffprobe',['-v','error','-show_entries','format=duration','-of','default=noprint_wrappers=1:nokey=1',file]).trim());}
 function parseJson(text){const s=String(text||'').replace(/^\x60\x60\x60(?:json)?\s*/i,'').replace(/\s*\x60\x60\x60$/,'').trim();if(s.startsWith('[')||s.startsWith('{'))return JSON.parse(s);const a=s.indexOf('['),b=s.lastIndexOf(']');if(a>=0&&b>a)return JSON.parse(s.slice(a,b+1));const x=s.indexOf('{'),y=s.lastIndexOf('}');if(x>=0&&y>x)return JSON.parse(s.slice(x,y+1));throw new Error('Model did not return JSON');}
-let modelCatalog=null;
+let modelCatalog=null,modelCatalogAvailable=false;
 async function getModels(vision){
  if(modelCatalog===null){
-  try{const r=await fetch('https://openrouter.ai/api/v1/models',{headers:{Authorization:'Bearer '+key,'User-Agent':UA},signal:AbortSignal.timeout(20000)});if(!r.ok)throw new Error('models endpoint HTTP '+r.status);const j=await r.json();modelCatalog=Array.isArray(j.data)?j.data:[];}catch(e){log('Model catalog unavailable; using prioritized fallbacks:',e.message);modelCatalog=[];}
+  try{const r=await fetch('https://openrouter.ai/api/v1/models',{headers:{Authorization:'Bearer '+key,'User-Agent':UA},signal:AbortSignal.timeout(20000)});if(!r.ok)throw new Error('models endpoint HTTP '+r.status);const j=await r.json();modelCatalog=Array.isArray(j.data)?j.data:[];modelCatalogAvailable=true;}catch(e){log('Model catalog unavailable; using prioritized fallbacks:',e.message);modelCatalog=[];}
  }
  const preferred=vision?['openai/gpt-4o-mini','google/gemini-2.0-flash-001','qwen/qwen2.5-vl-7b-instruct']:['openai/gpt-4o-mini','google/gemini-2.0-flash-001','qwen/qwen2.5-7b-instruct'];
- if(modelCatalog.length){
+ if(modelCatalogAvailable){
   const eligible=modelCatalog.filter(m=>{const modality=String(m.architecture?.modality||'').toLowerCase(),inputs=m.architecture?.input_modalities||m.input_modalities||[];return vision?(modality.includes('image')||inputs.includes('image')):(!modality||modality.includes('text')||inputs.includes('text'));}).map(m=>m.id);
   const ordered=[...preferred.filter(id=>eligible.includes(id)),...eligible.filter(id=>!preferred.includes(id))].slice(0,12);
-  if(ordered.length)return ordered;
+  return ordered;
  }
  return preferred;
 }
 async function router(messages,vision=false){
  if(!key)throw new Error('OPENROUTER_API_KEY missing');
- const models=await getModels(vision);let last;
+ const models=await getModels(vision);if(!models.length)throw new Error('No active OpenRouter '+(vision?'vision':'text')+' models are available');let last;
  for(const model of models)for(let n=0;n<3;n++)try{
   const r=await fetch('https://openrouter.ai/api/v1/chat/completions',{method:'POST',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json','HTTP-Referer':'https://github.com/erivobd/next-ai-agent','X-Title':'MotionStudio Auto-Director','User-Agent':UA},body:JSON.stringify({model,temperature:0.2,max_tokens:6000,messages}),signal:AbortSignal.timeout(90000)});
   if(r.status===429||r.status===503||r.status>=500)throw Object.assign(new Error('OpenRouter HTTP '+r.status),{retry:true});

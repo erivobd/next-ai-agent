@@ -405,7 +405,7 @@ async function planCrimsonScenes(scenes,images){
   const phrases=crimsonPhrases(scene.transcript);
   if(footage){
    const queries=[...(Array.isArray(row.queries)?row.queries:[]),...fallbackQueries(scene.transcript)].map(sanitizeArchiveQuery).filter(Boolean);
-   const userImage=images.includes(row.userImage)?row.userImage:null;
+   const userImage=images.includes(row.userImage)?row.userImage:(images.length?images[Math.floor(index/2)%images.length]:null);
    return {...scene,layout,template:'crimson-footage-hook',headline,title:headline,queries:[...new Set(queries)].slice(0,3),userImage,data:{headline},transition:index%2?'whip-zoom':'glitch-bar',sfx:'pop'};
   }
   let template=CRIMSON_CARD_TEMPLATES.includes(row.template)?row.template:crimsonFallbackTemplate(scene.transcript);
@@ -488,7 +488,8 @@ async function renderCrimsonMode({scenes,transcript,dur,aspectRatio,images}){
  const used=new Set(),output=[];
  for(const scene of plan){
   if(scene.layout!=='footage'){output.push(scene);continue;}
-  const selected=downloaded.find(item=>item.sceneId===scene.id&&approved.has(item.id)&&!used.has(item.candidate.url||item.candidate.localPath));
+  const sceneCandidates=downloaded.filter(item=>item.sceneId===scene.id&&approved.has(item.id)&&!used.has(item.candidate.url||item.candidate.localPath));
+  const selected=sceneCandidates.find(item=>item.candidate.source==='user')||sceneCandidates[0];
   if(!selected)throw new Error('Crimson footage scene '+scene.id+' has no unique Vision-QC-approved HD asset.');
   used.add(selected.candidate.url||selected.candidate.localPath);
   const ext=selected.candidate.kind==='video'?'.mp4':(path.extname(selected.file)||'.jpg');

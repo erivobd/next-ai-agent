@@ -128,12 +128,15 @@ jobs:
           fi
           python3 - <<'PY'
           from pathlib import Path
+          vendored = sorted(Path("assets/fonts/bengali").glob("*.ttf"))
+          if vendored and len(vendored) != 4:
+              raise SystemExit(f"Expected exactly 4 vendored Bengali fonts, found {len(vendored)}")
           fonts = sorted(Path("prepared-project/fonts").glob("*.ttf"))
           if not fonts:
               raise SystemExit("No Bengali TTF fonts were bundled")
           for font in fonts:
               data = font.read_bytes()
-              if len(data) <= 50 * 1024 or data[:4] != b"\\x00\\x01\\x00\\x00":
+              if len(data) <= 50 * 1024 or data[:4].hex() != "00010000":
                   raise SystemExit(f"Invalid or undersized TrueType font: {font} ({len(data)} bytes)")
               print(f"Verified {font.name}: {len(data):,} bytes")
           PY

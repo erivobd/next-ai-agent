@@ -23,7 +23,7 @@ async function getJson(url, attempts = 3) {
 function cleanTitle(value) { return String(value || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim(); }
 function eligible(candidate, kind) {
   const title = cleanTitle(candidate.title);
-  if (BLOCKED.test(title) || BLOCKED.test((candidate.tags || []).join(' ')) || /\\.svg(?:$|\\?)/i.test(candidate.url || '')) return false;
+  if (BLOCKED.test(title) || BLOCKED.test((candidate.tags || []).join(' ')) || /\.svg(?:$|\?)/i.test(candidate.url || '')) return false;
   if (kind === 'video') return Number(candidate.width || 0) >= 1280 && Number(candidate.height || 0) >= 720 && candidate.width >= candidate.height;
   return Number(candidate.width || 0) >= 1200 && Number(candidate.height || 0) >= 675 && candidate.width >= candidate.height;
 }

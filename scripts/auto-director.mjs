@@ -223,8 +223,8 @@ async function preview(c,file,id){
   const strip=path.join(dir,id+'-strip.jpg');
   run('ffmpeg',['-hide_banner','-loglevel','error','-y','-i',frames[0],'-i',frames[1],'-i',frames[2],'-filter_complex','hstack=inputs=3',strip]);return strip;
  }
- const f=path.join(dir,id+'-image.jpg');
- run('ffmpeg',['-hide_banner','-loglevel','error','-y','-i',file,'-vf','scale=900:600:force_original_aspect_ratio=decrease,pad=900:600:(ow-iw)/2:(oh-ih)/2','-frames:v','1',f]);return f;
+ const f=path.join(dir,id+'-image-strip.jpg');
+ run('ffmpeg',['-hide_banner','-loglevel','error','-y','-i',file,'-filter_complex','[0:v]scale=480:270:force_original_aspect_ratio=increase,crop=480:270,split=3[a][b][c];[a][b][c]hstack=inputs=3','-frames:v','1',f]);return f;
 }
 
 async function qcBatch(items,index){

@@ -222,7 +222,7 @@ async function main(){
   }catch(e){log('Candidate download rejected',c.id,e.message);}
  }
 
- const approved=new Set(),rejected=new Set();
+ const approved=new Set(),rejected=new Set(),visionUnavailableIds=new Set();
  let visionPass=0,visionReject=0,visionUnavailable=false;
  if(key&&downloaded.length){
   for(let i=0,b=0;i<downloaded.length;i+=8,b++){

@@ -89,6 +89,13 @@ fun HomeScreen(
     bgmFile: File?,
     mediaFiles: Map<String, File>,
     onPickZip: () -> Unit,
+    selectedAudioName: String,
+    selectedImageCount: Int,
+    onPickAudio: () -> Unit,
+    onClearAudio: () -> Unit,
+    onPickImages: () -> Unit,
+    onClearImages: () -> Unit,
+    onStartAutoDirector: () -> Unit,
     onGoPrompt: () -> Unit,
     onRenderStarted: () -> Unit,
     onGoLibrary: () -> Unit,
@@ -182,15 +189,42 @@ fun HomeScreen(
     var recentVideos by remember { mutableStateOf<List<RenderedVideo>>(emptyList()) }
     LaunchedEffect(recentRefreshKey) { recentVideos = runCatching { CloudRenderer.fetchRenderedVideos().filter { it.assetId > 0L } }.getOrDefault(emptyList()) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-        Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = ForestSurface), border = BorderStroke(1.dp, ForestBorder), shape = RoundedCornerShape(16.dp)) {
-            Column(Modifier.fillMaxWidth().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("CLOUD DOCUMENTARY ENGINE", color = MutedMint, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                Text("Cloud Render Studio", color = Color(0xFFF5F7F4), fontSize = 30.sp, lineHeight = 36.sp, fontWeight = FontWeight.Black)
-                Text("তোমার প্রজেক্ট ZIP আপলোড করো। ক্লাউডে ভিডিও তৈরি হবে, মূল ফাইলের নামও থাকবে।", color = MutedMint, fontSize = 13.sp, lineHeight = 20.sp)
-                Button(onClick = { if (hasProject) startRender() else onPickZip() }, enabled = !isRendering, modifier = Modifier.fillMaxWidth().height(50.dp), shape = CircleShape, colors = ButtonDefaults.buttonColors(containerColor = NeonLime, contentColor = Color(0xFF10150A))) {
-                    Icon(if (hasProject) Icons.Rounded.PlayArrow else Icons.Rounded.Add, null); Spacer(Modifier.width(7.dp)); Text(if (hasProject) "Start Cloud Render" else "New Cloud Render", fontWeight = FontWeight.Black)
+        Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = ForestSurface), border = BorderStroke(1.dp, NeonLime.copy(alpha = 0.35f)), shape = RoundedCornerShape(22.dp)) {
+            Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Text("MOTIONSTUDIO • AUTO DOCUMENTARY", color = MutedMint, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                Text("Auto-Director Studio", color = Color(0xFFF5F7F4), fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.Black)
+                Text("শুধু অডিও বেছে নাও। চাইলে নিজের ছবি যোগ করো। বাকি ভিডিও Auto-Director তৈরি করবে।", color = MutedMint, fontSize = 13.sp, lineHeight = 20.sp)
+                Column(Modifier.fillMaxWidth().background(ForestBg, RoundedCornerShape(15.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("01  •  REQUIRED AUDIO", color = NeonLime, fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 0.8.sp)
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(11.dp)).clickable(enabled = !isRendering) { onPickAudio() }.padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.AudioFile, null, tint = NeonLime, modifier = Modifier.size(23.dp))
+                        Text(if (selectedAudioName.isBlank()) "অডিও সিলেক্ট করো (.mp3 / .wav / .m4a)" else selectedAudioName, color = Color(0xFFF5F7F4), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        if (selectedAudioName.isNotBlank()) {
+                            Icon(Icons.Rounded.CheckCircle, null, tint = NeonLime, modifier = Modifier.size(19.dp))
+                            IconButton(onClick = onClearAudio, enabled = !isRendering) { Text("×", color = Color(0xFFF5F7F4), fontSize = 23.sp, fontWeight = FontWeight.Bold) }
+                        } else Icon(Icons.Rounded.ChevronRight, null, tint = MutedMint)
+                    }
                 }
-                if (hasProject) Text("প্রস্তুত ZIP: $originalZipName", color = NeonLime, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                Column(Modifier.fillMaxWidth().background(ForestBg, RoundedCornerShape(15.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("02  •  OPTIONAL IMAGES", color = NeonLime, fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 0.8.sp)
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(11.dp)).clickable(enabled = !isRendering) { onPickImages() }.padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.AddPhotoAlternate, null, tint = NeonLime, modifier = Modifier.size(23.dp))
+                        Text(if (selectedImageCount == 0) "নিজের ছবি যোগ করো (অপশনাল)" else "${selectedImageCount}টি ছবি সিলেক্টেড", color = Color(0xFFF5F7F4), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                        if (selectedImageCount > 0) {
+                            Icon(Icons.Rounded.CheckCircle, null, tint = NeonLime, modifier = Modifier.size(19.dp))
+                            IconButton(onClick = onClearImages, enabled = !isRendering) { Text("×", color = Color(0xFFF5F7F4), fontSize = 23.sp, fontWeight = FontWeight.Bold) }
+                        } else Icon(Icons.Rounded.ChevronRight, null, tint = MutedMint)
+                    }
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Text("03  •  READY TO CREATE", color = NeonLime, fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 0.8.sp)
+                    Button(onClick = onStartAutoDirector, enabled = selectedAudioName.isNotBlank() && !isRendering, modifier = Modifier.fillMaxWidth().height(54.dp), shape = CircleShape, colors = ButtonDefaults.buttonColors(containerColor = NeonLime, contentColor = Color(0xFF10150A), disabledContainerColor = ForestBorder, disabledContentColor = MutedMint)) {
+                        if (isRendering) CircularProgressIndicator(Modifier.size(18.dp), color = ForestBg, strokeWidth = 2.dp)
+                        else Icon(Icons.Rounded.AutoAwesome, null)
+                        Spacer(Modifier.width(8.dp))
+                        Text(if (isRendering) "Auto-Director কাজ করছে..." else "✨ Auto-Director রেন্ডার শুরু করো", fontWeight = FontWeight.Black, fontSize = 13.sp)
+                    }
+                }
             }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

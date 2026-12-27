@@ -157,7 +157,9 @@ function sceneGroups(words,dur,minCut=3.5,maxCut=5.5,forceEven=false){
   const lower=Math.max(previous+minCut,dur-remaining*maxCut);
   const upper=Math.min(previous+maxCut,dur-remaining*minCut);
   const wordEnds=words.map(w=>Number(w.end)).filter(t=>Number.isFinite(t)&&t>lower&&t<=upper);
-  const boundary=wordEnds.length?wordEnds.reduce((best,t)=>Math.abs(t-ideal)<Math.abs(best-ideal)?t:best,wordEnds[0]):Math.min(upper,Math.max(lower,ideal));
+  const phraseEnds=words.filter(w=>w.phraseEnd).map(w=>Number(w.end)).filter(t=>Number.isFinite(t)&&t>lower&&t<=upper);
+  const candidates=phraseEnds.length?phraseEnds:wordEnds;
+  const boundary=candidates.length?candidates.reduce((best,t)=>Math.abs(t-ideal)<Math.abs(best-ideal)?t:best,candidates[0]):Math.min(upper,Math.max(lower,ideal));
   boundaries.push(Number(boundary.toFixed(3)));
  }
  boundaries.push(dur);
@@ -358,7 +360,7 @@ function crimsonWordsFromSrt(cues){
   return tokens.map((token,index)=>{
    const start=cue.start+(cue.end-cue.start)*used/total;used+=weights[index];
    const end=cue.start+(cue.end-cue.start)*used/total;
-   return {start,end,text:token};
+   return {start,end,text:token,phraseEnd:/[।!?;,.]$/.test(token)||index===tokens.length-1};
   });
  });
 }

@@ -93,7 +93,7 @@ export async function searchLibraryOfCongress(query, limit = 8) {
       for (const item of data.results || []) {
         const title = cleanTitle(item.title);
         const rights = String(item.rights || item.rights_advisory || '').toLowerCase();
-        if (!rights || !/(public domain|no known restrictions|no known copyright)/i.test(rights)) continue;
+        if (!rights || !/(public domain|no known copyright)/i.test(rights)) continue;
         const isVideo = endpoint === 'film-and-videos';
         const resources = item.resources || [];
         const image = (item.image_url || []).find((value) => /^https:/.test(value));
@@ -129,6 +129,8 @@ export async function searchNasa(query, limit = 8) {
         mediaUrl = matching.find((href) => /~orig/i.test(href)) || matching.find((href) => /~large|~medium/i.test(href)) || matching[0] || '';
       } catch { mediaUrl = ''; }
       if (meta.photographer && !/NASA|JPL|USGS|public domain/i.test(meta.photographer)) continue;
+      const copyright = String(meta.copyright || meta.rights || '').toLowerCase();
+      if (copyright && !/(public domain|no copyright)/i.test(copyright)) continue;
       const candidate = { source: 'nasa', title: cleanTitle(meta.title), url: mediaUrl, kind, width, height, tags: (meta.keywords || []).map((v) => v.name || v), credit: 'ফুটেজ: NASA', pageUrl: item.href };
       if (mediaUrl && eligible(candidate, kind)) out.push(candidate);
       await sleep(300);

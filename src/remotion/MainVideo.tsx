@@ -134,9 +134,10 @@ export const MainVideo: React.FC<MainVideoProps> = ({
           ? active.params.mediaPath
           : active.mediaPath ?? scene.mediaPath;
         const mappedMedia = mediaManifest[scene.id]?.file;
-        const mediaSrc = rawMediaPath
+        const normalizedRawMedia = rawMediaPath
           ? rawMediaPath.replace(/^media\//i, 'job-media/').replace(/^\//, '')
-          : mappedMedia;
+          : undefined;
+        const mediaSrc = mappedMedia || normalizedRawMedia;
         const isEditorialMedia = isProCinema || ['bizgist-editorial','documentary-pro','editorial-vox','vox-editorial','lemmino-noir','magnates-cinema','kurz-motion','fern-investigative','second-look-classic'].includes(styleId);
         const renderedScene = isProCinema
           ? <ProCinemaScene templateId={sceneTemplateId} data={sceneData} />
@@ -172,7 +173,7 @@ export const MainVideo: React.FC<MainVideoProps> = ({
         );
       })}
 
-      {showCaptions && <Captions words={project.words} />}
+      {false && showCaptions && <Captions words={project.words} />}
     </AbsoluteFill>
   );
 };

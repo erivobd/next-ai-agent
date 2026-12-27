@@ -71,11 +71,11 @@ export async function searchInternetArchive(query, limit = 8) {
         const collections = Array.isArray(archiveMeta.collection) ? archiveMeta.collection.join(' ').toLowerCase() : String(archiveMeta.collection || '').toLowerCase();
         if (!/(public[ _-]?domain|no known copyright)/i.test(rights) && !collections.includes('prelinger')) continue;
         const files = metadata.files || [];
-        const mp4 = files.filter((f) => /\.mp4$/i.test(f.name || '') && !/thumb|preview|sample/i.test(f.name || '') && Number(f.size || 0) > 2_000_000)
-          .sort((a, b) => Number(b.size || 0) - Number(a.size || 0))[0];
-        if (!mp4) continue;
+        const playable = files.filter((f) => /\.(?:mp4|webm|ogv|mov)$/i.test(f.name || '') && !/thumb|preview|sample/i.test(f.name || '') && Number(f.size || 0) > 2_000_000)
+          .sort((a, b) => Number(/\.mp4$/i.test(b.name) - /\.mp4$/i.test(a.name)) || Number(b.size || 0) - Number(a.size || 0))[0];
+        if (!playable) continue;
         out.push({
-          source: 'archive', title: cleanTitle(doc.title), url: 'https://archive.org/download/' + encodeURIComponent(doc.identifier) + '/' + mp4.name.split('/').map(encodeURIComponent).join('/'),
+          source: 'archive', title: cleanTitle(doc.title), url: 'https://archive.org/download/' + encodeURIComponent(doc.identifier) + '/' + playable.name.split('/').map(encodeURIComponent).join('/'),
           kind: 'video', width: 1280, height: 720, tags: Array.isArray(doc.subject) ? doc.subject : [], credit: 'ফুটেজ: Internet Archive',
           pageUrl: 'https://archive.org/details/' + encodeURIComponent(doc.identifier), identifier: doc.identifier,
         });
@@ -99,7 +99,7 @@ export async function searchLibraryOfCongress(query, limit = 8) {
         const isVideo = endpoint === 'film-and-videos';
         const resources = item.resources || [];
         const image = (item.image_url || []).find((value) => /^https:/.test(value));
-        const resource = resources.flatMap((r) => r.files || []).find((f) => /\.(mp4|mov)$/i.test(f.url || ''));
+        const resource = resources.flatMap((r) => r.files || []).find((f) => /\.(?:mp4|webm|ogv|mov)$/i.test(f.url || ''));
         const mediaUrl = isVideo ? resource?.url : image;
         if (!mediaUrl) continue;
         const candidate = { source: 'loc', title, url: mediaUrl, kind: isVideo ? 'video' : 'image',
@@ -115,29 +115,33 @@ export async function searchLibraryOfCongress(query, limit = 8) {
 
 export async function searchNasa(query, limit = 8) {
   const out = [];
-  try {
-    const data = await getJson('https://images-api.nasa.gov/search?media_type=image,video&q=' + encodeQuery(query) + '&page_size=' + limit);
-    for (const item of data.collection?.items || []) {
-      const meta = item.data?.[0] || {};
-      const links = item.links || [];
-      const thumb = links.find((link) => link.rel === 'preview' && /^https:/.test(link.href || ''));
-      if (!thumb) continue;
-      const kind = meta.media_type === 'video' ? 'video' : 'image';
-      let mediaUrl = '', width = 1600, height = 900;
-      try {
-        const assets = await getJson(item.href);
-        const hrefs = (assets.collection?.items || []).map((entry) => entry.href).filter((href) => typeof href === 'string');
-        const matching = kind === 'video' ? hrefs.filter((href) => /\.mp4(?:$|\?)/i.test(href)) : hrefs.filter((href) => /\.(jpg|jpeg|png)(?:$|\?)/i.test(href));
-        mediaUrl = matching.find((href) => /~orig/i.test(href)) || matching.find((href) => /~large|~medium/i.test(href)) || matching[0] || '';
-      } catch { mediaUrl = ''; }
-      if (meta.photographer && !/NASA|JPL|USGS|public domain/i.test(meta.photographer)) continue;
-      const copyright = String(meta.copyright || meta.rights || '').toLowerCase();
-      if (copyright && !/(public domain|no copyright)/i.test(copyright)) continue;
-      const candidate = { source: 'nasa', title: cleanTitle(meta.title), url: mediaUrl, kind, width, height, tags: (meta.keywords || []).map((v) => v.name || v), credit: 'ফুটেজ: NASA', pageUrl: item.href };
-      if (mediaUrl && eligible(candidate, kind)) out.push(candidate);
-      await sleep(300);
-    }
-  } catch (error) { console.warn('[nasa] ' + error.message); }
+  for (const mediaType of ['video', 'image']) {
+    try {
+      const url = 'https://images-api.nasa.gov/search?media_type=' + mediaType + '&q=' + encodeQuery(query) + '&page_size=' + limit;
+      const data = await getJson(url);
+      for (const item of data.collection?.items || []) {
+        const meta = item.data?.[0] || {};
+        if (meta.media_type !== mediaType) continue;
+        let mediaUrl = '';
+        try {
+          const assets = await getJson(item.href);
+          const hrefs = (assets.collection?.items || []).map((entry) => entry.href).filter((href) => typeof href === 'string');
+          const extensions = mediaType === 'video' ? /\\.(?:mp4|webm|ogv|mov)(?:$|\\?)/i : /\\.(?:jpg|jpeg|png|webp)(?:$|\\?)/i;
+          const matching = hrefs.filter((href) => extensions.test(href));
+          mediaUrl = matching.find((href) => /~orig/i.test(href)) || matching.find((href) => /~large|~medium|hd/i.test(href)) || matching[0] || '';
+        } catch (error) { console.warn('[nasa assets] ' + error.message); }
+        if (!mediaUrl) continue;
+        if (meta.photographer && !/NASA|JPL|USGS|public domain/i.test(meta.photographer)) continue;
+        const copyright = String(meta.copyright || meta.rights || '').toLowerCase();
+        if (copyright && !/(public domain|no copyright)/i.test(copyright)) continue;
+        const candidate = { source:'nasa', title:cleanTitle(meta.title), url:mediaUrl, kind:mediaType,
+          width:Number(meta.width||1600), height:Number(meta.height||900),
+          tags:(meta.keywords||[]).map(v=>v.name||v), credit:'আর্কাইভ: NASA', pageUrl:item.href };
+        if (eligible(candidate,candidate.kind)) out.push(candidate);
+        await sleep(200);
+      }
+    } catch (error) { console.warn('[nasa ' + mediaType + '] ' + error.message); }
+  }
   return out;
 }
 
@@ -172,6 +176,8 @@ export async function downloadCandidate(candidate, outputFile, { trimVideo = tru
   if (!response.ok) throw new Error(candidate.source + ' download HTTP ' + response.status);
   const rawFile = candidate.kind === 'video' && trimVideo ? outputFile + '.source' : outputFile;
   await fs.writeFile(rawFile, Buffer.from(await response.arrayBuffer()));
+  const rawStat = await fs.stat(rawFile);
+  if (rawStat.size <= 15 * 1024) { await fs.rm(rawFile, { force: true }); throw new Error('Downloaded media is too small (' + rawStat.size + ' bytes)'); }
   const probe = spawnSync('ffprobe', ['-v','error','-select_streams','v:0','-show_entries','stream=width,height','-of','json',rawFile], { encoding:'utf8' });
   if (probe.status !== 0) { await fs.rm(rawFile,{force:true}); throw new Error('Could not inspect downloaded media metadata'); }
   const stream = JSON.parse(probe.stdout || '{}').streams?.[0] || {};
@@ -180,13 +186,15 @@ export async function downloadCandidate(candidate, outputFile, { trimVideo = tru
     await fs.rm(rawFile,{force:true});
     throw new Error('Downloaded asset failed 16:9 HD metadata pre-filter ('+width+'x'+height+')');
   }
-  if (candidate.kind === 'video' && trimVideo) {
+  if (candidate.kind === 'video' && (trimVideo || !/\.mp4$/i.test(outputFile))) {
     const seconds = Number(spawnSync('ffprobe',['-v','error','-show_entries','format=duration','-of','default=noprint_wrappers=1:nokey=1',rawFile],{encoding:'utf8'}).stdout || 0);
     if (seconds < 2) { await fs.rm(rawFile,{force:true}); throw new Error('Video is too short for a usable documentary clip'); }
     const clipSeconds = Math.min(7, Math.max(1, seconds - 0.25));
-    const result = spawnSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-ss', '0.25', '-i', rawFile, '-t', String(clipSeconds), '-vf', 'scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2', '-r', '24', '-an', '-c:v', 'libx264', '-preset', 'veryfast', '-pix_fmt', 'yuv420p', outputFile], { encoding: 'utf8' });
+    const result = spawnSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-ss', '0.25', '-i', rawFile, '-t', String(clipSeconds), '-vf', 'scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2', '-r', '24', '-an', '-c:v', 'libx264', '-preset', 'veryfast', '-profile:v', 'high', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', outputFile], { encoding: 'utf8' });
     await fs.rm(rawFile, { force: true });
-    if (result.status !== 0) throw new Error('ffmpeg trim failed: ' + (result.stderr || '').slice(-800));
+    if (result.status !== 0) throw new Error('ffmpeg H.264 normalization failed: ' + (result.stderr || '').slice(-800));
+    const normalized = await fs.stat(outputFile);
+    if (normalized.size <= 15 * 1024) throw new Error('Normalized MP4 is unexpectedly small (' + normalized.size + ' bytes)');
   }
   return outputFile;
 }

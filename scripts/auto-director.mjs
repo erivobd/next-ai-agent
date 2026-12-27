@@ -36,7 +36,7 @@ function parseJson(text){const s=String(text||'').replace(/^\x60\x60\x60(?:json)
 let modelCatalog=null,modelCatalogAvailable=false;
 async function getModels(vision){
  if(modelCatalog===null){
-  try{const r=await fetch(OPENROUTER_BASE_URL+'/models',{headers:{Authorization:'Bearer '+key,'User-Agent':UA},signal:AbortSignal.timeout(20000)});if(!r.ok)throw new Error('models endpoint HTTP '+r.status);const j=await r.json();modelCatalog=Array.isArray(j.data)?j.data:[];modelCatalogAvailable=true;}
+  try{const r=await fetch(OPENROUTER_BASE_URL+'/models',{headers:{Authorization:'Bearer '+key,'User-Agent':UA},signal:AbortSignal.timeout(20000)});log('OpenRouter model catalog HTTP '+r.status);if(!r.ok)throw new Error('models endpoint HTTP '+r.status);const j=await r.json();modelCatalog=Array.isArray(j.data)?j.data:[];modelCatalogAvailable=true;}
   catch(e){log('OpenRouter model catalog unavailable:',e.message);modelCatalog=[];}
  }
  const free=m=>String(m.id||'').endsWith(':free')||(Number(m.pricing?.prompt)===0&&Number(m.pricing?.completion)===0);
@@ -158,13 +158,35 @@ function defaultData(template,s,index){
  if(template==='timeline-counter'&&year!==undefined)base.value=year;
  return base;
 }
-function offlinePlan(scenes,images){return scenes.map((s,i)=>{const pairs=[
- [/অ্যাপোলো|চাঁদে অবতরণ|চন্দ্র|নাসা|মহাকাশ/,'Apollo 11 Saturn V launch','Lunar Module Eagle on the Moon','Houston Mission Control Apollo 11'],
- [/সমুদ্র|সাগর|মহাসাগর|জাহাজ/,'ocean expedition archival ship at sea','historical maritime navigation'],
- [/যুদ্ধ|সেনা|সাম্রাজ্য|রাজা|ইতিহাস/,'historical archival battle photographs','historic city documentary archive'],
- [/জঙ্গল|বন|প্রাণী|বাঘ/,'wildlife rainforest documentary photography','tropical forest aerial archive'],
- [/নদী|পাহাড়|দ্বীপ|শহর/,'historical landscape aerial photography','archival city street photographs']
- ],match=pairs.find(p=>p[0].test(s.transcript)),queries=match?match.slice(1):['historical documentary archival photograph','public domain historical photograph'];const template=templates[i%templates.length];return{...s,headline:makeHeadline(s.transcript,i),kicker:'তথ্যচিত্র',tone:tones[i%3],template,queries,userImage:images[i%Math.max(1,images.length)]||null,data:defaultData(template,s,i)};});}
+const LOCATION_TERMS=[
+ ['কেপ ক্যানাভেরাল','Cape Canaveral'],['ফ্লোরিডা','Florida'],['হিউস্টন','Houston'],['যুক্তরাষ্ট্র','United States'],['আমেরিকা','United States'],['চাঁদ','Moon'],['পৃথিবী','Earth'],['লন্ডন','London'],['ঢাকা','Dhaka'],['বাংলাদেশ','Bangladesh'],['কলকাতা','Kolkata'],['ভারত','India'],['চীন','China'],['রোম','Rome'],['ইতালি','Italy'],['পম্পেই','Pompeii'],['মিশর','Egypt'],['নাইল','Nile'],['আটলান্টিক','Atlantic Ocean'],['প্রশান্ত','Pacific Ocean'],['জাপান','Japan'],['বার্লিন','Berlin'],['প্যারিস','Paris'],['মস্কো','Moscow'],['কঙ্গো','Congo'],['আফ্রিকা','Africa']
+];
+function extractLocations(transcript){
+ const text=String(transcript||'').toLowerCase(),found=[];
+ for(const [bn,en] of LOCATION_TERMS)if(text.includes(bn)&&!found.includes(en))found.push(en);
+ return found.slice(0,2);
+}
+function fallbackQueries(transcript){
+ const t=String(transcript||'');
+ const rules=[
+  [/অ্যাপোলো|চাঁদে অবতরণ|চন্দ্রযান|নাসা|মহাকাশ|স্যাটার্ন|চাঁদ/,'Apollo 11 lunar mission NASA archival footage','Saturn V rocket launch historic NASA film','Apollo lunar module on Moon archival photographs'],
+  [/সমুদ্র|সাগর|মহাসাগর|জাহাজ|টাইটানিক/,'historic ocean expedition archival film','deep sea research vessel documentary footage','historic ship at sea public domain photographs'],
+  [/যুদ্ধ|সেনা|সাম্রাজ্য|রাজা|ইতিহাস|বিপ্লব|যুদ্ধক্ষেত্র/,'historical documentary war archive footage','historic military archive photographs','public domain historical city and people photographs'],
+  [/বিজ্ঞান|আবিষ্কার|পরীক্ষা|প্রযুক্তি|পরমাণু/,'historic science laboratory archival film','scientific experiment public domain photographs','historical technology documentary footage'],
+  [/জঙ্গল|বন|প্রাণী|বাঘ|কঙ্গো/,'Congo rainforest aerial documentary footage','wildlife research archival film','tropical rainforest public domain photographs'],
+  [/নদী|পাহাড়|দ্বীপ|শহর|দেশ|মানচিত্র/,'historic city aerial documentary footage','public domain landscape archive photographs','historical geography documentary film']
+ ];
+ const hit=rules.find(([re])=>re.test(t));
+ return hit?hit.slice(1):['NASA and public domain documentary archive footage','Library of Congress historical photographs','Wikimedia Commons public domain documentary film'];
+}
+function offlinePlan(scenes,images){return scenes.map((s,i)=>{
+ const locations=extractLocations(s.transcript);
+ let template=templates[i%templates.length];
+ if(template==='globe-map'&&locations.length<2)template='newspaper-highlight';
+ const data=defaultData(template,s,i);
+ if(template==='globe-map'){data.from=locations[0];data.to=locations[1];}
+ return {...s,headline:makeHeadline(s.transcript,i),kicker:'তথ্যচিত্র',tone:tones[i%3],template,queries:fallbackQueries(s.transcript),userImage:null,data};
+});}
 function makeHeadline(value,index){
  const words=String(value||'').replace(/\uFFFD/g,'').trim().split(/\s+/).filter(Boolean);
  const bengali=words.filter(w=>/^[\u0980-\u09FF\u09E6-\u09EF.,!?।-]+$/.test(w));
@@ -207,6 +229,7 @@ function officialArchiveAsset(candidate){
 }
 
 async function main(){
+ log('OpenRouter endpoint:',OPENROUTER_BASE_URL,'API key configured:',Boolean(key));
  await fs.mkdir(mediaDir,{recursive:true});
  const audio=find(['audio.mp3','audio.wav','audio.m4a','audio.aac','audio.ogg']);
  if(!audio)throw new Error('ZIP needs an audio file (mp3/wav/m4a/aac/ogg)');
@@ -239,9 +262,11 @@ async function main(){
    let template=templates.includes(r.template)?r.template:templates[i%templates.length];
    if(i&&template===plan?.[i-1]?.template)template=templates.find(t=>t!==template)||'editorial';
    const evidenceDigits=s.transcript.replace(/[০-৯]/g,d=>'০১২৩৪৫৬৭৮৯'.indexOf(d)).replace(/[,٬]/g,'');
-   const queries=(Array.isArray(r.queries)?r.queries:[r.query]).filter(q=>typeof q==='string'&&q.trim()&&/[A-Za-z]/.test(q)&&!/[\u0980-\u09FF]/.test(q)&&((q.match(/\d+/g)||[]).every(n=>evidenceDigits.includes(n)))).map(q=>q.trim()).slice(0,3);
-   while(queries.length<2)queries.push((queries[0]||'historical documentary archival')+' archival photograph');
+   const modelQueries=(Array.isArray(r.queries)?r.queries:[r.query]).filter(q=>typeof q==='string'&&q.trim()&&/[A-Za-z]/.test(q)&&!/[\u0980-\u09FF]/.test(q)&&((q.match(/\d+/g)||[]).every(n=>evidenceDigits.includes(n)))).map(q=>q.trim());
+   const queries=[...new Set([...modelQueries,...fallbackQueries(s.transcript)])].slice(0,3);
    const data=safeSceneData({...defaultData(template,s,i),...(r.data&&typeof r.data==='object'?r.data:{})},s.transcript);
+   if(template==='globe-map'){const locations=extractLocations(s.transcript);if(locations.length<2)template='newspaper-highlight';else{data.from=locations[0];data.to=locations[1];}}
+   if(template==='dot-matrix'&&!Number.isFinite(Number(data.total)))template='newspaper-highlight';
    const subtitleCandidate=String(r.subtitle||s.transcript).replace(/\uFFFD/g,'').replace(/[A-Za-z][A-Za-z0-9 .'-]*/g,' ').replace(/[0-9]/g,d=>'০১২৩৪৫৬৭৮৯'[Number(d)]).replace(/\s+/g,' ').trim().slice(0,240);
    const subtitle=safeSceneData(subtitleCandidate,s.transcript)||s.transcript;
    const kickerCandidate=String(r.kicker||'').replace(/[A-Za-z][A-Za-z0-9 .'-]*/g,' ').trim();
@@ -263,7 +288,7 @@ async function main(){
   const perSource={nasa:0,wikimedia:0,archive:0,loc:0};
   for(const candidate of collected)if(candidate.source in perSource&&metadataQc(candidate))perSource[candidate.source]++;
   log('Archive candidate counts',s.id,JSON.stringify(perSource),'queries:',JSON.stringify(s.queries));
-  const allUnique=[...new Map(collected.filter(metadataQc).map(c=>[c.url,c])).values()];
+  const allUnique=[...new Map(collected.filter(metadataQc).map(c=>[c.url,c])).values()].sort((a,b)=>(b.kind==='video')-(a.kind==='video'));
   const sourceOrder=['nasa','wikimedia','archive','loc'],unique=[];
   for(let offset=0;offset<sourceOrder.length&&unique.length<3;offset++){const source=sourceOrder[(sceneIndex+offset)%sourceOrder.length];const match=allUnique.find(c=>c.source===source&&!unique.includes(c));if(match)unique.push(match);}
   for(const match of allUnique)if(unique.length<3&&!unique.includes(match))unique.push(match);
@@ -338,7 +363,7 @@ async function main(){
  }
  loom.push('@END');
  await fs.writeFile(path.join(root,'loom.txt'),loom.join('\n')+'\n','utf8');
- const meta={styleId:'bizgist-editorial',fps:24,enableSfx:true,aspectRatio:'16:9',language:'bn',autoDirector:true,durationSec:dur,scenes:output.map(s=>({id:s.id,start:s.start,end:s.end,template:s.template,tone:s.tone,title:s.headline,subtitle:s.subtitle,kicker:s.kicker,data:s.data,mediaPath:s.media,credit:s.credit||undefined}))};
+ const meta={styleId:'bizgist-editorial',fps:24,enableSfx:true,showCaptions:false,aspectRatio:'16:9',language:'bn',autoDirector:true,durationSec:dur,scenes:output.map(s=>({id:s.id,start:s.start,end:s.end,template:s.template,tone:s.tone,title:s.headline,subtitle:s.subtitle,kicker:s.kicker,data:s.data,mediaPath:s.media,credit:s.credit||undefined}))};
  await fs.writeFile(path.join(root,'meta.json'),JSON.stringify(meta,null,2)+'\n','utf8');
  const archival=output.filter(s=>s.media&&s.credit).length,graphics=output.filter(s=>!s.media).length;
  log('Final scene media mix:',archival,'real archival scenes ('+Math.round(archival/Math.max(1,output.length)*100)+'%)',graphics,'motion-graphics scenes ('+Math.round(graphics/Math.max(1,output.length)*100)+'%)','user-image scenes:',output.filter(s=>s.media&&!s.credit).length);

@@ -65,6 +65,7 @@ if (metaPath && fs.existsSync(metaPath)) {
     if (meta.styleId && !requestedStyleId) styleId = meta.styleId;
     if (!rawLoom && typeof (meta.loomText ?? meta.loom) === 'string') rawLoom = meta.loomText ?? meta.loom;
     if (typeof meta.showCaptions === 'boolean') showCaptions = meta.showCaptions;
+    if (meta.autoDirector === true) showCaptions = false;
     const metaScenes = Array.isArray(meta.scenes)
       ? meta.scenes
       : Object.entries(meta.scenes || {}).map(([id, value]) => ({ id, ...(value && typeof value === 'object' ? value : {}) }));
@@ -196,14 +197,14 @@ function prepareProject() {
     if(!scene.mediaPath) continue;
     const relativeName=scene.mediaPath.replace(/^media\//i,'').replace(/^\/+/,'');
     const source=path.resolve(mediaDir,relativeName);
-    if(!source.startsWith(path.resolve(mediaDir)+path.sep)||!fs.existsSync(source)) continue;
+    if(!source.startsWith(path.resolve(mediaDir)+path.sep)||!fs.existsSync(source)||fs.statSync(source).size<=15*1024) { console.warn('Skipping missing/tiny scene media:',scene.id,source); continue; }
     const relative=path.relative(mediaDir,source).split(path.sep).join('/');
     const ext=path.extname(source).toLowerCase();
-    mediaManifest[scene.id]={type:['.mp4','.webm'].includes(ext)?'video':'image',file:'job-media/'+relative};
+    mediaManifest[scene.id]={type:['.mp4','.webm','.ogv','.mov'].includes(ext)?'video':'image',file:'job-media/'+relative};
   }
   for(const source of mediaFiles) {
     const ext=path.extname(source).toLowerCase();
-    if(!['.jpg','.jpeg','.png','.webp','.mp4','.webm'].includes(ext)) continue;
+    if(!['.jpg','.jpeg','.png','.webp','.mp4','.webm','.ogv','.mov'].includes(ext)||fs.statSync(source).size<=15*1024) continue;
     const base=path.basename(source,ext).toUpperCase();
     if(/^S\d+$/.test(base)&&!mediaManifest[base]) {
       mediaManifest[base]={type:['.mp4','.webm'].includes(ext)?'video':'image',file:'job-media/'+path.relative(mediaDir,source).split(path.sep).join('/')};
@@ -231,7 +232,7 @@ function prepareProject() {
   emitOutput('total_frames',totalFrames);
   emitOutput('fps',fps);
   emitOutput('output_name',props.outputName);
-  console.log('Prepared '+totalFrames+' frames in '+totalChunks+' contiguous chunks; '+normalizedScenes.length+' scenes; '+mediaFiles.length+' media files.');
+  console.log('Prepared '+totalFrames+' frames in '+totalChunks+' contiguous chunks; '+normalizedScenes.length+' scenes; '+Object.keys(mediaManifest).length+' verified scene media files (source files: '+mediaFiles.length+').');
   return props;
 }
 function loadPrepared() {

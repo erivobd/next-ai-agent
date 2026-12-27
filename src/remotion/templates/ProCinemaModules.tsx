@@ -96,6 +96,7 @@ const ParallaxDepth: React.FC<{data:Data}> = ({data}) => {
 };
 
 export const ProCinemaScene: React.FC<{templateId:string;data:Data}> = ({templateId,data}) => {
+ if (templateId.toLowerCase() === 'globe-map' && (!s(data.from).trim() || !s(data.to).trim() || s(data.from).toLowerCase() === s(data.to).toLowerCase())) return <Newspaper data={{...data, kicker:s(data.kicker,'তথ্যচিত্র'), headline:s(data.headline,s(data.title,'ঘটনার পটভূমি')), excerpt:s(data.excerpt,s(data.sub,'প্রাপ্ত তথ্যের ভিত্তিতে ঘটনাটি বিশ্লেষণ করা হচ্ছে।'))}} />;
  switch(templateId.toLowerCase()) {
   case 'newspaper-highlight': return <Newspaper data={data}/>;
   case 'detective-board': return <DetectiveBoard data={data}/>;
@@ -103,7 +104,7 @@ export const ProCinemaScene: React.FC<{templateId:string;data:Data}> = ({templat
   case 'before-after': return <BeforeAfter data={data}/>;
   case 'timeline-counter': return <TimelineCounter data={data}/>;
   case 'parallax-depth': return <ParallaxDepth data={data}/>;
-  default: return null;
+  default: return <Newspaper data={data}/>;
  }
 };
 export const PRO_CINEMA_TEMPLATE_IDS = ['newspaper-highlight','detective-board','globe-map','before-after','timeline-counter','parallax-depth'];

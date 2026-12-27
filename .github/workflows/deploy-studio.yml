@@ -25,8 +25,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - name: Validate render job syntax
-        run: node --check scripts/render-job.mjs
+      - name: Validate Node pipeline syntax
+        run: |
+          node --check scripts/render-job.mjs
+          node --check scripts/auto-director.mjs
+          node --check scripts/lib/public-domain-media.mjs
       - name: Install dependencies
         run: npm install
       - name: TypeScript and Vite production build
@@ -39,3 +42,16 @@ jobs:
           path: dist
       - id: deployment
         uses: actions/deploy-pages@v4
+
+  validate-android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Compile native MotionStudio Kotlin
+        run: |
+          chmod +x android-native/gradlew
+          android-native/gradlew -p android-native :app:compileDebugKotlin --no-daemon

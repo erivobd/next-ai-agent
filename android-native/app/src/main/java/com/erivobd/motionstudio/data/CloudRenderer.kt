@@ -290,7 +290,7 @@ object CloudRenderer {
                     JSONObject().put("job_id", jobId).put("zip_url", zipUrl)
                         .put("queue_asset_id", assetId.toString()).put("style_id", styleId)
                         .put("aspect_ratio", aspectRatio).put("output_name", outputName)
-                        .put("auto_direct", autoDirect).put("render_mode", if (renderMode == "motion-explainer") "motion-explainer" else "documentary")).toString()
+                        .put("auto_direct", autoDirect).put("render_mode", when (renderMode) { "crimson_investigative" -> "crimson_investigative"; "motion-explainer", "motion_explainer" -> "motion-explainer"; else -> "documentary" })).toString()
                 dispatch.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
                 val dispatchCode = dispatch.responseCode
                 val dispatchBody = responseBody(dispatch)

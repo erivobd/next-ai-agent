@@ -56,4 +56,4 @@ jobs:
       - uses: actions/checkout@v4
       - name: Parse workflow YAML files
         run: |
-          ruby -e "require 'yaml'; YAML.load_file('.github/workflows/render-video.yml'); YAML.load_file('.github/workflows/verify-motionstudio.yml'); puts 'Workflow YAML parsed successfully.'"
+          ruby -e "require 'yaml'; %w[render-video.yml verify-motionstudio.yml build-android-apk.yml android-kotlin-check.yml].each { |name| YAML.load_file('.github/workflows/' + name) }; puts 'All MotionStudio workflow YAML files parsed successfully.'"

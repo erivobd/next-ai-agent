@@ -199,7 +199,7 @@ fun HomeScreen(
             Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Text("MOTIONSTUDIO • AUTO-DIRECTOR", color = MutedMint, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                 Text("Auto-Director Studio", color = Color(0xFFF5F7F4), fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.Black)
-                Text("অডিও বেছে নিয়ে ডকুমেন্টারি ফুটেজ বা সম্পূর্ণ 2D মোশন এক্সপ্লেইনার মোড নির্বাচন করো। চাইলে SRT ও নিজের ছবি যোগ করতে পারো।", color = MutedMint, fontSize = 13.sp, lineHeight = 20.sp)
+                Text("অডিও বেছে নিয়ে ডকুমেন্টারি, ক্রিমসন ইনভেস্টিগেটিভ বা 2D মোশন এক্সপ্লেইনার মোড নির্বাচন করো। চাইলে SRT ও নিজের ছবি যোগ করতে পারো।", color = MutedMint, fontSize = 13.sp, lineHeight = 20.sp)
                 Row(Modifier.fillMaxWidth().background(ForestBg, RoundedCornerShape(14.dp)).padding(10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("VIDEO FORMAT", color = MutedMint, fontSize = 10.sp, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
                     listOf("16:9", "9:16").forEach { format ->

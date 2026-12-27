@@ -16,7 +16,7 @@ export const CrimsonInvestigativeScene: React.FC<Props> = ({templateId,data,medi
  const headline=txt(data.headline||data.title,'তথ্য অনুসন্ধান'),parts=headline.split(/\s+/).filter(Boolean).slice(0,4),key=parts.pop()||headline;
  const title=txt(data.chapterTitle||data.label||data.title,headline);
  const counterRaw=txt(data.value,'০');
- const counterNumber=Number(counterRaw.replace(/[০-৯]/g,d=>'০১২৩৪৫৬৭৮৯'.indexOf(d)).replace(/,/g,''));
+ const counterNumber=Number(counterRaw.replace(/[০-৯]/g,d=>String('০১২৩৪৫৬৭৮৯'.indexOf(d))).replace(/,/g,''));
  const counterProgress=interpolate(frame,[0,fps*1.45],[0,1],{extrapolateRight:'clamp',easing:Easing.out(Easing.cubic)});
  const counterDisplay=Number.isFinite(counterNumber)?String(Math.round(counterNumber*counterProgress)).replace(/\d/g,d=>/[০-৯]/.test(counterRaw)?'০১২৩৪৫৬৭৮৯'[Number(d)]:d):counterRaw;
  const items=arr(data.items,[txt(data.item1,'প্রথম তথ্য'),txt(data.item2,'পরের তথ্য'),txt(data.item3,'শেষ তথ্য')]).slice(0,4);

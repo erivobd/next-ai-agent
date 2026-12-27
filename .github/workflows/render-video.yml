@@ -97,6 +97,7 @@ jobs:
           else
             echo 'Full project detected; preserving existing loom/meta render path.'
           fi
+      - name: Prepare normalized project and worker matrix
         id: prepare
         env:
           JOB_ID: ${{ inputs.job_id }}

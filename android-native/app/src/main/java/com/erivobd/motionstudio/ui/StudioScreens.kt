@@ -196,9 +196,9 @@ fun HomeScreen(
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = ForestSurface), border = BorderStroke(1.dp, NeonLime.copy(alpha = 0.35f)), shape = RoundedCornerShape(22.dp)) {
             Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                Text("MOTIONSTUDIO • AUTO DOCUMENTARY", color = MutedMint, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                Text("MOTIONSTUDIO • AUTO-DIRECTOR", color = MutedMint, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                 Text("Auto-Director Studio", color = Color(0xFFF5F7F4), fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.Black)
-                Text("শুধু অডিও বেছে নাও। চাইলে নিজের ছবি যোগ করো। বাকি ভিডিও Auto-Director তৈরি করবে।", color = MutedMint, fontSize = 13.sp, lineHeight = 20.sp)
+                Text("অডিও বেছে নিয়ে ডকুমেন্টারি ফুটেজ বা সম্পূর্ণ 2D মোশন এক্সপ্লেইনার মোড নির্বাচন করো। চাইলে SRT ও নিজের ছবি যোগ করতে পারো।", color = MutedMint, fontSize = 13.sp, lineHeight = 20.sp)
                 Column(Modifier.fillMaxWidth().background(ForestBg, RoundedCornerShape(15.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("01  •  REQUIRED AUDIO", color = NeonLime, fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 0.8.sp)
                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(11.dp)).clickable(enabled = !isRendering) { onPickAudio() }.padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {

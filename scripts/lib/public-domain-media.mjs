@@ -24,6 +24,7 @@ function cleanTitle(value) { return String(value || '').replace(/<[^>]*>/g, ' ')
 function eligible(candidate, kind) {
   const title = cleanTitle(candidate.title);
   if (BLOCKED.test(title) || BLOCKED.test((candidate.tags || []).join(' ')) || /\.svg(?:$|\?)/i.test(candidate.url || '')) return false;
+  if (kind === 'image' && !/\.(?:jpe?g|png|webp)(?:$|\?)/i.test(candidate.url || '')) return false;
   if (kind === 'video') return Number(candidate.width || 0) >= 1280 && Number(candidate.height || 0) >= 720 && candidate.width >= candidate.height;
   return Number(candidate.width || 0) >= 1200 && Number(candidate.height || 0) >= 675 && candidate.width >= candidate.height;
 }
@@ -124,7 +125,7 @@ export async function searchNasa(query, limit = 8) {
       try {
         const assets = await getJson(item.href);
         const hrefs = (assets.collection?.items || []).map((entry) => entry.href).filter((href) => typeof href === 'string');
-        const matching = kind === 'video' ? hrefs.filter((href) => /\.mp4(?:$|\?)/i.test(href)) : hrefs.filter((href) => /\.(jpg|jpeg|png|tif|tiff)(?:$|\?)/i.test(href));
+        const matching = kind === 'video' ? hrefs.filter((href) => /\.mp4(?:$|\?)/i.test(href)) : hrefs.filter((href) => /\.(jpg|jpeg|png)(?:$|\?)/i.test(href));
         mediaUrl = matching.find((href) => /~orig/i.test(href)) || matching.find((href) => /~large|~medium/i.test(href)) || matching[0] || '';
       } catch { mediaUrl = ''; }
       if (meta.photographer && !/NASA|JPL|USGS|public domain/i.test(meta.photographer)) continue;

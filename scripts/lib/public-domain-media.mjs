@@ -82,8 +82,7 @@ export async function searchInternetArchive(query, limit = 8) {
         const metadata = await getJson('https://archive.org/metadata/' + encodeURIComponent(doc.identifier));
         const archiveMeta = metadata.metadata || {};
         const rights = [archiveMeta.license, archiveMeta.rights, archiveMeta.description].flat().filter(Boolean).join(' ').toLowerCase();
-        const collections = Array.isArray(archiveMeta.collection) ? archiveMeta.collection.join(' ').toLowerCase() : String(archiveMeta.collection || '').toLowerCase();
-        if (!/(public[ _-]?domain|no known copyright)/i.test(rights) && !collections.includes('prelinger')) continue;
+        if (!/(public[ _-]?domain|no known copyright)/i.test(rights)) continue;
         const files = metadata.files || [];
         const playable = files.filter((f) => /\.(?:mp4|webm|ogv|mov)$/i.test(f.name || '') && !/thumb|preview|sample/i.test(f.name || '') && Number(f.size || 0) > 2_000_000)
           .sort((a, b) => Number(/\.mp4$/i.test(b.name) - /\.mp4$/i.test(a.name)) || Number(b.size || 0) - Number(a.size || 0))[0];

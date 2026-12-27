@@ -126,7 +126,7 @@ export async function searchNasa(query, limit = 8) {
         try {
           const assets = await getJson(item.href);
           const hrefs = (assets.collection?.items || []).map((entry) => entry.href).filter((href) => typeof href === 'string');
-          const extensions = mediaType === 'video' ? /\\.(?:mp4|webm|ogv|mov)(?:$|\\?)/i : /\\.(?:jpg|jpeg|png|webp)(?:$|\\?)/i;
+          const extensions = mediaType === 'video' ? /\.(?:mp4|webm|ogv|mov)(?:$|\\?)/i : /\.(?:jpg|jpeg|png|webp)(?:$|\\?)/i;
           const matching = hrefs.filter((href) => extensions.test(href));
           mediaUrl = matching.find((href) => /~orig/i.test(href)) || matching.find((href) => /~large|~medium|hd/i.test(href)) || matching[0] || '';
         } catch (error) { console.warn('[nasa assets] ' + error.message); }

@@ -95,7 +95,7 @@ export const MotionExplainerScene: React.FC<{templateId:string;data:Data}> = ({t
  }
  return <AbsoluteFill style={{background:mint,...baseText,overflow:'hidden'}}>
   {commonSvg}
-  <svg viewBox={viewBox} preserveAspectRatio="xMidYMid meet" style={{position:'absolute',inset:0,width:'100%',height:'100%'}}><g transform={vertical?"translate(0 350)":"translate(375 20) scale(.85)"}>{visual}</g></svg>
+  <svg viewBox={viewBox} preserveAspectRatio="xMidYMid meet" style={{position:'absolute',inset:0,width:'100%',height:'100%'}}><g transform={vertical?"translate(0 350)":"translate(375 55) scale(.85)"}>{visual}</g></svg>
  </AbsoluteFill>;
 };
 

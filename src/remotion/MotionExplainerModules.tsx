@@ -31,6 +31,10 @@ export const MotionExplainerScene: React.FC<{templateId:string;data:Data}> = ({t
  const viewBox=vertical?"0 0 1000 1778":"0 0 1000 1000";
  const p=(delay=0)=>bounce(f,fps,delay);
  const title=text(data.headline,text(data.title,'মূল বিষয়টি বুঝুন'));
+ const titleWords=title.split(/\s+/).filter(Boolean);
+ const titleSplit=Math.max(1,Math.ceil(titleWords.length/2));
+ const titleLineOne=titleWords.slice(0,titleSplit).join(' ');
+ const titleLineTwo=titleWords.slice(titleSplit).join(' ');
  const kicker=text(data.kicker,'সহজ ব্যাখ্যা');
  const sub=text(data.sub,text(data.subtitle,''));
  const labels=list<string>(data.labels);
@@ -45,12 +49,13 @@ export const MotionExplainerScene: React.FC<{templateId:string;data:Data}> = ({t
  const commonSvg=<svg viewBox={viewBox} preserveAspectRatio="xMidYMid meet" style={{position:'absolute',inset:0,width:'100%',height:'100%'}}>
   <defs><filter id="softShadow"><feGaussianBlur stdDeviation="14"/></filter><linearGradient id="wave" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stopColor="#2E8B14"/><stop offset="1" stopColor="#52B728"/></linearGradient></defs>
   {dots.map((d,i)=><g key={i} opacity=".22"><circle cx={d.x} cy={d.y} r="2.5" fill="#82B978"/><path d={'M'+(d.x+14)+' '+(d.y-5)+'v10m-5 -5h10'} stroke="#82B978" strokeWidth="2"/></g>)}
-  <path d={vertical?"M0 1530 Q250 1450 500 1540 T1000 1510 V1778 H0Z":"M0 840 Q250 770 500 850 T1000 820 V1000 H0Z"} fill="url(#wave)" opacity=".96"/>
-  <path d={vertical?"M0 1565 Q250 1495 500 1575 T1000 1545":"M0 875 Q250 815 500 890 T1000 865"} fill="none" stroke="#8FD16E" strokeWidth="5" opacity=".7"/>
+  <path d={vertical?"M0 1530 Q250 1450 500 1540 T1000 1510 V1778 H0Z":"M0 910 Q250 845 500 920 T1000 890 V1000 H0Z"} fill="url(#wave)" opacity=".96"/>
+  <path d={vertical?"M0 1565 Q250 1495 500 1575 T1000 1545":"M0 940 Q250 875 500 950 T1000 925"} fill="none" stroke="#8FD16E" strokeWidth="5" opacity=".7"/>
   <text x="64" y="78" fill={dark} fontSize="25" fontWeight="800" letterSpacing="4">{kicker.toUpperCase()}</text>
-  <text x="64" y="166" fill={green} fontSize={width<height?58:64} fontWeight="900">{title.length>23?title.slice(0,23):title}</text>
-  {sub&&<text x="66" y="213" fill="#526052" fontSize="23" fontWeight="600">{sub.slice(0,48)}</text>}
-  <rect x="64" y="244" width="108" height="8" rx="4" fill="#52B728"/>
+  <text x="64" y="155" fill={green} fontSize={width<height?58:64} fontWeight="900" opacity={p(0)} transform={`translate(0 ${38*(1-p(0))})`}>{titleLineOne}</text>
+  <text x="64" y="226" fill={green} fontSize={width<height?58:64} fontWeight="900" opacity={p(7)} transform={`translate(0 ${38*(1-p(7))})`}>{titleLineTwo}</text>
+  {sub&&<text x="66" y="282" fill="#526052" fontSize="23" fontWeight="600">{sub.slice(0,48)}</text>}
+  <rect x="64" y="310" width="108" height="8" rx="4" fill="#52B728"/>
  </svg>;
  let visual:React.ReactNode;
  switch(module){
@@ -58,10 +63,10 @@ export const MotionExplainerScene: React.FC<{templateId:string;data:Data}> = ({t
    visual=<><rect x="205" y="330" width="590" height="445" rx="38" fill="#183A18" opacity=".12" transform="translate(0 18)"/><rect x="205" y="315" width="590" height="445" rx="38" fill="white" stroke="#DCEBD7" strokeWidth="4"/><rect x="400" y="285" width="200" height="62" rx="18" fill={green}/>{Array.from({length:count},(_,i)=><g key={i} transform={'translate(0 '+rise(9+i*7)+')'}><circle cx="300" cy={410+i*78} r="25" fill={green}/><Icon kind="check" x={300} y={410+i*78} scale={.62}/><rect x="350" y={399+i*78} width={300-(i%2)*50} height="18" rx="9" fill="#DDE8D9"/><rect x="350" y={425+i*78} width="160" height="10" rx="5" fill="#EEF3EC"/></g>)}<Icon kind="arrow" x={730+Math.sin(f/fps*2)*8} y={700} scale={1.3}/></>;
    break;
   case 'comparison-bars':
-   visual=<>{[0,1,2].map((i)=>{const v=Math.max(8,Math.min(100,Number(bars[i]?.value??[42,78,61][i])));const h=v*3.3;return <g key={i} transform={'translate('+(270+i*230)+' 0)'}><rect x="0" y={735-h} width="126" height={h} rx="24" fill={i===1?'#52B728':'#A8D99A'}/><text x="63" y={710-h} textAnchor="middle" fill={dark} fontSize="30" fontWeight="900">{v}%</text><text x="63" y="780" textAnchor="middle" fill={dark} fontSize="23" fontWeight="800">{text(bars[i]?.label,labels[i]||['A','B','C'][i]).slice(0,12)}</text></g>})}<g transform={'translate(500 '+(370-rise(12))+')'}><circle r="42" fill="#F6C94A"/><Icon kind="star" x={0} y={0} scale={.9}/></g></>;
+   visual=<>{[0,1,2].map((i)=>{const v=Math.max(8,Math.min(100,Number(bars[i]?.value??[42,78,61][i])));const h=v*3.3*p(5+i*7);return <g key={i} transform={'translate('+(270+i*230)+' 0)'}><rect x="0" y={735-h} width="126" height={h} rx="24" fill={i===1?'#52B728':'#A8D99A'}/><text x="63" y={710-h} textAnchor="middle" fill={dark} fontSize="30" fontWeight="900">{v}%</text><text x="63" y="780" textAnchor="middle" fill={dark} fontSize="23" fontWeight="800">{text(bars[i]?.label,labels[i]||['A','B','C'][i]).slice(0,12)}</text></g>})}<g transform={'translate(500 '+(370-rise(12))+')'}><circle r="42" fill="#F6C94A"/><Icon kind="star" x={0} y={0} scale={.9}/></g></>;
    break;
   case 'hub-spoke':
-   visual=<><g stroke="#7EBE6B" strokeWidth="7" strokeDasharray="12 14" fill="none">{[0,1,2,3,4].map((_,i)=><path key={i} d={'M500 560 Q'+(500+Math.cos(i*Math.PI*2/5)*170)+' 380 '+(500+Math.cos(i*Math.PI*2/5)*310)+' '+(520+Math.sin(i*Math.PI*2/5)*180)}/>)}</g><circle cx="500" cy="560" r="112" fill={green}/><Icon kind="bolt" x={500} y={560} scale={2.3}/>{Array.from({length:5},(_,i)=>{const a=i*Math.PI*2/5-Math.PI/2,x=500+Math.cos(a)*310,y=540+Math.sin(a)*185;return <g key={i} transform={'translate('+x+' '+(y+rise(8+i*5))+')'}><circle r="62" fill="white" stroke="#DCEBD7" strokeWidth="5"/><Icon kind={['home','people','check','star','plus'][i]} x={0} y={0} scale={1.25}/></g>})}</>;
+   visual=<><g stroke="#7EBE6B" strokeWidth="7" strokeDasharray="12 14" strokeDashoffset={interpolate(f,[0,fps*.9],[90,0],{extrapolateRight:"clamp"})} fill="none">{[0,1,2,3,4].map((_,i)=><path key={i} d={'M500 560 Q'+(500+Math.cos(i*Math.PI*2/5)*170)+' 380 '+(500+Math.cos(i*Math.PI*2/5)*310)+' '+(520+Math.sin(i*Math.PI*2/5)*180)}/>)}</g><circle cx="500" cy="560" r="112" fill={green}/><Icon kind="bolt" x={500} y={560} scale={2.3}/>{Array.from({length:5},(_,i)=>{const a=i*Math.PI*2/5-Math.PI/2,x=500+Math.cos(a)*310,y=540+Math.sin(a)*185;return <g key={i} transform={'translate('+x+' '+(y+rise(8+i*5))+')'}><circle r="62" fill="white" stroke="#DCEBD7" strokeWidth="5"/><Icon kind={['home','people','check','star','plus'][i]} x={0} y={0} scale={1.25}/></g>})}</>;
    break;
   case 'layers':
    visual=<>{Array.from({length:4},(_,i)=><g key={i} transform={'translate(0 '+rise(i*7)+')'}><path d={'M'+(280+i*20)+' '+(610-i*92)+' l220 -115 220 115 -220 115Z'} fill={['#BCE7AD','#8ED477','#60BD42','#2E8B14'][i]} stroke="white" strokeWidth="5"/><path d={'M'+(280+i*20)+' '+(610-i*92)+'v52l220 115v-52Z'} fill="#276E16"/><text x="500" y={610-i*92+18} textAnchor="middle" fill={i===3?'white':dark} fontSize="26" fontWeight="900">{text(labels[i],'স্তর '+(i+1))}</text></g>)}</>;
@@ -86,7 +91,7 @@ export const MotionExplainerScene: React.FC<{templateId:string;data:Data}> = ({t
  }
  return <AbsoluteFill style={{background:mint,...baseText,overflow:'hidden'}}>
   {commonSvg}
-  <svg viewBox={viewBox} preserveAspectRatio="xMidYMid meet" style={{position:'absolute',inset:0,width:'100%',height:'100%'}}><g transform={vertical?"translate(0 350)":undefined}>{visual}</g></svg>
+  <svg viewBox={viewBox} preserveAspectRatio="xMidYMid meet" style={{position:'absolute',inset:0,width:'100%',height:'100%'}}><g transform={vertical?"translate(0 350)":"translate(0 85)"}>{visual}</g></svg>
  </AbsoluteFill>;
 };
 

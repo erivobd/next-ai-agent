@@ -172,7 +172,9 @@ function emitOutput(key,value) {
 }
 function normalizeScenes(durationSec) {
   scenes.sort((a,b)=>a.start-b.start);
-  return scenes.map((scene,index)=>({...scene,end:index<scenes.length-1?scenes[index+1].start:durationSec}));
+  const metaScenes=Array.isArray(metaConfig.scenes)?metaConfig.scenes:Object.entries(metaConfig.scenes||{}).map(([id,value])=>({id,...(value&&typeof value==='object'?value:{})}));
+  const metaById=new Map(metaScenes.map(scene=>[String(scene.id||scene.sceneId||''),scene]));
+  return scenes.map((scene,index)=>{const meta=metaById.get(String(scene.id))||{};const data=meta.data&&typeof meta.data==='object'?meta.data:{};return {...scene,title:String(meta.title||data.headline||data.title||''),data,transition:(index-1)%3,end:index<scenes.length-1?scenes[index+1].start:durationSec};});
 }
 function prepareProject() {
   const audioFile=findNamedFile(projectRoot,name=>/^audio\./i.test(name));

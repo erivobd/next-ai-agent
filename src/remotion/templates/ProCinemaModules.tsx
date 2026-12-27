@@ -12,12 +12,14 @@ const reveal = (frame: number, fps: number, delay = 0) => spring({ frame: Math.m
 
 const Newspaper: React.FC<{data:Data}> = ({data}) => {
  const f=useCurrentFrame(), c=useVideoConfig(), p=reveal(f,c.fps,3);
+ const headline=s(data.headline,s(data.title,'নথির ভেতরে লুকানো তথ্য'));
+ const visibleHeadline=headline.slice(0,Math.min(headline.length,Math.floor(Math.max(0,f-4)/(Math.max(1,c.fps*1.8/Math.max(1,headline.length))))));
  const sweep=interpolate(f,[c.fps*.35,c.fps*2.1],[-15,112],{extrapolateLeft:'clamp',extrapolateRight:'clamp',easing:ease});
  const excerpt=s(data.highlightText,s(data.excerpt,s(data.sub,'একটি পুরোনো নথি নতুন প্রশ্নের জন্ম দেয়।')));
  return <AbsoluteFill style={{...font,background:'radial-gradient(ellipse,#34404a,#101820 72%)',justifyContent:'center',alignItems:'center',padding:'8%'}}>
   <div style={{width:'84%',minHeight:'66%',boxSizing:'border-box',padding:'6% 7%',color:'#28251f',background:'linear-gradient(135deg,#f8f0dc,#e7dcc1)',border:'1px solid #c8b994',boxShadow:'0 35px 70px #0008,inset 0 0 40px #785c3020',transform:'perspective(1200px) rotateX('+(6-p*2)+'deg) rotateY('+(-8+p*3)+'deg) scale(' +(.94+p*.06)+')',position:'relative'}}>
    <div style={{fontSize:'clamp(13px,2vw,26px)',letterSpacing:'.16em',color:'#746a56',borderBottom:'2px solid #b8aa8b',paddingBottom:'2%',marginBottom:'4%'}}>{s(data.kicker,'ARCHIVE • DOCUMENT')}</div>
-   <div style={{fontSize:'clamp(30px,5vw,76px)',lineHeight:1.15,fontWeight:900,marginBottom:'4%'}}>{s(data.headline,s(data.title,'নথির ভেতরে লুকানো তথ্য'))}</div>
+   <div style={{fontSize:'clamp(30px,5vw,76px)',lineHeight:1.15,fontWeight:900,marginBottom:'4%'}}>{visibleHeadline}<span style={{display:'inline-block',width:'.08em',height:'.9em',background:f/c.fps<2?'#9b2935':'transparent',opacity:f%18<9?1:0,verticalAlign:'-.08em',marginLeft:'.06em'}}/></div>
    <div style={{position:'relative',display:'inline-block',fontSize:'clamp(17px,2.8vw,40px)',lineHeight:1.5,fontWeight:700,zIndex:1}}><span style={{position:'absolute',left:Math.min(0,sweep)+'%',top:'52%',width:Math.max(0,Math.min(112,sweep))+'%',height:'.72em',background:'rgba(250,204,21,.58)',transform:'rotate(-1deg)',zIndex:-1,borderRadius:3}}/>{excerpt}</div>
    <p style={{fontSize:'clamp(15px,2vw,28px)',lineHeight:1.55,marginTop:'4%',color:'#514b40'}}>{s(data.excerpt,s(data.sub))}</p>
    <div style={{position:'absolute',right:'6%',bottom:'4%',fontSize:'clamp(10px,1.2vw,18px)',color:'#8a806b'}}>{s(data.credit,'ARCHIVAL CLIPPING')}</div>

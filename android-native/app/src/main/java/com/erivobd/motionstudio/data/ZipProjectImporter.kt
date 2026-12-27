@@ -91,12 +91,12 @@ object ZipProjectImporter {
                     "$id|$start|$end|0|0|0|0|$media"
                 }.joinToString("\n")
             }
-            if (loomText.isBlank()) error("ZIP-এর ভেতর loom.txt অথবা meta.json-এর loomText/loom/scenes পাওয়া যায়নি")
             val audioFile = allFiles.firstOrNull { f ->
                 val lower = f.name.lowercase()
                 (lower.startsWith("audio.") || lower.startsWith("voice.")) &&
                     (lower.endsWith(".mp3") || lower.endsWith(".wav") || lower.endsWith(".m4a") || lower.endsWith(".ogg"))
             }
+            if (loomText.isBlank() && audioFile == null) error("ZIP-এ audio.mp3 অথবা loom.txt/meta.json scene data থাকতে হবে")
             val bgmFile = allFiles.firstOrNull { it.name.equals("bgm.mp3", true) || it.name.equals("bgm.wav", true) }
             var audioDurationSec: Double? = null
             if (audioFile != null) {

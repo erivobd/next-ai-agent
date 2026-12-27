@@ -41,6 +41,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.erivobd.motionstudio.data.*
 import java.io.File
+import java.io.FileOutputStream
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 import com.erivobd.motionstudio.ui.*
 import com.erivobd.motionstudio.ui.theme.*
 import kotlinx.coroutines.launch
@@ -238,7 +241,7 @@ fun MotionStudioApp(activity: MainActivity) {
                 autoStartRequested = true
                 completedVideo = null
                 renderError = null
-                loom = imported.loomText
+                loom = imported.loomText.ifBlank { StudioCatalog.demoLoom }
                 imported.styleId?.let { styleId = it }
                 imported.aspectRatio?.let { ratio = it }
                 imported.audioFile?.let { file -> audioUri = Uri.fromFile(file); audioName = file.name }
@@ -256,6 +259,96 @@ fun MotionStudioApp(activity: MainActivity) {
             }
         }
     }
+    val autoDirectorImagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetMultipleContents()) { imageUris ->
+        val selectedAudio = audioUri
+        if (selectedAudio == null) {
+            Toast.makeText(context, "প্রথমে একটি audio.mp3 নির্বাচন করো", Toast.LENGTH_LONG).show()
+        } else {
+            scope.launch {
+                try {
+                    val zipFile = File(context.cacheDir, "motionstudio-auto-director-" + System.currentTimeMillis() + ".zip")
+                    ZipOutputStream(FileOutputStream(zipFile).buffered()).use { zip ->
+                        fun addUri(uri: Uri, entryName: String) {
+                            zip.putNextEntry(ZipEntry(entryName))
+                            context.contentResolver.openInputStream(uri)?.use { input -> input.copyTo(zip, 64 * 1024) }
+                                ?: throw IllegalStateException("নির্বাচিত মিডিয়া ফাইল পড়া যায়নি")
+                            zip.closeEntry()
+                        }
+                        val audioExt = when (context.contentResolver.getType(selectedAudio)?.lowercase()) {
+                            "audio/wav", "audio/x-wav" -> "wav"
+                            "audio/mp4", "audio/x-m4a" -> "m4a"
+                            "audio/ogg" -> "ogg"
+                            else -> "mp3"
+                        }
+                        addUri(selectedAudio, "audio." + audioExt)
+                        imageUris.forEachIndexed { index, uri ->
+                            val ext = when (context.contentResolver.getType(uri)?.lowercase()) {
+                                "image/png" -> "png"
+                                "image/webp" -> "webp"
+                                else -> "jpg"
+                            }
+                            addUri(uri, "image-" + (index + 1).toString().padStart(2, '0') + "." + ext)
+                        }
+                        bgmFile?.takeIf { it.exists() }?.let { bgm ->
+                            zip.putNextEntry(ZipEntry("bgm." + bgm.extension.lowercase()))
+                            bgm.inputStream().use { it.copyTo(zip, 64 * 1024) }
+                            zip.closeEntry()
+                        }
+                    }
+                    isRendering = true
+                    renderProgress = 0
+                    uploadPercent = 0
+                    renderError = null
+                    completedVideo = null
+                    renderStageLabel = "Auto-Director ZIP প্রস্তুত"
+                    tab = 1
+                    val queued = CloudRenderer.uploadAndTriggerRender(
+                        context = context,
+                        loomText = "",
+                        styleId = "bizgist-editorial",
+                        aspectRatio = ratio,
+                        showCaptions = showCaptions,
+                        audioUri = selectedAudio,
+                        sourceZipFile = zipFile,
+                        bgmFile = bgmFile,
+                        mediaFiles = emptyMap(),
+                        originalZipName = "Auto-Director.zip",
+                        onStatus = { value -> scope.launch { renderStageLabel = value } },
+                        onUploadProgress = { sent, total ->
+                            scope.launch { uploadPercent = ((sent * 100L) / total.coerceAtLeast(1L)).toInt().coerceIn(0, 100) }
+                        },
+                        autoDirect = true
+                    )
+                    activeJobId = queued.jobId
+                    renderStageLabel = "Auto-Director চলছে"
+                    val video = CloudRenderer.pollRenderJob(
+                        context = context,
+                        jobId = queued.jobId,
+                        startedAt = queued.dispatchStartedMs,
+                        onStatus = { value -> scope.launch { renderStageLabel = value } },
+                        onProgress = { percent, label -> scope.launch { renderProgress = percent; renderStageLabel = label } },
+                        expectedOutputName = queued.outputName,
+                        audioDurationSec = duration,
+                        onWorkers = { workers -> scope.launch { workerProgress = workers } }
+                    )
+                    if (video == null) throw IllegalStateException("Auto-Director render শেষ হয়নি")
+                    completedVideo = video
+                    renderProgress = 100
+                    renderStageLabel = "রেন্ডার সম্পন্ন"
+                    activeJobId = null
+                    galleryRefreshKey++
+                } catch (error: Exception) {
+                    renderError = error.localizedMessage ?: "Auto-Director ব্যর্থ হয়েছে"
+                    renderStageLabel = "রেন্ডার ব্যর্থ"
+                    activeJobId = null
+                } finally {
+                    isRendering = false
+                    uploadPercent = 0
+                }
+            }
+        }
+    }
+
     val selectedStyle = remember(styleId) { StudioCatalog.styleById(styleId) }
     val parsed = remember(loom) { LoomParser.parse(loom) }
     val project = remember(parsed, altMap) { parsed.copy(scenes = parsed.scenes.map { it.copy(useAlt = altMap[it.id] == true) }) }
@@ -300,6 +393,21 @@ fun MotionStudioApp(activity: MainActivity) {
 
     Box(Modifier.fillMaxSize()) {
     Scaffold(
+        floatingActionButton = {
+            if (tab == 0) {
+                ExtendedFloatingActionButton(
+                    onClick = {
+                        if (audioUri == null) Toast.makeText(context, "প্রথমে হোম স্ক্রিন থেকে audio.mp3 নির্বাচন করো", Toast.LENGTH_LONG).show()
+                        else if (isRendering) Toast.makeText(context, "একটি রেন্ডার ইতিমধ্যে চলছে", Toast.LENGTH_SHORT).show()
+                        else autoDirectorImagePicker.launch("image/*")
+                    },
+                    icon = { Icon(Icons.Rounded.AutoAwesome, contentDescription = null) },
+                    text = { Text("Auto-Director (শুধু Audio + ছবি)", fontWeight = FontWeight.Black) },
+                    containerColor = NeonLime,
+                    contentColor = ForestBg
+                )
+            }
+        },
         containerColor = ForestBg,
         topBar = {
             TopAppBar(

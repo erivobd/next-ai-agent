@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { collectPublicDomainMedia, downloadCandidate } from './lib/public-domain-media.mjs';
+import { callGemini } from './lib/gemini-client.mjs';
 import { OPENROUTER_CHAT_URL, OPENROUTER_MODELS_URL, openRouterHeaders, sanitizeOpenRouterKey } from './lib/openrouter-auth.mjs';
 
 const UA='MotionStudio-AutoDirector/1.0 (https://github.com/erivobd/next-ai-agent)';
@@ -15,6 +16,7 @@ const dataTemplates=['globe-map','newspaper-highlight','comparison-bars','timeli
 const tones=['white','gold','crimson'];
 
 const key=sanitizeOpenRouterKey(process.env.OPENROUTER_API_KEY);
+const geminiKey=String(process.env.GEMINI_API_KEY||'').replace(/[\\r\\n]/g,'').trim().replace(/^['\"]|['\"]$/g,'').trim();
 const log=(...v)=>console.log('[auto-director]',...v);
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const BLOCKED_MEDIA=/\b(logo|icon|watermark|promo|commercial|interview|talk[\s-]?show|title[\s-]?card)\b/i;
@@ -62,24 +64,24 @@ async function getModels(vision){
  return fallback;
 }
 async function router(messages,vision=false,label='scene-planning'){
- if(!key)throw new Error('OPENROUTER_API_KEY missing');
+ let geminiError;
+ if(geminiKey){
+  try{const result=await callGemini({apiKey:geminiKey,messages,vision,log});log('AI provider success:',label,'provider=Google AI Studio','model='+result.model);return result.text;}
+  catch(error){geminiError=error;log('Gemini unavailable; switching to OpenRouter backup:',label,error.message);}
+ }else log('Gemini key unavailable; using OpenRouter backup:',label);
+ if(!key)throw new Error('Gemini unavailable ('+(geminiError?.message||'key missing')+') and OPENROUTER_API_KEY missing');
  const models=await getModels(vision);
  if(!models.length)throw new Error('No active free OpenRouter '+(vision?'vision':'text')+' models are available');
  let last;
- for(const model of models){
-  for(let attempt=0;attempt<3;attempt++){
-   try{
-    const r=await fetch(OPENROUTER_CHAT_URL,{method:'POST',redirect:'error',headers:openRouterHeaders(key,{'Content-Type':'application/json','HTTP-Referer':'https://github.com/erivobd/next-ai-agent','X-Title':'MotionStudio Auto-Director','User-Agent':UA}),body:JSON.stringify({model,temperature:0.2,max_tokens:7000,messages}),signal:AbortSignal.timeout(90000)});
-    log('OpenRouter',label,'model='+model,'HTTP '+r.status);
-    if(r.status===429||r.status===503||r.status>=500)throw Object.assign(new Error('OpenRouter HTTP '+r.status),{retry:true,status:r.status});
-    if(!r.ok)throw Object.assign(new Error('OpenRouter HTTP '+r.status+' '+(await r.text()).slice(0,300)),{status:r.status});
-    const j=await r.json(),t=j.choices?.[0]?.message?.content;
-    if(!t)throw new Error('Empty OpenRouter response');
-    return t;
-   }catch(e){last=e;if(!e.retry)break;await sleep(800*Math.pow(2,attempt));}
-  }
- }
- throw last||new Error('OpenRouter unavailable');
+ for(const model of models){for(let attempt=0;attempt<3;attempt++){try{
+  const r=await fetch(OPENROUTER_CHAT_URL,{method:'POST',redirect:'error',headers:openRouterHeaders(key,{'Content-Type':'application/json','HTTP-Referer':'https://github.com/erivobd/next-ai-agent','X-Title':'MotionStudio Auto-Director','User-Agent':UA}),body:JSON.stringify({model,temperature:0.2,max_tokens:7000,messages}),signal:AbortSignal.timeout(90000)});
+  log('OpenRouter backup',label,'model='+model,'HTTP '+r.status);
+  if(r.status===429||r.status===503||r.status>=500)throw Object.assign(new Error('OpenRouter HTTP '+r.status),{retry:true});
+  if(!r.ok)throw new Error('OpenRouter HTTP '+r.status+' '+(await r.text()).slice(0,300));
+  const j=await r.json(),t=j.choices?.[0]?.message?.content;if(!t)throw new Error('Empty OpenRouter response');
+  log('AI provider success:',label,'provider=OpenRouter backup','model='+model);return t;
+ }catch(e){last=e;if(!e.retry)break;await sleep(800*Math.pow(2,attempt));}}}
+ throw last||geminiError||new Error('AI providers unavailable');
 }
 
 async function transcribe(audio){
@@ -243,7 +245,7 @@ function officialArchiveAsset(candidate){
 }
 
 async function main(){
- log('OpenRouter endpoint:',OPENROUTER_BASE_URL,'chat request URL:',OPENROUTER_CHAT_URL,'API key configured:',Boolean(key),'key length:',key.length,'key starts sk-or-:',key.startsWith('sk-or-'));
+ log('AI key presence: GEMINI_API_KEY='+Boolean(geminiKey),'OPENROUTER_API_KEY='+Boolean(key),'OpenRouter key length='+key.length,'OpenRouter key starts sk-or-='+key.startsWith('sk-or-'));
  await fs.mkdir(mediaDir,{recursive:true});
  const audio=find(['audio.mp3','audio.wav','audio.m4a','audio.aac','audio.ogg']);
  if(!audio)throw new Error('ZIP needs an audio file (mp3/wav/m4a/aac/ogg)');
@@ -328,7 +330,7 @@ async function main(){
 
  const approved=new Set(),rejected=new Set(),visionUnavailableIds=new Set();
  let visionPass=0,visionReject=0,visionUnavailable=false;
- if(key&&downloaded.length){
+ if((geminiKey||key)&&downloaded.length){
   for(let i=0,b=0;i<downloaded.length;i+=8,b++){
    const group=downloaded.slice(i,i+8);
    try{
@@ -340,7 +342,7 @@ async function main(){
     }
    }catch(e){visionUnavailable=true;log('Vision QC batch unavailable:',e.message);for(const item of group){rejected.add(item.id);visionUnavailableIds.add(item.id);visionReject++;}}
   }
- }else if(downloaded.length){visionUnavailable=true;log('Vision QC skipped: OPENROUTER_API_KEY unavailable');for(const item of downloaded)visionUnavailableIds.add(item.id);}
+ }else if(downloaded.length){visionUnavailable=true;log('Vision QC skipped: GEMINI_API_KEY and OPENROUTER_API_KEY unavailable');for(const item of downloaded)visionUnavailableIds.add(item.id);}
  if(visionUnavailable){
   for(const item of downloaded)if(visionUnavailableIds.has(item.id)&&!approved.has(item.id)&&officialArchiveAsset(item.candidate)&&item.actualMetadataPass){approved.add(item.id);log('Trusted official archive fallback accepted after strict metadata QC:',item.id,item.candidate.source);}
  }

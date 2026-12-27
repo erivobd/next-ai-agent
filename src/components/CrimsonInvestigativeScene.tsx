@@ -76,7 +76,7 @@ export const CrimsonInvestigativeScene: React.FC<Props> = ({templateId,data,medi
     <div style={{marginTop:'8%',borderLeft:'7px solid #F59E0B',paddingLeft:'4%',color:'#FDE68A',fontSize:bodySize*.92,fontWeight:850,lineHeight:1.35}}>{txt(data.takeaway,items[0]||headline)}</div>
    </Glass>}
    {templateId==='crimson-live-counter'&&<Glass style={{textAlign:'center'}}>
-    <div style={{display:'flex',justifyContent:'center',alignItems:'center',gap:'2%',color:'#FCA5A5',fontSize:bodySize*.68,fontWeight:900,letterSpacing:'.12em'}}><span style={{width:unit*.016,height:unit*.016,borderRadius:99,background:'#EF4444',boxShadow:'0 0 20px #EF4444'}}/>LIVE DATA</div>
+    <div style={{display:'flex',justifyContent:'center',alignItems:'center',gap:'2%',color:'#FCA5A5',fontSize:bodySize*.68,fontWeight:900,letterSpacing:'.12em'}}><span style={{width:unit*.016,height:unit*.016,borderRadius:99,background:'#EF4444',opacity:.65+.35*Math.sin(frame/5),transform:'scale('+(0.9+.2*Math.sin(frame/5))+')',boxShadow:'0 0 '+(12+10*Math.sin(frame/5))+'px #EF4444'}}/>LIVE DATA</div>
     <div style={{fontSize:unit*.22,lineHeight:1.2,fontWeight:950,color:'#FCA5A5',textShadow:'0 0 28px rgba(220,38,38,.65)',margin:'4% 0'}}>{counterDisplay}<span style={{fontSize:titleSize*.52,color:'#F59E0B'}}> {txt(data.unit,'')}</span></div>
     <div style={{fontSize:bodySize*.9,fontWeight:850}}>{title}</div>
    </Glass>}

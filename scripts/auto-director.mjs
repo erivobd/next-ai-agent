@@ -195,14 +195,14 @@ async function main(){
  }catch(e){log('Text director offline fallback:',e.message);plan=offlinePlan(scenes,images);}
 
  const candidates=[],sourceHits={nasa:0,wikimedia:0,archive:0,loc:0};
- for(const s of plan){
+ for(const [sceneIndex,s] of plan.entries()){
   if(s.userImage)continue;
   const collected=[];
   for(const query of s.queries.slice(0,3)){
    try{const found=await collectPublicDomainMedia(query,2);collected.push(...found);}
    catch(e){log('Collector error',s.id,query,e.message);}
   }
-  const unique=[...new Map(collected.filter(metadataQc).map(c=>[c.url,c])).values()].slice(0,3);
+  const allUnique=[...new Map(collected.filter(metadataQc).map(c=>[c.url,c])).values()];\n  const sourceOrder=['nasa','wikimedia','archive','loc'],unique=[];\n  for(let offset=0;offset<sourceOrder.length&&unique.length<3;offset++){const source=sourceOrder[(sceneIndex+offset)%sourceOrder.length];const match=allUnique.find(c=>c.source===source&&!unique.includes(c));if(match)unique.push(match);}\n  for(const match of allUnique)if(unique.length<3&&!unique.includes(match))unique.push(match);
   for(const c of unique){sourceHits[c.source]=(sourceHits[c.source]||0)+1;const ext=c.kind==='video'?'.mp4':(path.extname(new URL(c.url).pathname)||'.jpg');candidates.push({id:s.id+'-C'+(candidates.filter(x=>x.sceneId===s.id).length+1),sceneId:s.id,candidate:c,file:path.join(root,'.qc',s.id+'-'+candidates.filter(x=>x.sceneId===s.id).length+ext)});}
  }
  log('Public Domain collector candidate hits:',JSON.stringify(sourceHits),'total:',candidates.length);

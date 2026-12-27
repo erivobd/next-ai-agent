@@ -233,9 +233,9 @@ async function main(){
      if(result&&result.hasLogoOrText===false&&Number(result.relevanceScore)>=7&&Number(result.qualityScore)>=7){approved.add(item.id);visionPass++;}
      else{rejected.add(item.id);visionReject++;log('Hard reject',item.id,result?.reason||'missing/invalid strict Vision JSON');}
     }
-   }catch(e){visionUnavailable=true;log('Vision QC batch unavailable:',e.message);for(const item of group)rejected.add(item.id);}
+   }catch(e){visionUnavailable=true;log('Vision QC batch unavailable:',e.message);for(const item of group){rejected.add(item.id);visionUnavailableIds.add(item.id);visionReject++;}}
   }
- }else if(downloaded.length){visionUnavailable=true;log('Vision QC skipped: OPENROUTER_API_KEY unavailable');}
+ }else if(downloaded.length){visionUnavailable=true;log('Vision QC skipped: OPENROUTER_API_KEY unavailable');for(const item of downloaded)visionUnavailableIds.add(item.id);}
  if(visionUnavailable){
   for(const item of downloaded)if(!approved.has(item.id)&&officialArchiveAsset(item.candidate)&&item.actualMetadataPass){approved.add(item.id);log('Trusted official archive fallback accepted after strict metadata QC:',item.id,item.candidate.source);}
  }

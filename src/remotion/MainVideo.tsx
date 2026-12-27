@@ -170,7 +170,7 @@ export const MainVideo: React.FC<MainVideoProps> = ({
         );
       })}
 
-      {false && showCaptions && <Captions words={project.words} />}
+      {showCaptions && <Captions words={project.words} />}
     </AbsoluteFill>
   );
 };

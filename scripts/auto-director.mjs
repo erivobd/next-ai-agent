@@ -137,8 +137,7 @@ function safeSceneData(value, transcript){
  return visit(value)||{};
 }
 
-function sceneGroups(words,dur){
- const minCut=3.5,maxCut=5.5;
+function sceneGroups(words,dur,minCut=3.5,maxCut=5.5){
  let count=Math.max(1,Math.ceil(dur/maxCut));
  while(count>1&&dur/count<minCut)count--;
  const boundaries=[0];
@@ -210,6 +209,40 @@ function makeHeadline(value,index){
  const chosen=bengali.slice(0,5);
  return chosen.length>=3?chosen.join(' '):(['অজানা ইতিহাসের বিস্ময়কর অধ্যায়','মহাকাশ অভিযানের অজানা গল্প','বিশ্ব ইতিহাসের গুরুত্বপূর্ণ ঘটনা'][index%3]);
 }
+
+const EXPLAINER_TEMPLATES=['explainer-hero','explainer-checklist','explainer-comparison-bars','explainer-hub-spoke','explainer-layers','explainer-gauge','explainer-reviews','explainer-versus','explainer-reject','explainer-trophy'];
+function explainerHeadline(value, transcript, index){
+ const source=String(value||'').replace(/[^\\u0980-\\u09FF\\u09E6-\\u09EFA-Za-z0-9% -]/g,' ').trim().split(/\\s+/).filter(Boolean).slice(0,4);
+ const grounded=source.length>=2&&source.every(word=>String(transcript||'').toLowerCase().includes(word.toLowerCase()));
+ if(grounded)return source.join(' ');
+ const words=String(transcript||'').replace(/\\uFFFD/g,'').trim().split(/\\s+/).filter(Boolean).slice(0,4);
+ return words.length>=2?words.join(' '):['মূল বিষয়টি বুঝুন','গুরুত্বপূর্ণ তথ্য','ঘটনার সহজ ব্যাখ্যা'][index%3];
+}
+async function planExplainerScenes(scenes){
+ const compact=scenes.map(s=>({id:s.id,start:s.start,end:s.end,transcript:s.transcript}));
+ try{
+  const prompt='Create a pure 2D vector explainer storyboard. SRT is the only factual source. Map every beat to the best matching module from '+EXPLAINER_TEMPLATES.join(', ')+'. Never add unsupported facts, numbers, dates, percentages, rankings, names or causes. Return strict JSON {"scenes":[{"id":"","headline":"2-4 short Bengali or English words copied from this beat","kicker":"short Bengali section label","sub":"short grounded support line","template":"explainer-hero","data":{"labels":[],"items":[],"bars":[{"label":"","value":0}],"percent":0,"reviews":[{"name":""}],"label":"","claim":"","reason":""}}]}. Use different modules in consecutive scenes. Use percentages and bar values only if the exact numbers are stated in that scene transcript; otherwise omit them. Checklist items, labels, and review names must be concise and directly supported by the beat. Select explainer-reject only for an explicit false claim/debunk, explainer-trophy only for a clear result/finale. No photos, videos, maps, or stock assets. Timed Bengali SRT beats: '+JSON.stringify(compact);
+  const answer=parseJson(await router([{role:'system',content:'Return valid JSON only. Do not invent facts. All Bengali strings must be valid UTF-8.'},{role:'user',content:prompt}],false,'motion-explainer-storyboard'));
+  const rows=Array.isArray(answer)?answer:answer.scenes;
+  if(!Array.isArray(rows))throw new Error('No explainer scenes array');
+  let previous='';
+  return scenes.map((scene,index)=>{
+   const row=rows.find(x=>x.id===scene.id)||rows[index]||{};
+   let template=EXPLAINER_TEMPLATES.includes(row.template)?row.template:EXPLAINER_TEMPLATES[index%EXPLAINER_TEMPLATES.length];
+   if(template===previous)template=EXPLAINER_TEMPLATES.find(t=>t!==previous)||'explainer-hero';
+   previous=template;
+   const headline=explainerHeadline(row.headline,scene.transcript,index);
+   const data=safeSceneData(row.data&&typeof row.data==='object'?row.data:{},scene.transcript);
+   const sub=safeSceneData(String(row.sub||''),scene.transcript)||scene.transcript.slice(0,130);
+   const kicker=safeSceneData(String(row.kicker||'সহজ ব্যাখ্যা'),scene.transcript)||'সহজ ব্যাখ্যা';
+   return {...scene,template,headline,kicker,subtitle:sub,queries:[],userImage:null,data:{...data,headline,sub,kicker}};
+  });
+ }catch(error){
+  log('Motion explainer AI planning fallback:',error.message);
+  return scenes.map((scene,index)=>{const headline=explainerHeadline('',scene.transcript,index);return {...scene,template:EXPLAINER_TEMPLATES[index%EXPLAINER_TEMPLATES.length],headline,kicker:'সহজ ব্যাখ্যা',subtitle:scene.transcript,queries:[],userImage:null,data:{headline,sub:scene.transcript.slice(0,130),kicker:'সহজ ব্যাখ্যা'}};});
+ }
+}
+
 function formatTime(n){const ms=Math.max(0,Math.round(n*1000)),h=Math.floor(ms/3600000),m=Math.floor(ms%3600000/60000),s=Math.floor(ms%60000/1000),z=ms%1000;return[h,m,s].map(x=>String(x).padStart(2,'0')).join(':')+','+String(z).padStart(3,'0');}
 
 async function preview(c,file,id){

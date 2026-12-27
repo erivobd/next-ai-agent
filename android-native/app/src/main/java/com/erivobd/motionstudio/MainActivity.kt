@@ -119,6 +119,7 @@ fun MotionStudioApp(activity: MainActivity) {
     var selectedAudioUri by remember { mutableStateOf<Uri?>(null) }
     var selectedSrtUri by remember { mutableStateOf<Uri?>(null) }
     var selectedSrtName by remember { mutableStateOf("") }
+    var subtitleDraft by rememberSaveable { mutableStateOf("") }
     var selectedImageUris by remember { mutableStateOf<List<Uri>>(emptyList()) }
     var duration by remember { mutableDoubleStateOf(15.0) }
     var mediaFiles by remember { mutableStateOf<Map<String, File>>(emptyMap()) }
@@ -290,6 +291,7 @@ fun MotionStudioApp(activity: MainActivity) {
         }
         if (isRendering) return
         val subtitlesForRender = selectedSrtUri
+        val subtitleTextForRender = subtitleDraft.trim()
         val imagesForRender = selectedImageUris.toList()
         val selectedAudioFilename = audioName.ifBlank { "audio.mp3" }
         val selectedDuration = duration
@@ -321,7 +323,13 @@ fun MotionStudioApp(activity: MainActivity) {
                             .takeIf { it.matches(Regex("[a-z0-9]{2,5}")) } ?: "mp3"
                     }
                     addUri(selectedAudio, "audio." + audioExt)
-                    subtitlesForRender?.let { addUri(it, "subtitles.srt") }
+                    if (subtitleTextForRender.isNotBlank()) {
+                        zip.putNextEntry(ZipEntry("subtitles.srt"))
+                        zip.write(subtitleTextForRender.toByteArray(Charsets.UTF_8))
+                        zip.closeEntry()
+                    } else {
+                        subtitlesForRender?.let { addUri(it, "subtitles.srt") }
+                    }
                     imagesForRender.forEachIndexed { index, uri ->
                         val ext = when (context.contentResolver.getType(uri)?.lowercase()) {
                             "image/png" -> "png"
@@ -358,6 +366,7 @@ fun MotionStudioApp(activity: MainActivity) {
                 selectedAudioUri = null
                 selectedSrtUri = null
                 selectedSrtName = ""
+                subtitleDraft = ""
                 selectedImageUris = emptyList()
                 audioUri = null
                 audioName = ""
@@ -529,6 +538,8 @@ fun MotionStudioApp(activity: MainActivity) {
                         onPickZip = { zipPicker.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) },
                         selectedAudioName = if (selectedAudioUri != null) audioName else "",
                         selectedSrtName = if (selectedSrtUri != null) selectedSrtName else "",
+                        subtitleDraft = subtitleDraft,
+                        onSubtitleDraftChange = { subtitleDraft = it },
                         selectedImageCount = selectedImageUris.size,
                         onPickAudio = { if (!isRendering) picker.launch("audio/*") },
                         onClearAudio = { selectedAudioUri = null; audioUri = null; audioName = ""; duration = 15.0 },
@@ -552,13 +563,14 @@ fun MotionStudioApp(activity: MainActivity) {
                         completedVideo?.name ?: originalZipName.substringBeforeLast(".") + ".mp4",
                         renderError, completedVideo, workerProgress,
                         { tab = 0 }, { tab = 0; zipPicker.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) },
-                        { completedVideo = null; renderError = null; selectedZipUri = null; sourceZipFile = null; originalZipName = "MotionStudio.zip"; selectedAudioUri = null; selectedSrtUri = null; selectedSrtName = ""; selectedImageUris = emptyList(); audioUri = null; audioName = ""; duration = 15.0; tab = 0 },
+                        { completedVideo = null; renderError = null; selectedZipUri = null; sourceZipFile = null; originalZipName = "MotionStudio.zip"; selectedAudioUri = null; selectedSrtUri = null; selectedSrtName = ""; subtitleDraft = ""; selectedImageUris = emptyList(); audioUri = null; audioName = ""; duration = 15.0; tab = 0 },
                         { video -> theaterPreview = video },
                         { video -> CloudRenderer.downloadMp4ToDevice(context, video.downloadUrl, video.name) },
                         {
                             selectedAudioUri = null
                             selectedSrtUri = null
                             selectedSrtName = ""
+                            subtitleDraft = ""
                             selectedImageUris = emptyList()
                             audioUri = null
                             audioName = ""

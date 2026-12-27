@@ -91,6 +91,8 @@ fun HomeScreen(
     onPickZip: () -> Unit,
     selectedAudioName: String,
     selectedSrtName: String,
+    subtitleDraft: String,
+    onSubtitleDraftChange: (String) -> Unit,
     selectedImageCount: Int,
     onPickAudio: () -> Unit,
     onClearAudio: () -> Unit,
@@ -212,12 +214,32 @@ fun HomeScreen(
                     Text("02  •  RECOMMENDED SUBTITLES", color = NeonLime, fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 0.8.sp)
                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(11.dp)).clickable(enabled = !isRendering) { onPickSrt() }.padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Rounded.Subtitles, null, tint = NeonLime, modifier = Modifier.size(23.dp))
-                        Text(if (selectedSrtName.isBlank()) "SRT সাবটাইটেল যোগ করো (.srt) — সুপারিশকৃত" else selectedSrtName, color = Color(0xFFF5F7F4), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Text(if (selectedSrtName.isBlank()) "SRT ফাইল যোগ করো (.srt)" else selectedSrtName, color = Color(0xFFF5F7F4), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
                         if (selectedSrtName.isNotBlank()) {
                             Icon(Icons.Rounded.CheckCircle, null, tint = NeonLime, modifier = Modifier.size(19.dp))
                             IconButton(onClick = onClearSrt, enabled = !isRendering) { Text("×", color = Color(0xFFF5F7F4), fontSize = 23.sp, fontWeight = FontWeight.Bold) }
                         } else Icon(Icons.Rounded.ChevronRight, null, tint = MutedMint)
                     }
+                    Text("অথবা নিচে SRT লিখে / পেস্ট করো", color = MutedMint, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                    OutlinedTextField(
+                        value = subtitleDraft,
+                        onValueChange = onSubtitleDraftChange,
+                        enabled = !isRendering,
+                        modifier = Modifier.fillMaxWidth(),
+                        minLines = 4,
+                        maxLines = 8,
+                        placeholder = { Text("1\n00:00:00,000 --> 00:00:04,500\nএখানে বাংলা সাবটাইটেল লিখো...\n\n2\n00:00:04,500 --> 00:00:08,000\nপরের লাইন...", color = MutedMint.copy(alpha = 0.75f), fontSize = 11.sp) },
+                        textStyle = androidx.compose.ui.text.TextStyle(color = Color(0xFFF5F7F4), fontSize = 12.sp, lineHeight = 18.sp),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = NeonLime,
+                            unfocusedBorderColor = ForestBorder,
+                            cursorColor = NeonLime,
+                            focusedTextColor = Color(0xFFF5F7F4),
+                            unfocusedTextColor = Color(0xFFF5F7F4)
+                        )
+                    )
+                    Text("ফাইল ও এখানে লেখা দুটো থাকলে, এখানে লেখা SRT ব্যবহার হবে।", color = MutedMint, fontSize = 10.sp, lineHeight = 14.sp)
                 }
                 Column(Modifier.fillMaxWidth().background(ForestBg, RoundedCornerShape(15.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("03  •  OPTIONAL IMAGES", color = NeonLime, fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 0.8.sp)

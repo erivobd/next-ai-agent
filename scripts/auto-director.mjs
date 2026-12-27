@@ -197,8 +197,9 @@ async function main(){
    const queries=(Array.isArray(r.queries)?r.queries:[r.query]).filter(q=>typeof q==='string'&&q.trim()).map(q=>q.trim()).slice(0,3);
    while(queries.length<2)queries.push((queries[0]||'historical documentary archival')+' archival photograph');
    const data={...defaultData(template,s,i),...(r.data&&typeof r.data==='object'?r.data:{})};
-   const subtitle=String(r.subtitle||s.transcript).replace(/\uFFFD/g,'').slice(0,240);
-   return{...s,headline:validHeadline?h.join(' '):makeHeadline(s.transcript,i),subtitle:/[\u0980-\u09FF]/.test(subtitle)?subtitle:s.transcript,kicker:/[\u0980-\u09FF]/.test(String(r.kicker||''))?String(r.kicker):'তথ্যচিত্র',tone:tones.includes(r.tone)?r.tone:'white',template,queries,userImage:images.includes(r.userImage)?r.userImage:null,data};
+   const subtitle=String(r.subtitle||s.transcript).replace(/\uFFFD/g,'').replace(/[A-Za-z][A-Za-z0-9 .'-]*/g,' ').replace(/[0-9]/g,d=>'০১২৩৪৫৬৭৮৯'[Number(d)]).replace(/\s+/g,' ').trim().slice(0,240);
+   const kicker=String(r.kicker||'').replace(/[A-Za-z][A-Za-z0-9 .'-]*/g,' ').trim();
+   return{...s,headline:validHeadline?h.join(' '):makeHeadline(s.transcript,i),subtitle:/[\u0980-\u09FF]/.test(subtitle)?subtitle:s.transcript,kicker:/[\u0980-\u09FF]/.test(kicker)?kicker:'তথ্যচিত্র',tone:tones.includes(r.tone)?r.tone:'white',template,queries,userImage:images.includes(r.userImage)?r.userImage:null,data};
   });
  }catch(e){log('Text director offline fallback:',e.message);plan=offlinePlan(scenes,images);}
 

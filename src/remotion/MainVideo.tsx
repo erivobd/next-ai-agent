@@ -6,24 +6,36 @@ import { Captions } from './Captions';
 import { getStyleById } from './styles/registry';
 import { ProCinemaScene, PRO_CINEMA_TEMPLATE_IDS } from './templates/ProCinemaModules';
 import { MotionExplainerScene, MOTION_EXPLAINER_TEMPLATE_IDS } from './MotionExplainerModules';
+import { CrimsonInvestigativeScene } from '../components/CrimsonInvestigativeScene';
 
 const SCENE_TRANSITION_FRAMES = 12;
-const SceneTransition: React.FC<{ kind: number; children: React.ReactNode }> = ({ kind, children }) => {
+const SceneTransition: React.FC<{ kind: number | 'glitch-bar' | 'whip-zoom'; children: React.ReactNode }> = ({ kind, children }) => {
   const frame = useCurrentFrame();
-  const progress = interpolate(frame, [0, SCENE_TRANSITION_FRAMES], [0, 1], {
+  const glitch = kind === 'glitch-bar';
+  const whipCut = kind === 'whip-zoom' || kind === 0;
+  const transitionFrames = glitch ? 6 : SCENE_TRANSITION_FRAMES;
+  const progress = interpolate(frame, [0, transitionFrames], [0, 1], {
     extrapolateLeft: 'clamp', extrapolateRight: 'clamp', easing: Easing.bezier(0.22, 1, 0.36, 1),
   });
   const scale = 1.03 - 0.03 * progress;
   const flash = kind === 1 ? Math.sin(Math.PI * progress) : 0;
-  const whip = kind === 0 ? (1-progress)*110 : 0;
+  const whip = whipCut ? (1-progress)*110 : 0;
   return (
     <AbsoluteFill style={{
       opacity: progress,
-      transform: kind === 0 ? `translateX(${whip}px) scale(${1.04-progress*.04})` : kind === 2 ? `scale(${scale})` : `scale(${scale})`,
-      filter: kind === 0 ? `blur(${(1-progress)*9}px)` : undefined,
+      transform: whipCut ? `translateX(${whip}px) scale(${1.04-progress*.04})` : `scale(${scale})`,
+      filter: whipCut ? `blur(${(1-progress)*9}px)` : glitch ? `contrast(${1 + (1-progress)*.8})` : undefined,
       transformOrigin: 'center center',
     }}>
       {children}
+      {glitch && frame < 6 && <AbsoluteFill style={{ pointerEvents: 'none', mixBlendMode: 'screen' }}>
+        {[0,1,2,3,4,5].map((bar) => {
+          const y = [8,21,39,57,76,91][bar];
+          const colors = ['#DC2626','#F59E0B','#FFFFFF','#DC2626','#FFFFFF','#F59E0B'];
+          const offset = ((frame + bar * 2) % 6 - 3) * (bar % 2 ? 18 : -14);
+          return <div key={bar} style={{ position: 'absolute', top: y + '%', left: 0, width: (55 + ((bar * 17) % 44)) + '%', height: (bar % 2 ? 3 : 7) + 'px', opacity: interpolate(frame, [0,2,5], [0,1,0], { extrapolateRight: 'clamp' }), background: colors[bar], boxShadow: '0 0 16px ' + colors[bar], transform: 'translateX(' + offset + 'px)' }} />;
+        })}
+      </AbsoluteFill>}
       {kind === 1 && flash > 0.001 && (
         <AbsoluteFill style={{
           pointerEvents: 'none', opacity: flash,
@@ -64,7 +76,7 @@ export interface MainVideoProps {
   bgmSrc?: string;
   mediaManifest?: Record<string, { type: 'video' | 'image'; file: string }>;
   showCaptions?: boolean;
-  renderMode?: 'documentary' | 'motion-explainer' | 'standard';
+  renderMode?: 'documentary' | 'motion-explainer' | 'crimson_investigative' | 'standard';
   totalDurationSec?: number;
   fps?: number;
 }
@@ -153,14 +165,17 @@ export const MainVideo: React.FC<MainVideoProps> = ({
         const isMotionExplainer = renderMode === 'motion-explainer' || MOTION_EXPLAINER_TEMPLATE_IDS.includes(sceneTemplateId.toLowerCase());
         const mappedMedia = mediaManifest[scene.id]?.file;
         const mediaSrc = mappedMedia;
-        const isEditorialMedia = renderMode === 'documentary' || isProCinema || ['bizgist-editorial','documentary-pro','editorial-vox','vox-editorial','lemmino-noir','magnates-cinema','kurz-motion','fern-investigative','second-look-classic'].includes(styleId);
+        const isCrimsonFootage = renderMode === 'crimson_investigative' && sceneTemplateId.toLowerCase() === 'crimson-footage-hook';
+        const isEditorialMedia = renderMode === 'documentary' || isCrimsonFootage || isProCinema || ['bizgist-editorial','documentary-pro','editorial-vox','vox-editorial','lemmino-noir','magnates-cinema','kurz-motion','fern-investigative','second-look-classic'].includes(styleId);
         const renderedScene = renderMode === 'documentary'
           ? <DocumentaryFootageScene src={mediaSrc} type={mediaManifest[scene.id]?.type} headline={String(sceneData.headline || sceneData.title || '')} />
-          : isMotionExplainer
-            ? <MotionExplainerScene templateId={sceneTemplateId} data={sceneData} />
-            : isProCinema
-              ? <ProCinemaScene templateId={sceneTemplateId} data={sceneData} />
-              : <SceneComp templateId={active.templateId} params={active.params} mediaSrc={isEditorialMedia ? mediaSrc : undefined} styleId={styleId} />;
+          : renderMode === 'crimson_investigative'
+            ? <CrimsonInvestigativeScene templateId={sceneTemplateId} data={sceneData} mediaSrc={mediaSrc} mediaType={mediaManifest[scene.id]?.type} />
+            : isMotionExplainer
+              ? <MotionExplainerScene templateId={sceneTemplateId} data={sceneData} />
+              : isProCinema
+                ? <ProCinemaScene templateId={sceneTemplateId} data={sceneData} />
+                : <SceneComp templateId={active.templateId} params={active.params} mediaSrc={isEditorialMedia ? mediaSrc : undefined} styleId={styleId} />;
 
 
         return (
@@ -175,7 +190,7 @@ export const MainVideo: React.FC<MainVideoProps> = ({
                 </AbsoluteFill>
               )}
             </AbsoluteFill> : (
-              <SceneTransition kind={(index - 1) % 3}>
+              <SceneTransition kind={renderMode === 'crimson_investigative' ? (String(sceneData.transition || 'whip-zoom') === 'glitch-bar' ? 'glitch-bar' : 'whip-zoom') : (index - 1) % 3}>
                 <AbsoluteFill>
               <SceneCamera>{renderedScene}</SceneCamera>
               {!isEditorialMedia && mediaManifest[scene.id] && (

@@ -283,7 +283,7 @@ fun MotionStudioApp(activity: MainActivity) {
         selectedImageUris = imageUris
     }
 
-    fun startAutoDirectorRender() {
+    fun startAutoDirectorRender(renderMode: String) {
         val selectedAudio = selectedAudioUri
         if (selectedAudio == null) {
             Toast.makeText(context, "প্রথমে অডিও সিলেক্ট করো", Toast.LENGTH_LONG).show()
@@ -295,6 +295,7 @@ fun MotionStudioApp(activity: MainActivity) {
         val imagesForRender = selectedImageUris.toList()
         val selectedAudioFilename = audioName.ifBlank { "audio.mp3" }
         val selectedDuration = duration
+        val selectedAspectRatio = ratio
         isRendering = true
         renderProgress = 0
         uploadPercent = 0
@@ -323,6 +324,11 @@ fun MotionStudioApp(activity: MainActivity) {
                             .takeIf { it.matches(Regex("[a-z0-9]{2,5}")) } ?: "mp3"
                     }
                     addUri(selectedAudio, "audio." + audioExt)
+                    zip.putNextEntry(ZipEntry("meta.json"))
+                    val safeRenderMode = if (renderMode == "motion-explainer") "motion-explainer" else "documentary"
+                    val metaJson = """{"autoDirector":true,"renderMode":"$safeRenderMode","aspectRatio":"$selectedAspectRatio","showCaptions":false,"language":"bn"}"""
+                    zip.write(metaJson.toByteArray(Charsets.UTF_8))
+                    zip.closeEntry()
                     if (subtitleTextForRender.isNotBlank()) {
                         zip.putNextEntry(ZipEntry("subtitles.srt"))
                         zip.write(subtitleTextForRender.toByteArray(Charsets.UTF_8))
@@ -348,7 +354,7 @@ fun MotionStudioApp(activity: MainActivity) {
                     context = context,
                     loomText = "",
                     styleId = "bizgist-editorial",
-                    aspectRatio = ratio,
+                    aspectRatio = selectedAspectRatio,
                     showCaptions = showCaptions,
                     audioUri = selectedAudio,
                     sourceZipFile = zipFile,
@@ -359,7 +365,8 @@ fun MotionStudioApp(activity: MainActivity) {
                     onUploadProgress = { sent, total ->
                         scope.launch { uploadPercent = ((sent * 100L) / total.coerceAtLeast(1L)).toInt().coerceIn(0, 100) }
                     },
-                    autoDirect = true
+                    autoDirect = true,
+                    renderMode = safeRenderMode
                 )
                 activeJobId = queued.jobId
                 renderStageLabel = "Auto-Director চলছে"
@@ -547,7 +554,7 @@ fun MotionStudioApp(activity: MainActivity) {
                         onClearSrt = { selectedSrtUri = null; selectedSrtName = "" },
                         onPickImages = { if (!isRendering) autoDirectorImagePicker.launch("image/*") },
                         onClearImages = { selectedImageUris = emptyList() },
-                        onStartAutoDirector = { startAutoDirectorRender() },
+                        onStartAutoDirector = { mode -> startAutoDirectorRender(mode) },
                         onGoPrompt = { tab = 3 },
                         onRenderStarted = { tab = 1 },
                         onGoLibrary = { tab = 2; galleryRefreshKey++ },

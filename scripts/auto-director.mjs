@@ -229,6 +229,14 @@ async function planExplainerScenes(scenes){
   return scenes.map((scene,index)=>{
    const row=rows.find(x=>x.id===scene.id)||rows[index]||{};
    let template=EXPLAINER_TEMPLATES.includes(row.template)?row.template:EXPLAINER_TEMPLATES[index%EXPLAINER_TEMPLATES.length];
+   const hasQuantifiedContext=/[0-9০-৯]/.test(scene.transcript)&&/(%|শতাংশ|percent|পরিমাণ|মাত্রা|গতি|দূরত্ব|মিটার|কিলোমিটার|কেজি|ডিগ্রি|ব্যাটারি|চার্জ)/i.test(scene.transcript);
+   const hasReviewContext=/(রিভিউ|রেটিং|মতামত|তারকা|review|rating|stars?)/i.test(scene.transcript);
+   const hasDebunkContext=/(ভুল|মিথ্যা|ভুয়া|ভ্রান্ত|গুজব|false|myth|debunk)/i.test(scene.transcript);
+   const hasOutcomeContext=/(জয়|জিত|সফল|ফলাফল|সেরা|চ্যাম্পিয়ন|উপসংহার|শেষে|winner|result|success)/i.test(scene.transcript);
+   if((template==='explainer-gauge'||template==='explainer-comparison-bars')&&!hasQuantifiedContext)template='explainer-hero';
+   if(template==='explainer-reviews'&&!hasReviewContext)template='explainer-hero';
+   if(template==='explainer-reject'&&!hasDebunkContext)template='explainer-hero';
+   if(template==='explainer-trophy'&&!hasOutcomeContext)template='explainer-hero';
    if(template===previous)template=EXPLAINER_TEMPLATES.find(t=>t!==previous)||'explainer-hero';
    previous=template;
    const headline=explainerHeadline(row.headline,scene.transcript,index);

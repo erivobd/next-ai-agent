@@ -12,7 +12,7 @@ const scriptDir=path.dirname(fileURLToPath(import.meta.url));
 const templates=['editorial','parallax-depth','globe-map','newspaper-highlight','detective-board','timeline-counter','before-after','dot-matrix','comparison-bars','stamp-debunk'];
 const dataTemplates=['globe-map','newspaper-highlight','comparison-bars','timeline-counter','dot-matrix'];
 const tones=['white','gold','crimson'];
-function sanitizeOpenRouterKey(value){let clean=String(value??'').replace(/[\r\n\t]/g,' ').trim();clean=clean.replace(/^['"]+|['"]+$/g,'').trim();clean=clean.replace(/^Bearer\s+/i,'').trim();return clean.replace(/^['"]+|['"]+$/g,'').trim();}
+function sanitizeOpenRouterKey(value){let clean=String(value??'').replace(/[\r\n]/g,'').trim();clean=clean.replace(/^['"]+|['"]+$/g,'').trim();clean=clean.replace(/^Bearer\s+/i,'').trim();return clean.replace(/^['"]+|['"]+$/g,'').trim();}
 const key=sanitizeOpenRouterKey(process.env.OPENROUTER_API_KEY);
 const OPENROUTER_CHAT_URL='https://openrouter.ai/api/v1/chat/completions';
 const OPENROUTER_MODELS_URL='https://openrouter.ai/api/v1/models';

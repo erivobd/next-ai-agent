@@ -46,7 +46,8 @@ export async function searchWikimedia(query, limit = 8) {
           license: cleanTitle(info.extmetadata?.LicenseShortName?.value || ''),
           pageUrl: 'https://commons.wikimedia.org/wiki/' + encodeURIComponent(page.title.replace(/ /g, '_')),
         };
-        if (eligible(candidate, candidate.kind)) out.push(candidate);
+        const license = candidate.license.toLowerCase();
+        if (eligible(candidate, candidate.kind) && (license.includes('public domain') || license.includes('cc0') || license.includes('cc-zero'))) out.push(candidate);
       }
     } catch (error) { console.warn('[wikimedia] ' + error.message); }
     await sleep(500);
@@ -63,6 +64,8 @@ export async function searchInternetArchive(query, limit = 8) {
     for (const doc of data.response?.docs || []) {
       try {
         const metadata = await getJson('https://archive.org/metadata/' + encodeURIComponent(doc.identifier));
+        const rights = String(metadata.metadata?.license || metadata.metadata?.rights || metadata.metadata?.description || '').toLowerCase();
+        if (!/(public domain|no known copyright restrictions|prelinger)/i.test(rights)) continue;
         const files = metadata.files || [];
         const mp4 = files.filter((f) => /\.mp4$/i.test(f.name || '') && !/thumb|preview|sample/i.test(f.name || '') && Number(f.size || 0) > 2_000_000)
           .sort((a, b) => Number(b.size || 0) - Number(a.size || 0))[0];
@@ -87,6 +90,8 @@ export async function searchLibraryOfCongress(query, limit = 8) {
       const data = await getJson(url);
       for (const item of data.results || []) {
         const title = cleanTitle(item.title);
+        const rights = String(item.rights || item.rights_advisory || '').toLowerCase();
+        if (rights && !/(public domain|no known restrictions|no known copyright)/i.test(rights)) continue;
         const isVideo = endpoint === 'film-and-videos';
         const resources = item.resources || [];
         const image = (item.image_url || []).find((value) => /^https:/.test(value));
@@ -121,6 +126,7 @@ export async function searchNasa(query, limit = 8) {
           mediaUrl = hrefs.find((href) => /~orig|~large|~medium/i.test(href)) || hrefs[0] || '';
         } catch { mediaUrl = ''; }
       }
+      if (meta.photographer && !/NASA|JPL|USGS|public domain/i.test(meta.photographer)) continue;
       const candidate = { source: 'nasa', title: cleanTitle(meta.title), url: mediaUrl, kind, width, height, credit: 'ফুটেজ: NASA', pageUrl: item.href };
       if (mediaUrl && eligible(candidate, kind)) out.push(candidate);
       await sleep(300);
@@ -147,7 +153,17 @@ export async function downloadCandidate(candidate, outputFile, { trimVideo = tru
   if (!response.ok) throw new Error(candidate.source + ' download HTTP ' + response.status);
   const rawFile = candidate.kind === 'video' && trimVideo ? outputFile + '.source' : outputFile;
   await fs.writeFile(rawFile, Buffer.from(await response.arrayBuffer()));
+  const probe = spawnSync('ffprobe', ['-v','error','-select_streams','v:0','-show_entries','stream=width,height','-of','json',rawFile], { encoding:'utf8' });
+  if (probe.status !== 0) { await fs.rm(rawFile,{force:true}); throw new Error('Could not inspect downloaded media metadata'); }
+  const stream = JSON.parse(probe.stdout || '{}').streams?.[0] || {};
+  const width = Number(stream.width || 0), height = Number(stream.height || 0);
+  if (width < (candidate.kind === 'video' ? 1280 : 1200) || height < (candidate.kind === 'video' ? 720 : 675) || width < height) {
+    await fs.rm(rawFile,{force:true});
+    throw new Error('Downloaded asset failed 16:9 HD metadata pre-filter ('+width+'x'+height+')');
+  }
   if (candidate.kind === 'video' && trimVideo) {
+    const seconds = Number(spawnSync('ffprobe',['-v','error','-show_entries','format=duration','-of','default=noprint_wrappers=1:nokey=1',rawFile],{encoding:'utf8'}).stdout || 0);
+    if (seconds < 19) { await fs.rm(rawFile,{force:true}); throw new Error('Video is too short for a 12s offset plus 7s clip'); }
     const result = spawnSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-ss', '12', '-i', rawFile, '-t', '7', '-vf', 'scale=1920:1080:force_original_aspect_ratio=decrease,pad=1920:1080:(ow-iw)/2:(oh-ih)/2', '-r', '24', '-an', '-c:v', 'libx264', '-preset', 'veryfast', '-pix_fmt', 'yuv420p', outputFile], { encoding: 'utf8' });
     await fs.rm(rawFile, { force: true });
     if (result.status !== 0) throw new Error('ffmpeg trim failed: ' + (result.stderr || '').slice(-800));

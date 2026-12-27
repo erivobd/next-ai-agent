@@ -25,8 +25,9 @@ function eligible(candidate, kind) {
   const title = cleanTitle(candidate.title);
   if (BLOCKED.test(title) || BLOCKED.test((candidate.tags || []).join(' ')) || /\.svg(?:$|\?)/i.test(candidate.url || '')) return false;
   if (kind === 'image' && !/\.(?:jpe?g|png|webp)(?:$|\?)/i.test(candidate.url || '')) return false;
-  if (kind === 'video') return Number(candidate.width || 0) >= 1280 && Number(candidate.height || 0) >= 720 && candidate.width >= candidate.height;
-  return Number(candidate.width || 0) >= 1200 && Number(candidate.height || 0) >= 675 && candidate.width >= candidate.height;
+  const width = Number(candidate.width || 0), height = Number(candidate.height || 0);
+  if (kind === 'video') return Math.min(width, height) >= 720 && Math.max(width, height) >= 1280;
+  return Math.min(width, height) >= 675 && Math.max(width, height) >= 1200;
 }
 const QUERY_FLUFF = new Set(['archival','archive','archives','footage','historic','historical','public','domain','documentary','photographs','photograph','photos','photo','film','films','video','videos','clip','clips','nasa','images','image','collection','free','hd']);
 export function sanitizeArchiveQuery(value) {

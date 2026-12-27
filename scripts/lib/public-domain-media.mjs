@@ -91,7 +91,7 @@ export async function searchLibraryOfCongress(query, limit = 8) {
       for (const item of data.results || []) {
         const title = cleanTitle(item.title);
         const rights = String(item.rights || item.rights_advisory || '').toLowerCase();
-        if (rights && !/(public domain|no known restrictions|no known copyright)/i.test(rights)) continue;
+        if (!rights || !/(public domain|no known restrictions|no known copyright)/i.test(rights)) continue;
         const isVideo = endpoint === 'film-and-videos';
         const resources = item.resources || [];
         const image = (item.image_url || []).find((value) => /^https:/.test(value));
@@ -118,14 +118,14 @@ export async function searchNasa(query, limit = 8) {
       const links = item.links || [];
       const thumb = links.find((link) => link.rel === 'preview' && /^https:/.test(link.href || ''));
       if (!thumb) continue;
-      let mediaUrl = thumb.href, kind = meta.media_type === 'video' ? 'video' : 'image', width = 1600, height = 900;
-      if (kind === 'video') {
-        try {
-          const assets = await (await fetch(meta.nasa_id ? 'https://images-api.nasa.gov/asset/' + encodeURIComponent(meta.nasa_id) : thumb.href, { headers: { 'User-Agent': USER_AGENT }, signal: AbortSignal.timeout(20000) })).json();
-          const hrefs = (assets.collection?.items || []).map((entry) => entry.href).filter((href) => /\.mp4(?:$|\?)/i.test(href));
-          mediaUrl = hrefs.find((href) => /~orig|~large|~medium/i.test(href)) || hrefs[0] || '';
-        } catch { mediaUrl = ''; }
-      }
+      const kind = meta.media_type === 'video' ? 'video' : 'image';
+      let mediaUrl = '', width = 1600, height = 900;
+      try {
+        const assets = await getJson(item.href);
+        const hrefs = (assets || []).filter((href) => typeof href === 'string');
+        const matching = kind === 'video' ? hrefs.filter((href) => /\.mp4(?:$|\?)/i.test(href)) : hrefs.filter((href) => /\.(jpg|jpeg|png|tif|tiff)(?:$|\?)/i.test(href));
+        mediaUrl = matching.find((href) => /~orig/i.test(href)) || matching.find((href) => /~large|~medium/i.test(href)) || matching[0] || '';
+      } catch { mediaUrl = ''; }
       if (meta.photographer && !/NASA|JPL|USGS|public domain/i.test(meta.photographer)) continue;
       const candidate = { source: 'nasa', title: cleanTitle(meta.title), url: mediaUrl, kind, width, height, credit: 'ফুটেজ: NASA', pageUrl: item.href };
       if (mediaUrl && eligible(candidate, kind)) out.push(candidate);

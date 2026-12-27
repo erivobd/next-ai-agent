@@ -35,6 +35,16 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "20"
+      - name: Install root MotionStudio dependencies
+        run: npm install --no-audit --no-fund
+      - name: Build MotionStudio Remotion app
+        run: npm run build
+      - name: Validate Auto-Director JavaScript and workflow YAML
+        run: |
+          node --check scripts/auto-director.mjs
+          node --check scripts/render-job.mjs
+          node --check scripts/lib/public-domain-media.mjs
+          ruby -e 'require "yaml"; YAML.load_file(".github/workflows/render-video.yml"); YAML.load_file(".github/workflows/ci.yml"); puts "Workflow YAML parsed successfully"'
       - name: Install Remotion dependencies
         working-directory: video
         run: npm install --no-audit --no-fund
@@ -66,6 +76,8 @@ jobs:
           assert Path("video/out/documentary.srt").is_file()
           print("Media preparation and subtitle no-audio validation passed.")
           PY
+      - name: Dry-run archive collector and FFmpeg H.264 normalization
+        run: node scripts/verify-auto-director.mjs
       - name: Ensure Remotion browser
         working-directory: video
         run: npx remotion browser ensure

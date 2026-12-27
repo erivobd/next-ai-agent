@@ -278,6 +278,8 @@ function loadPrepared() {
   }
   const preparedSfx=path.join(preparedDir,'sfx');
   if(fs.existsSync(preparedSfx)) { const publicSfx=path.join(publicDir,'sfx'); fs.rmSync(publicSfx,{recursive:true,force:true}); fs.cpSync(preparedSfx,publicSfx,{recursive:true}); }
+  const preparedFonts=path.join(preparedDir,'fonts');
+  if(fs.existsSync(preparedFonts)) { const publicFonts=path.join(publicDir,'fonts'); fs.rmSync(publicFonts,{recursive:true,force:true}); fs.cpSync(preparedFonts,publicFonts,{recursive:true}); }
   for(const [sourceName,targetName] of [['audio.mp3','job-audio.mp3'],['bgm.mp3','job-bgm.mp3']]) {
     const source=path.join(preparedDir,sourceName);
     if(fs.existsSync(source)) fs.copyFileSync(source,path.join(publicDir,targetName));

@@ -141,7 +141,7 @@ export const MainVideo: React.FC<MainVideoProps> = ({
         @font-face{font-family:'Hind Siliguri';src:url(${staticFile('fonts/HindSiliguri-Regular.ttf')}) format('truetype');font-weight:400;font-display:swap}
         @font-face{font-family:'Hind Siliguri';src:url(${staticFile('fonts/HindSiliguri-Bold.ttf')}) format('truetype');font-weight:700;font-display:swap}
         @font-face{font-family:'Noto Sans Bengali';src:url(${staticFile('fonts/NotoSansBengali-Regular.ttf')}) format('truetype');font-weight:400;font-display:swap}
-        @font-face{font-family:'Noto Sans Bengali';src:url(${staticFile('fonts/NotoSansBengali-Bold.ttf')}) format('truetype');font-weight:700 950;font-display:swap}
+        @font-face{font-family:'Noto Sans Bengali';src:url(${staticFile('fonts/NotoSansBengali-Bold.ttf')}) format('truetype');font-weight:700;font-display:swap}
       `}</style>
       {resolvedAudio && <Audio src={resolvedAudio} />}
       {bgmSrc && <Audio src={staticFile(bgmSrc)} volume={0.18} loop />}

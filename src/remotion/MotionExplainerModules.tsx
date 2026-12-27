@@ -30,7 +30,7 @@ const Icon: React.FC<{kind:string;x:number;y:number;scale?:number}> = ({kind,x,y
 export const MotionExplainerScene: React.FC<{templateId:string;data:Data}> = ({templateId,data}) => {
  const f=useCurrentFrame(),{fps,width,height}=useVideoConfig();
  const vertical=height>width;
- const viewBox=vertical?"0 0 1000 1778":"0 0 1000 1000";
+ const viewBox=vertical?"0 0 1000 1778":"0 0 1600 900";
  const p=(delay=0)=>bounce(f,fps,delay);
  const title=text(data.headline,text(data.title,'মূল বিষয়টি বুঝুন'));
  const titleWords=title.split(/\s+/).filter(Boolean);
@@ -49,17 +49,17 @@ export const MotionExplainerScene: React.FC<{templateId:string;data:Data}> = ({t
  const module=templateId.replace(/^explainer-/,'');
  const count=module==='checklist'?Math.max(3,Math.min(5,items.length||4)):4;
  const rise=(delay:number)=>interpolate(p(delay),[0,1],[120,0]);
- const dots=Array.from({length:42},(_,i)=>({x:35+(i%7)*155,y:365+Math.floor(i/7)*90}));
+ const dots=Array.from({length:42},(_,i)=>vertical?({x:35+(i%7)*155,y:365+Math.floor(i/7)*90}):({x:55+(i%10)*165,y:330+Math.floor(i/10)*105}));
  const commonSvg=<svg viewBox={viewBox} preserveAspectRatio="xMidYMid meet" style={{position:'absolute',inset:0,width:'100%',height:'100%'}}>
   <defs><filter id="softShadow"><feGaussianBlur stdDeviation="14"/></filter><linearGradient id="wave" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stopColor="#2E8B14"/><stop offset="1" stopColor="#52B728"/></linearGradient></defs>
   {dots.map((d,i)=><g key={i} opacity=".22"><circle cx={d.x} cy={d.y} r="2.5" fill="#82B978"/><path d={'M'+(d.x+14)+' '+(d.y-5)+'v10m-5 -5h10'} stroke="#82B978" strokeWidth="2"/></g>)}
-  <path d={vertical?"M0 1530 Q250 1450 500 1540 T1000 1510 V1778 H0Z":"M0 910 Q250 845 500 920 T1000 890 V1000 H0Z"} fill="url(#wave)" opacity=".96"/>
-  <path d={vertical?"M0 1565 Q250 1495 500 1575 T1000 1545":"M0 940 Q250 875 500 950 T1000 925"} fill="none" stroke="#8FD16E" strokeWidth="5" opacity=".7"/>
-  <text x="64" y="78" fill={dark} fontSize="25" fontWeight="800" letterSpacing="4">{kicker.toUpperCase()}</text>
-  <text x="64" y="155" fill={green} fontSize={width<height?58:64} fontWeight="900" opacity={p(0)} transform={`translate(0 ${38*(1-p(0))})`}>{titleLineOne}</text>
-  <text x="64" y="226" fill={green} fontSize={width<height?58:64} fontWeight="900" opacity={p(7)} transform={`translate(0 ${38*(1-p(7))})`}>{titleLineTwo}</text>
-  {sub&&<text x="66" y="282" fill="#526052" fontSize="23" fontWeight="600">{sub.slice(0,48)}</text>}
-  <rect x="64" y="310" width="108" height="8" rx="4" fill="#52B728"/>
+  <path d={vertical?"M0 1530 Q250 1450 500 1540 T1000 1510 V1778 H0Z":"M0 790 Q400 730 800 790 T1600 770 V900 H0Z"} fill="url(#wave)" opacity=".96"/>
+  <path d={vertical?"M0 1565 Q250 1495 500 1575 T1000 1545":"M0 820 Q400 760 800 820 T1600 800"} fill="none" stroke="#8FD16E" strokeWidth="5" opacity=".7"/>
+  <text x={vertical?64:118} y={vertical?78:72} fill={dark} fontSize={vertical?25:30} fontWeight="800" letterSpacing="4">{kicker.toUpperCase()}</text>
+  <text x={vertical?64:118} y={vertical?155:150} fill={green} fontSize={vertical?58:76} fontWeight="900" opacity={p(0)} transform={`translate(0 ${38*(1-p(0))})`}>{titleLineOne}</text>
+  <text x={vertical?64:118} y={vertical?226:235} fill={green} fontSize={vertical?58:76} fontWeight="900" opacity={p(7)} transform={`translate(0 ${38*(1-p(7))})`}>{titleLineTwo}</text>
+  {sub&&<text x={vertical?66:120} y={vertical?282:285} fill="#526052" fontSize={vertical?23:28} fontWeight="600">{sub.slice(0,vertical?48:72)}</text>}
+  <rect x={vertical?64:118} y={vertical?310:315} width="108" height="8" rx="4" fill="#52B728"/>
  </svg>;
  let visual:React.ReactNode;
  switch(module){
@@ -95,7 +95,7 @@ export const MotionExplainerScene: React.FC<{templateId:string;data:Data}> = ({t
  }
  return <AbsoluteFill style={{background:mint,...baseText,overflow:'hidden'}}>
   {commonSvg}
-  <svg viewBox={viewBox} preserveAspectRatio="xMidYMid meet" style={{position:'absolute',inset:0,width:'100%',height:'100%'}}><g transform={vertical?"translate(0 350)":"translate(0 85)"}>{visual}</g></svg>
+  <svg viewBox={viewBox} preserveAspectRatio="xMidYMid meet" style={{position:'absolute',inset:0,width:'100%',height:'100%'}}><g transform={vertical?"translate(0 350)":"translate(375 20) scale(.85)"}>{visual}</g></svg>
  </AbsoluteFill>;
 };
 

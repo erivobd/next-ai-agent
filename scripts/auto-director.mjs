@@ -159,7 +159,7 @@ function defaultData(template,s,index){
  return base;
 }
 function offlinePlan(scenes,images){return scenes.map((s,i)=>{const pairs=[
- [/অ্যাপোলো|চাঁদে অবতরণ|চন্দ্র|নাসা|মহাকাশ/,'Apollo 11 Saturn V launch','Lunar Module Eagle on the Moon','Houston Mission Control 1969'],
+ [/অ্যাপোলো|চাঁদে অবতরণ|চন্দ্র|নাসা|মহাকাশ/,'Apollo 11 Saturn V launch','Lunar Module Eagle on the Moon','Houston Mission Control Apollo 11'],
  [/সমুদ্র|সাগর|মহাসাগর|জাহাজ/,'ocean expedition archival ship at sea','historical maritime navigation'],
  [/যুদ্ধ|সেনা|সাম্রাজ্য|রাজা|ইতিহাস/,'historical archival battle photographs','historic city documentary archive'],
  [/জঙ্গল|বন|প্রাণী|বাঘ/,'wildlife rainforest documentary photography','tropical forest aerial archive'],
@@ -235,15 +235,17 @@ async function main(){
   plan=scenes.map((s,i)=>{
    const r=rows.find(x=>x.id===s.id)||rows[i]||{};
    const h=String(r.headline||'').trim().replace(/\uFFFD/g,'').split(/\s+/).filter(w=>/^[\u0980-\u09FF\u09E6-\u09EF.,!?।-]+$/.test(w));
-   const validHeadline=h.length>=3&&h.length<=6;
+   const validHeadline=h.length>=3&&h.length<=6&&safeSceneData(h.join(' '),s.transcript)!==undefined;
    let template=templates.includes(r.template)?r.template:templates[i%templates.length];
    if(i&&template===plan?.[i-1]?.template)template=templates.find(t=>t!==template)||'editorial';
-   const queries=(Array.isArray(r.queries)?r.queries:[r.query]).filter(q=>typeof q==='string'&&q.trim()&&/[A-Za-z]/.test(q)&&!/[\u0980-\u09FF]/.test(q)).map(q=>q.trim()).slice(0,3);
+   const evidenceDigits=s.transcript.replace(/[০-৯]/g,d=>'০১২৩৪৫৬৭৮৯'.indexOf(d)).replace(/[,٬]/g,'');
+   const queries=(Array.isArray(r.queries)?r.queries:[r.query]).filter(q=>typeof q==='string'&&q.trim()&&/[A-Za-z]/.test(q)&&!/[\u0980-\u09FF]/.test(q)&&((q.match(/\d+/g)||[]).every(n=>evidenceDigits.includes(n)))).map(q=>q.trim()).slice(0,3);
    while(queries.length<2)queries.push((queries[0]||'historical documentary archival')+' archival photograph');
    const data=safeSceneData({...defaultData(template,s,i),...(r.data&&typeof r.data==='object'?r.data:{})},s.transcript);
    const subtitleCandidate=String(r.subtitle||s.transcript).replace(/\uFFFD/g,'').replace(/[A-Za-z][A-Za-z0-9 .'-]*/g,' ').replace(/[0-9]/g,d=>'০১২৩৪৫৬৭৮৯'[Number(d)]).replace(/\s+/g,' ').trim().slice(0,240);
    const subtitle=safeSceneData(subtitleCandidate,s.transcript)||s.transcript;
-   const kicker=String(r.kicker||'').replace(/[A-Za-z][A-Za-z0-9 .'-]*/g,' ').trim();
+   const kickerCandidate=String(r.kicker||'').replace(/[A-Za-z][A-Za-z0-9 .'-]*/g,' ').trim();
+   const kicker=safeSceneData(kickerCandidate,s.transcript)||'তথ্যচিত্র';
    return{...s,headline:validHeadline?h.join(' '):makeHeadline(s.transcript,i),subtitle:/[\u0980-\u09FF]/.test(subtitle)?subtitle:s.transcript,kicker:/[\u0980-\u09FF]/.test(kicker)?kicker:'তথ্যচিত্র',tone:tones.includes(r.tone)?r.tone:'white',template,queries,userImage:images.includes(r.userImage)?r.userImage:null,data};
   });
  }catch(e){log('Text director offline fallback:',e.message);plan=offlinePlan(scenes,images);}

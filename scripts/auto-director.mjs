@@ -426,6 +426,7 @@ async function planCrimsonScenes(scenes,images){
   if(template==='crimson-toggle-switches'){data.labels=(labels.length>=2?labels:phrases).slice(0,3).map(x=>String(x).split(/\s+/).slice(0,5).join(' '));if(data.labels.length<2)template='crimson-scanner-card';}
   if(template==='crimson-strikethrough-warning'&&!/(ভুল|মিথ্যা|ভুয়া|ভ্রান্ত|গুজব|সত্য নয়|প্রমাণিত নয়|myth|false|debunk)/i.test(scene.transcript))template='crimson-scanner-card';
   if(template==='crimson-strikethrough-warning'){data.claim=groundedPhrase(row.data?.claim,scene.transcript,1,6)||phrases[0]||headline;data.takeaway=groundedPhrase(row.data?.takeaway,scene.transcript,1,8)||phrases[1]||headline;}
+  if(template==='crimson-scanner-card'&&!Array.isArray(data.items))data.items=phrases.slice(0,4).map(x=>String(x).split(/\s+/).slice(0,5).join(' '));
   if(template==='crimson-alert-popup')data.body=groundedPhrase(row.data?.body,scene.transcript,1,12)||phrases[0]||headline;
   if(template==='crimson-newspaper-clipping')data.body=phrases.slice(1,4).join(' • ');
   if(template==='crimson-chapter-card')data.chapterNumber=['১','২','৩','৪','৫','৬','৭','৮','৯','১০'][Math.floor(index/2)%10];

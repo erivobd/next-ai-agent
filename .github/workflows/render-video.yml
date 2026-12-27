@@ -106,23 +106,37 @@ jobs:
           ASPECT_RATIO: ${{ inputs.aspect_ratio }}
           OUTPUT_NAME: ${{ inputs.output_name }}
         run: node scripts/render-job.mjs --mode=prepare --job "$JOB_ID" --style "$STYLE_ID" --aspect "$ASPECT_RATIO" --output-name "$OUTPUT_NAME"
-      - name: Download Bengali fonts once for all render workers
+      - name: Bundle committed Bengali fonts for all render workers
         run: |
           set -euo pipefail
           mkdir -p prepared-project/fonts
-          curl --fail --location --retry 3 --retry-delay 1 --connect-timeout 10 --max-time 20 \
-            https://raw.githubusercontent.com/google/fonts/main/ofl/hindsiliguri/HindSiliguri-Regular.ttf \
-            -o prepared-project/fonts/HindSiliguri-Regular.ttf
-          curl --fail --location --retry 3 --retry-delay 1 --connect-timeout 10 --max-time 20 \
-            https://raw.githubusercontent.com/google/fonts/main/ofl/hindsiliguri/HindSiliguri-Bold.ttf \
-            -o prepared-project/fonts/HindSiliguri-Bold.ttf
-          curl --fail --location --retry 3 --retry-delay 1 --connect-timeout 10 --max-time 20 \
-            https://raw.githubusercontent.com/notofonts/noto-sans-bengali/main/unhinted/ttf/NotoSansBengali-Regular.ttf \
-            -o prepared-project/fonts/NotoSansBengali-Regular.ttf
-          curl --fail --location --retry 3 --retry-delay 1 --connect-timeout 10 --max-time 20 \
-            https://raw.githubusercontent.com/notofonts/noto-sans-bengali/main/unhinted/ttf/NotoSansBengali-Bold.ttf \
-            -o prepared-project/fonts/NotoSansBengali-Bold.ttf
-          test "$(find prepared-project/fonts -maxdepth 1 -type f -name '*.ttf' | wc -l)" -eq 4
+          if find assets/fonts/bengali -maxdepth 1 -type f -name '*.ttf' -print -quit 2>/dev/null | grep -q .; then
+            echo 'Using repository-vendored Bengali TrueType fonts (offline).'
+            cp assets/fonts/bengali/*.ttf prepared-project/fonts/
+          else
+            echo 'Vendored fonts missing; using distro packages as a network-resilient fallback.'
+            for attempt in 1 2 3 4 5; do
+              sudo apt-get update -qq && break
+              sleep $((attempt * 3))
+            done
+            sudo apt-get install -y --no-install-recommends fonts-noto-core fonts-lohit-beng-bengali
+            find /usr/share/fonts -type f -iname '*.ttf' -print0 | while IFS= read -r -d '' font; do
+              if fc-scan --format '%{lang}' "$font" 2>/dev/null | grep -qiE 'bn|beng'; then
+                cp "$font" "prepared-project/fonts/$(basename "$font")"
+              fi
+            done
+          fi
+          python3 - <<'PY'
+          from pathlib import Path
+          fonts = sorted(Path("prepared-project/fonts").glob("*.ttf"))
+          if not fonts:
+              raise SystemExit("No Bengali TTF fonts were bundled")
+          for font in fonts:
+              data = font.read_bytes()
+              if len(data) <= 50 * 1024 or data[:4] != b"\\x00\\x01\\x00\\x00":
+                  raise SystemExit(f"Invalid or undersized TrueType font: {font} ({len(data)} bytes)")
+              print(f"Verified {font.name}: {len(data):,} bytes")
+          PY
       - name: Upload prepared project
         uses: actions/upload-artifact@v4
         with:

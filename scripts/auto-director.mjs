@@ -294,9 +294,30 @@ async function main(){
   log('Transcript source: Faster-Whisper fallback (no SRT supplied)');
   transcript=await transcribe(audio);
  }
- const scenes=sceneGroups(transcript.words,dur);
+ const metaFile=walk(root).find(file=>path.basename(file).toLowerCase()==='meta.json');
+ const zipMeta=metaFile?JSON.parse(await fs.readFile(metaFile,'utf8')):{};
+ const requestedMode=String(process.env.RENDER_MODE||'').trim();
+ const renderMode=['documentary','motion-explainer'].includes(requestedMode)?requestedMode:(zipMeta.renderMode==='motion-explainer'?'motion-explainer':'documentary');
+ const aspectRatio=String(process.env.ASPECT_RATIO||zipMeta.aspectRatio||'16:9')==='9:16'?'9:16':'16:9';
+ log('Selected render mode:',renderMode,'aspect:',aspectRatio,'ZIP metadata mode:',zipMeta.renderMode||'unset');
+ const scenes=renderMode==='motion-explainer'?sceneGroups(transcript.words,dur,2.5,4.5):sceneGroups(transcript.words,dur,3.5,5.5);
  const images=walk(root).filter(f=>/\.(png|jpe?g|webp)$/i.test(f)&&!f.includes(path.sep+'.qc'+path.sep)).map(f=>path.relative(root,f));
  log('Words:',transcript.words.length,'scenes:',scenes.length,'user images:',images.length,'first scene:',scenes[0]?.start,'final scene end:',scenes.at(-1)?.end);
+
+ if(renderMode==='motion-explainer'){
+  const plan=await planExplainerScenes(scenes);
+  const srt=['@SRT'];
+  transcript.words.forEach(w=>{const t=String(w.text||'').replace(/\uFFFD/g,'').trim();if(t)srt.push(w.start.toFixed(3)+'|'+w.end.toFixed(3)+'|'+t);});
+  srt.push('@ENDSRT');
+  const loom=[...srt,'@LOOM v1 #prj:AUTO-DIRECTOR-EXPLAINER'];
+  for(const scene of plan){loom.push(scene.id+'|'+scene.start.toFixed(3)+'|'+scene.end.toFixed(3)+'|X401|'+scene.headline+'||0|');loom.push('@TEMPLATE '+scene.template,'@TONE white','@KICKER '+scene.kicker,'@DATA '+JSON.stringify(scene.data));}
+  loom.push('@END');
+  await fs.writeFile(path.join(root,'loom.txt'),loom.join('\n')+'\n','utf8');
+  const meta={styleId:'bizgist-editorial',renderMode:'motion-explainer',fps:30,enableSfx:true,showCaptions:false,aspectRatio,language:'bn',autoDirector:true,durationSec:dur,scenes:plan.map(scene=>({id:scene.id,start:scene.start,end:scene.end,template:scene.template,tone:'white',title:scene.headline,subtitle:scene.subtitle,kicker:scene.kicker,data:scene.data}))};
+  await fs.writeFile(path.join(root,'meta.json'),JSON.stringify(meta,null,2)+'\n','utf8');
+  log('Motion explainer generated:',plan.length,'vector scenes; zero stock media; modules:',JSON.stringify(plan.map(x=>x.template)));
+  return;
+ }
 
  let plan;
  try{

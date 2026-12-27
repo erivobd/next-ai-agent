@@ -73,7 +73,6 @@ jobs:
           mkdir -p "jobs/$JOB_ID"
           curl -fL -H "Authorization: Bearer $GH_TOKEN" "$ZIP_URL" -o "jobs/$JOB_ID/project.zip"
       - name: Cache faster-whisper model
-        if: ${{ inputs.auto_direct }}
         uses: actions/cache@v4
         with:
           path: ~/.cache/huggingface/hub

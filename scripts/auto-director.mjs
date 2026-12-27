@@ -86,15 +86,23 @@ async function transcribe(audio){
 
 function sceneGroups(words,dur){
  const count=Math.max(1,Math.ceil(dur/8));
- const step=dur/count;
+ const boundaries=[0];
+ for(let i=1;i<count;i++){
+  const previous=boundaries.at(-1),remaining=count-i,ideal=dur*i/count;
+  const lower=Math.max(previous+4.5,dur-remaining*8);
+  const upper=Math.min(previous+8,dur-remaining*4.5);
+  const wordEnds=words.map(w=>Number(w.end)).filter(t=>Number.isFinite(t)&&t>lower&&t<=upper);
+  const boundary=wordEnds.length?wordEnds.reduce((best,t)=>Math.abs(t-ideal)<Math.abs(best-ideal)?t:best,wordEnds[0]):Math.min(upper,Math.max(lower,ideal));
+  boundaries.push(Number(boundary.toFixed(3)));
+ }
+ boundaries.push(dur);
  const out=[];
  for(let i=0;i<count;i++){
-  const start=i===0?0:Number((i*step).toFixed(3));
-  const end=i===count-1?dur:Number(((i+1)*step).toFixed(3));
+  const start=i===0?0:boundaries[i];
+  const end=i===count-1?dur:boundaries[i+1];
   const spoken=words.filter(w=>((w.start+w.end)/2)>=start&&((w.start+w.end)/2)<end);
   out.push({id:'S'+String(i+1).padStart(2,'0'),start,end,transcript:spoken.map(w=>w.text).join(' ')});
  }
- // For documentary-length audio, equal partitions guarantee contiguous 4.5–8s scenes.
  if(dur>=9&&out.some(s=>(s.end-s.start)<4.5||(s.end-s.start)>8.0))throw new Error('Could not satisfy strict 4.5–8.0 second scene pacing');
  return out;
 }

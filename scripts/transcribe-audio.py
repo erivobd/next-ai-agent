@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
-"""Transcribe audio to Bengali word timestamps without invoking PyAV."""
+"""UTF-8 Bengali word-level transcription using ffmpeg PCM (no PyAV)."""
 import json
 import subprocess
 import sys
+
+sys.stdout.reconfigure(encoding="utf-8")
+sys.stderr.reconfigure(encoding="utf-8")
 
 import numpy as np
 from faster_whisper import WhisperModel
@@ -30,16 +33,13 @@ def main() -> int:
 
     if decoded.returncode != 0:
         detail = decoded.stderr.decode("utf-8", errors="replace")[-1600:]
-        print(
-            f"Audio decode failed: ffmpeg exited {decoded.returncode}: {detail}",
-            file=sys.stderr,
-        )
+        print(f"Audio decode failed: ffmpeg exited {decoded.returncode}: {detail}", file=sys.stderr)
         return 1
     if not decoded.stdout:
-        print(
-            "Audio decode failed: ffmpeg produced empty 16 kHz mono PCM audio",
-            file=sys.stderr,
-        )
+        print("Audio decode failed: ffmpeg produced empty 16 kHz mono PCM audio", file=sys.stderr)
+        return 1
+    if len(decoded.stdout) % 4:
+        print("Audio decode failed: PCM byte length is not aligned to float32 samples", file=sys.stderr)
         return 1
 
     audio_np = np.frombuffer(decoded.stdout, dtype=np.float32).copy()
@@ -47,38 +47,37 @@ def main() -> int:
         print("Audio decode failed: decoded PCM contains no samples", file=sys.stderr)
         return 1
 
-    model = WhisperModel("small", device="cpu", compute_type="int8")
+    model = WhisperModel("medium", device="cpu", compute_type="int8", cpu_threads=4)
     segments, info = model.transcribe(
         audio_np,
         language="bn",
+        task="transcribe",
+        beam_size=5,
         word_timestamps=True,
-        vad_filter=True,
-        beam_size=3,
+        vad_filter=False,
+        initial_prompt="বাংলা তথ্যচিত্রের বর্ণনা।",
     )
 
     words = []
+    transcript_parts = []
     for segment in segments:
         for word in segment.words or []:
-            text = (word.word or "").strip()
+            text = (word.word or "").replace("\\ufffd", "").strip()
             if text:
-                words.append(
-                    {
-                        "start": round(float(word.start), 3),
-                        "end": round(float(word.end), 3),
-                        "text": text,
-                    }
-                )
+                words.append({
+                    "start": round(float(word.start), 3),
+                    "end": round(float(word.end), 3),
+                    "text": text,
+                })
+                transcript_parts.append(text)
 
     if not words:
         print("No Bengali words transcribed", file=sys.stderr)
         return 1
 
-    print(
-        json.dumps(
-            {"words": words, "duration": info.duration},
-            ensure_ascii=False,
-        )
-    )
+    result = {"words": words, "duration": float(info.duration),
+              "transcript": " ".join(transcript_parts).replace("\\ufffd", "")}
+    print(json.dumps(result, ensure_ascii=False))
     return 0
 
 

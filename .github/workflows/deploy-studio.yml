@@ -30,6 +30,7 @@ jobs:
           node --check scripts/render-job.mjs
           node --check scripts/auto-director.mjs
           node --check scripts/lib/public-domain-media.mjs
+          ruby -e "require 'yaml'; YAML.load_file('.github/workflows/render-video.yml')"
       - name: Install dependencies
         run: npm install
       - name: TypeScript and Vite production build

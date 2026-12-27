@@ -532,7 +532,7 @@ fun MotionStudioApp(activity: MainActivity) {
                         selectedImageCount = selectedImageUris.size,
                         onPickAudio = { if (!isRendering) picker.launch("audio/*") },
                         onClearAudio = { selectedAudioUri = null; audioUri = null; audioName = ""; duration = 15.0 },
-                        onPickSrt = { if (!isRendering) autoDirectorSrtPicker.launch(arrayOf("text/*", "application/octet-stream")) },
+                        onPickSrt = { if (!isRendering) autoDirectorSrtPicker.launch(arrayOf("text/*", "application/octet-stream", "application/x-subrip", "application/srt")) },
                         onClearSrt = { selectedSrtUri = null; selectedSrtName = "" },
                         onPickImages = { if (!isRendering) autoDirectorImagePicker.launch("image/*") },
                         onClearImages = { selectedImageUris = emptyList() },

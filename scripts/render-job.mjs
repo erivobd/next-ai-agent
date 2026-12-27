@@ -190,7 +190,8 @@ function generateCrimsonSfx() {
   generate('pop',['sine=frequency=620:sample_rate=48000:duration=0.09','sine=frequency=1180:sample_rate=48000:duration=0.09'],'[0:a]volume=0.7,afade=t=in:d=0.004,afade=t=out:st=0.025:d=0.065[a];[1:a]volume=0.24,afade=t=in:d=0.006,afade=t=out:st=0.018:d=0.072[b];[a][b]amix=inputs=2:normalize=0,alimiter=limit=0.9[out]');
   generate('slam',['sine=frequency=54:sample_rate=48000:duration=0.26','anoisesrc=color=pink:sample_rate=48000:amplitude=0.45:duration=0.26:seed=73'],'[0:a]lowpass=f=125,volume=0.9,afade=t=in:d=0.006,afade=t=out:st=0.10:d=0.16[a];[1:a]lowpass=f=1400,volume=0.55,afade=t=in:d=0.002,afade=t=out:st=0.045:d=0.215[b];[a][b]amix=inputs=2:normalize=0,alimiter=limit=0.92[out]');
   generate('whoosh',['anoisesrc=color=white:sample_rate=48000:amplitude=0.5:duration=0.22:seed=97'],'[0:a]highpass=f=350,lowpass=f=7200,volume=0.8,afade=t=in:d=0.045,afade=t=out:st=0.13:d=0.09,alimiter=limit=0.9[out]');
-  console.log('Generated deterministic zero-dependency Crimson WAV SFX:', fs.readdirSync(sfxDir).join(', '));
+  const publicSfxDir=path.join(publicDir,'sfx'); fs.rmSync(publicSfxDir,{recursive:true,force:true}); fs.cpSync(sfxDir,publicSfxDir,{recursive:true});
+  console.log('Generated deterministic zero-dependency Crimson WAV SFX in public/sfx:', fs.readdirSync(sfxDir).join(', '));
 }
 function normalizeScenes(durationSec) {
   scenes.sort((a,b)=>a.start-b.start);

@@ -85,6 +85,7 @@ jobs:
         run: |
           set -euo pipefail
           JOB_DIR="jobs/$JOB_ID"
+          if [ -f "$JOB_DIR/project.zip" ]; then unzip -oq "$JOB_DIR/project.zip" -d "$JOB_DIR"; fi
           if [ "$AUTO_DIRECT" = "true" ] || { find "$JOB_DIR" -type f \( -iname 'audio.mp3' -o -iname 'audio.wav' -o -iname 'audio.m4a' -o -iname 'audio.ogg' \) -print -quit | grep -q . && ! find "$JOB_DIR" -type f -iname 'loom.txt' -print -quit | grep -q .; }; then
             if ! find "$JOB_DIR" -type f \( -iname 'audio.mp3' -o -iname 'audio.wav' -o -iname 'audio.m4a' -o -iname 'audio.ogg' \) -print -quit | grep -q .; then echo 'Auto-Director requires audio.mp3.'; exit 1; fi
             python3 -m venv .venv-autodirect

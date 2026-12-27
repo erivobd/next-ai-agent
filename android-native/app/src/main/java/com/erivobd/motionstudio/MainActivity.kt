@@ -507,7 +507,7 @@ fun MotionStudioApp(activity: MainActivity) {
                         bgmFile = bgmFile,
                         mediaFiles = mediaFiles,
                         onPickZip = { zipPicker.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) },
-                        selectedAudioName = audioName,
+                        selectedAudioName = if (selectedAudioUri != null) audioName else "",
                         selectedImageCount = selectedImageUris.size,
                         onPickAudio = { if (!isRendering) picker.launch("audio/*") },
                         onClearAudio = { selectedAudioUri = null; audioUri = null; audioName = ""; duration = 15.0 },

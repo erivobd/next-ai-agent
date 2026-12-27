@@ -82,8 +82,8 @@ export async function searchInternetArchive(query, limit = 8) {
         const metadata = await getJson('https://archive.org/metadata/' + encodeURIComponent(doc.identifier));
         const archiveMeta = metadata.metadata || {};
         const rights = [archiveMeta.license, archiveMeta.rights].flat().filter(Boolean).join(' ').toLowerCase();
-        const verifiedRights = /(public[ _-]?domain|no known copyright|cc0|creativecommons\\.org\\/publicdomain\\/zero)/i.test(rights);
-        const contradictoryRights = /\\bnot\\s+(?:in\\s+)?public[ _-]?domain\\b|\\ball\\s+rights\\s+reserved\\b|\\bcopyrighted\\b/i.test(rights);
+        const verifiedRights = /(public[ _-]?domain|no known copyright|cc0|creativecommons\.org\/publicdomain\/zero)/i.test(rights);
+        const contradictoryRights = /\bnot\s+(?:in\s+)?public[ _-]?domain\b|\ball\s+rights\s+reserved\b|\bcopyrighted\b/i.test(rights);
         if (!verifiedRights || contradictoryRights) continue;
         const files = metadata.files || [];
         const playable = files.filter((f) => /\.(?:mp4|webm|ogv|mov)$/i.test(f.name || '') && !/thumb|preview|sample/i.test(f.name || '') && Number(f.size || 0) > 2_000_000)

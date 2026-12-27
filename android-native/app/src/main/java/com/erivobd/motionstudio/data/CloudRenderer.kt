@@ -196,7 +196,8 @@ object CloudRenderer {
         originalZipName: String = "MotionStudio.zip",
         onStatus: (String) -> Unit,
         onUploadProgress: (Long, Long) -> Unit = { _, _ -> },
-        autoDirect: Boolean = false
+        autoDirect: Boolean = false,
+        renderMode: String = "documentary"
     ): RenderQueueJob = withContext(Dispatchers.IO) {
         token()
         onStatus("প্রজেক্ট ZIP প্রস্তুত হচ্ছে...")
@@ -289,7 +290,7 @@ object CloudRenderer {
                     JSONObject().put("job_id", jobId).put("zip_url", zipUrl)
                         .put("queue_asset_id", assetId.toString()).put("style_id", styleId)
                         .put("aspect_ratio", aspectRatio).put("output_name", outputName)
-                        .put("auto_direct", autoDirect)).toString()
+                        .put("auto_direct", autoDirect).put("render_mode", if (renderMode == "motion-explainer") "motion-explainer" else "documentary")).toString()
                 dispatch.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
                 val dispatchCode = dispatch.responseCode
                 val dispatchBody = responseBody(dispatch)

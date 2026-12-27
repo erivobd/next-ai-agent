@@ -17,7 +17,7 @@ const log=(...v)=>console.log('[auto-director]',...v);
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const BLOCKED_MEDIA=/\b(logo|icon|watermark|promo|commercial|interview|talk[\s-]?show|title[\s-]?card)\b/i;
 const rawBase=String(process.env.OPENROUTER_BASE_URL||'').trim().replace(/\/+$/,'');
-const OPENROUTER_BASE_URL=!rawBase?'https://openrouter.ai/api/v1':(/\/v1$/i.test(rawBase)?rawBase:rawBase+'/api/v1');
+const OPENROUTER_BASE_URL=(!rawBase||! /\/v1$/i.test(rawBase))?'https://openrouter.ai/api/v1':rawBase;
 
 function metadataQc(candidate){
  const title=String(candidate.title||''),tags=Array.isArray(candidate.tags)?candidate.tags.join(' '):String(candidate.tags||'');

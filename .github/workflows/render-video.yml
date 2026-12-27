@@ -28,6 +28,11 @@ on:
         required: false
         default: 'MotionStudio'
         type: string
+      auto_direct:
+        description: 'Generate loom.txt and meta.json from audio-only projects'
+        required: false
+        default: false
+        type: boolean
       aspect_ratio:
         description: 'Video format (9:16 or 16:9)'
         required: true
@@ -67,6 +72,172 @@ jobs:
           set -euo pipefail
           mkdir -p "jobs/$JOB_ID"
           curl -fL -H "Authorization: Bearer $GH_TOKEN" "$ZIP_URL" -o "jobs/$JOB_ID/project.zip"
+      - name: Cache faster-whisper model
+        if: \${{ inputs.auto_direct }}
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/huggingface/hub
+          key: motionstudio-faster-whisper-base-v1
+      - name: Auto-Director for audio-only ZIPs
+        env:
+          JOB_ID: \${{ inputs.job_id }}
+          AUTO_DIRECT: \${{ inputs.auto_direct }}
+          OPENROUTER_API_KEY: \${{ secrets.OPENROUTER_API_KEY }}
+        run: |
+          set -euo pipefail
+          JOB_DIR="jobs/$JOB_ID"
+          HAS_AUDIO="$(find "$JOB_DIR" -type f | grep -Ei '/audio\\.(mp3|wav|m4a|ogg)        id: prepare
+        env:
+          JOB_ID: ${{ inputs.job_id }}
+          STYLE_ID: ${{ inputs.style_id }}
+          ASPECT_RATIO: ${{ inputs.aspect_ratio }}
+          OUTPUT_NAME: ${{ inputs.output_name }}
+        run: node scripts/render-job.mjs --mode=prepare --job "$JOB_ID" --style "$STYLE_ID" --aspect "$ASPECT_RATIO" --output-name "$OUTPUT_NAME"
+      - name: Download Bengali fonts once for all render workers
+        run: |
+          set -euo pipefail
+          mkdir -p prepared-project/fonts
+          curl --fail --location --retry 3 --retry-delay 1 --connect-timeout 10 --max-time 20 \
+            https://raw.githubusercontent.com/google/fonts/main/ofl/hindsiliguri/HindSiliguri-Regular.ttf \
+            -o prepared-project/fonts/HindSiliguri-Regular.ttf
+          curl --fail --location --retry 3 --retry-delay 1 --connect-timeout 10 --max-time 20 \
+            https://raw.githubusercontent.com/google/fonts/main/ofl/hindsiliguri/HindSiliguri-Bold.ttf \
+            -o prepared-project/fonts/HindSiliguri-Bold.ttf
+          curl --fail --location --retry 3 --retry-delay 1 --connect-timeout 10 --max-time 20 \
+            https://raw.githubusercontent.com/notofonts/noto-sans-bengali/main/unhinted/ttf/NotoSansBengali-Regular.ttf \
+            -o prepared-project/fonts/NotoSansBengali-Regular.ttf
+          curl --fail --location --retry 3 --retry-delay 1 --connect-timeout 10 --max-time 20 \
+            https://raw.githubusercontent.com/notofonts/noto-sans-bengali/main/unhinted/ttf/NotoSansBengali-Bold.ttf \
+            -o prepared-project/fonts/NotoSansBengali-Bold.ttf
+          test "$(find prepared-project/fonts -maxdepth 1 -type f -name '*.ttf' | wc -l)" -eq 4
+      - name: Upload prepared project
+        uses: actions/upload-artifact@v4
+        with:
+          name: prepared-project
+          path: prepared-project/
+          retention-days: 1
+      - name: Remove temporary ZIP from render queue
+        if: always() && inputs.queue_asset_id != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          QUEUE_ASSET_ID: ${{ inputs.queue_asset_id }}
+          GH_REPOSITORY: ${{ github.repository }}
+        run: gh api -X DELETE "repos/$GH_REPOSITORY/releases/assets/$QUEUE_ASSET_ID" || true
+
+  render-chunk:
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: true
+      max-parallel: 10
+      matrix:
+        shard: ${{ fromJson(needs.prepare.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Restore npm and Remotion cache
+        id: npm-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.npm
+            ~/.cache/remotion
+            node_modules
+            node_modules/.remotion
+          key: render-worker-${{ runner.os }}-${{ hashFiles('package.json') }}-${{ hashFiles('package-lock.json') }}-${{ hashFiles('src/remotion/**') }}
+          restore-keys: |
+            render-worker-${{ runner.os }}-${{ hashFiles('package.json') }}-
+      - name: Install dependencies when cache is unavailable
+        run: |
+          if [ ! -d node_modules ] || [ "${{ steps.npm-cache.outputs.cache-hit }}" != "true" ]; then
+            npm ci --no-audit --no-fund || {
+              echo 'npm ci unavailable (for example, no lockfile); performing a clean npm install.'
+              rm -rf node_modules
+              npm install --no-audit --no-fund
+            }
+          fi
+      - name: Ensure Remotion Chromium
+        run: npx remotion browser ensure
+      - name: Download prepared project
+        uses: actions/download-artifact@v4
+        with:
+          name: prepared-project
+          path: prepared-project
+      - name: Install bundled Bengali fonts (no network)
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.local/share/fonts"
+          cp prepared-project/fonts/*.ttf "$HOME/.local/share/fonts/"
+          fc-cache -f
+      - name: Render assigned frame shard
+        env:
+          START_FRAME: ${{ matrix.shard.startFrame }}
+          END_FRAME: ${{ matrix.shard.endFrame }}
+          PADDED: ${{ matrix.shard.padded }}
+        run: node scripts/render-job.mjs --mode=chunk --job "${{ inputs.job_id }}" --start-frame "$START_FRAME" --end-frame "$END_FRAME" --output "chunk-$PADDED.mp4"
+      - name: Upload rendered chunk
+        uses: actions/upload-artifact@v4
+        with:
+          name: chunk-${{ matrix.shard.padded }}
+          path: chunk-${{ matrix.shard.padded }}.mp4
+          retention-days: 1
+
+  merge-and-publish:
+    needs: [prepare, render-chunk]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Ensure FFmpeg tools
+        run: |
+          if ! command -v ffmpeg >/dev/null 2>&1 || ! command -v ffprobe >/dev/null 2>&1; then sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends ffmpeg; fi
+      - name: Download prepared project
+        uses: actions/download-artifact@v4
+        with:
+          name: prepared-project
+          path: prepared-project
+      - name: Download all rendered chunks
+        uses: actions/download-artifact@v4
+        with:
+          pattern: chunk-*
+          path: chunks
+          merge-multiple: true
+      - name: Merge chunks and mux continuous audio
+        run: node scripts/render-job.mjs --mode=merge
+      - name: Upload final MP4 artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: rendered-video-${{ inputs.job_id }}
+          path: out/${{ needs.prepare.outputs.output_name }}
+          retention-days: 7
+      - name: Publish MP4 to rolling GitHub Release (--clobber)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          OUTPUT_NAME: ${{ needs.prepare.outputs.output_name }}
+        run: |
+          set -euo pipefail
+          if ! gh release view renders-latest >/dev/null 2>&1; then
+            gh release create renders-latest --title "Rendered Videos" --notes "MotionStudio render outputs" --prerelease
+          fi
+          gh release upload renders-latest "out/$OUTPUT_NAME" --clobber
+ | head -n 1 || true)"
+          HAS_LOOM="$(find "$JOB_DIR" -type f -iname 'loom.txt' -print -quit 2>/dev/null || true)"
+          if [ "$AUTO_DIRECT" = "true" ] || { [ -n "$HAS_AUDIO" ] && [ -z "$HAS_LOOM" ]; }; then
+            if [ -z "$HAS_AUDIO" ]; then echo 'Auto-Director requires audio.mp3.'; exit 1; fi
+            python3 -m venv .venv-autodirect
+            . .venv-autodirect/bin/activate
+            python -m pip install --disable-pip-version-check --no-warn-script-location faster-whisper
+            node scripts/auto-director.mjs "$JOB_DIR"
+            test -s "$JOB_DIR/loom.txt"
+            test -s "$JOB_DIR/meta.json"
+          else
+            echo 'Full project detected; preserving existing loom/meta render path.'
+          fi
       - name: Prepare normalized project and worker matrix
         id: prepare
         env:

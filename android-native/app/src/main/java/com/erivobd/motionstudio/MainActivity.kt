@@ -538,6 +538,7 @@ fun MotionStudioApp(activity: MainActivity) {
                         styleId = selectedStyle.id,
                         onStyleChange = { styleId = it },
                         aspectRatio = ratio,
+                        onAspectRatioChange = { ratio = it },
                         audioUri = audioUri,
                         sourceZipFile = sourceZipFile,
                         bgmFile = bgmFile,

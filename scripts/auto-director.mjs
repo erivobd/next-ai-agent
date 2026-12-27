@@ -49,7 +49,7 @@ async function getModels(vision){
    const inputs=m.architecture?.input_modalities||m.input_modalities||[];
    return free(m)&&(vision?(modality.includes('image')||inputs.includes('image')):(!modality||modality.includes('text')||inputs.includes('text')));
   }).map(m=>m.id);
-  return [...fallback.filter(id=>eligible.includes(id)),...eligible.filter(id=>!fallback.includes(id))].slice(0,12);
+  return [...fallback.filter(id=>eligible.includes(id)),...eligible.filter(id=>!fallback.includes(id))].slice(0,vision?3:12);
  }
  return fallback;
 }

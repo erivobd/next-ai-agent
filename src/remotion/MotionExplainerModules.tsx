@@ -1,5 +1,5 @@
 import React from 'react';
-import { AbsoluteFill, Easing, interpolate, spring, useCurrentFrame, useVideoConfig } from 'remotion';
+import { AbsoluteFill, interpolate, spring, useCurrentFrame, useVideoConfig } from 'remotion';
 
 type Data = Record<string, unknown>;
 const text = (v: unknown, fallback = ''): string => typeof v === 'string' || typeof v === 'number' ? String(v) : fallback;
@@ -7,7 +7,6 @@ const list = <T,>(v: unknown): T[] => Array.isArray(v) ? v as T[] : [];
 const green = '#2E8B14';
 const mint = '#F4FAF2';
 const dark = '#111827';
-const pale = '#E5F4DF';
 const bounce = (frame: number, fps: number, delay = 0) => spring({ frame: Math.max(0, frame - delay), fps, config: { damping: 13, stiffness: 115, mass: .72 } });
 const baseText: React.CSSProperties = { fontFamily: '"Hind Siliguri", "Noto Sans Bengali", sans-serif' };
 
@@ -75,7 +74,7 @@ export const MotionExplainerScene: React.FC<{templateId:string;data:Data}> = ({t
    visual=<><rect x="160" y="405" width="300" height="260" rx="32" fill="white" stroke="#DCEBD7" strokeWidth="5"/><rect x="540" y="405" width="300" height="260" rx="32" fill="white" stroke="#DCEBD7" strokeWidth="5"/><Icon kind="home" x={310} y={510} scale={2.1}/><Icon kind="people" x={690} y={510} scale={2.1}/><text x="310" y="610" textAnchor="middle" fill={dark} fontSize="28" fontWeight="900">{text(labels[0],'পক্ষ এক')}</text><text x="690" y="610" textAnchor="middle" fill={dark} fontSize="28" fontWeight="900">{text(labels[1],'পক্ষ দুই')}</text><circle cx="500" cy="535" r="62" fill={green} stroke="white" strokeWidth="8"/><Icon kind="lock" x={500} y={535} scale={1.1}/>{[0,1,2].map(i=><g key={i}><rect x={195+i*225} y="700" width="180" height="64" rx="32" fill="#DDF2D5"/><text x={285+i*225} y="742" textAnchor="middle" fill={green} fontSize="22" fontWeight="900">{text(labels[i+2],['নিরাপদ','দ্রুত','সহজ'][i])}</text></g>)}</>;
    break;
   case 'reject':
-   visual=<><g transform={'translate(500 555) rotate(-7) scale('+(0.85+.15*p(3))+')'}><rect x="-280" y="-175" width="560" height="350" rx="38" fill="#17212A"/><path d="M-220 -110H220M-220 110H220" stroke="#334155" strokeWidth="3"/><text x="0" y="-15" fill="white" textAnchor="middle" fontSize="54" fontWeight="900">{text(data.claim,'ভুল দাবি')}</text><text x="0" y="55" fill="#FCA5A5" textAnchor="middle" fontSize="28" fontWeight="800">{text(data.reason,'তথ্যে সমর্থন নেই')}</text></g><circle cx="735" cy="365" r="88" fill="#DC2626" stroke="white" strokeWidth="10" transform={'scale('+(p(8))+') translate('+(735/p(8))+' '+(365/p(8))+')'}/><path d="M700 330L770 400M770 330L700 400" stroke="white" strokeWidth="19" strokeLinecap="round"/></>;
+   visual=<><g transform={'translate(500 555) rotate(-7) scale('+(0.85+.15*p(3))+')'}><rect x="-280" y="-175" width="560" height="350" rx="38" fill="#17212A"/><path d="M-220 -110H220M-220 110H220" stroke="#334155" strokeWidth="3"/><text x="0" y="-15" fill="white" textAnchor="middle" fontSize="54" fontWeight="900">{text(data.claim,'ভুল দাবি')}</text><text x="0" y="55" fill="#FCA5A5" textAnchor="middle" fontSize="28" fontWeight="800">{text(data.reason,'তথ্যে সমর্থন নেই')}</text></g><g transform={'translate(735 365) scale('+p(8)+')'}><circle r="88" fill="#DC2626" stroke="white" strokeWidth="10"/><path d="M-35 -35L35 35M35 -35L-35 35" stroke="white" strokeWidth="19" strokeLinecap="round"/></g></>;
    break;
   case 'trophy':
    visual=<><circle cx="500" cy="555" r={190+Math.sin(f/fps*2)*8} fill="#BCE7AD" opacity=".5"/><circle cx="500" cy="555" r="145" fill="#DDF2D5" stroke="#52B728" strokeWidth="7"/><Icon kind="trophy" x={500} y={550} scale={3.3}/>{Array.from({length:28},(_,i)=>{const x=(i*137)%920+40,y=((i*83+f*3)%720)+280;return <rect key={i} x={x} y={y} width="12" height="12" rx="3" fill={i%2?'#F6C94A':'#52B728'} transform={'rotate('+(i*23+f*4)+' '+x+' '+y+')'} opacity=".8"/>})}</>;

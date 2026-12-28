@@ -161,7 +161,7 @@
           const hydrated = await hydrateResult({ ...item });
           if (typeof pushHistory === "function") pushHistory();
           const id = state.nextId++;
-          state.clips.push({ id, label: hydrated.title.slice(0, 12), headline: hydrated.title, sub: hydrated.source, color: "white", source: hydrated.source, duration: Math.max(1.5, Math.min(20, Number(hydrated.duration || 5))), zoom: 106, panX: 0, sfx: "none", filter: "normal", bg: "#10131a", icon: hydrated.kind === "video" ? "video" : "image", mediaUrl: hydrated.mediaUrl, mediaKind: hydrated.kind });
+          state.clips.push({ id, label: hydrated.title.slice(0, 12), headline: hydrated.title, sub: hydrated.source, color: "white", source: hydrated.source, duration: Math.max(1.5, Math.min(20, Number(hydrated.duration || 5))), zoom: 106, panX: 0, sfx: "none", filter: "normal", transition: "fade", transitionDuration: 0.45, bg: "#10131a", icon: hydrated.kind === "video" ? "video" : "image", mediaUrl: hydrated.mediaUrl, mediaKind: hydrated.kind });
           state.selectedClipId = id; state.toolbarMode = "clip";
           document.getElementById("stockSearchModal").classList.add("hidden");
           renderAllEditor(); persistProject();
@@ -394,6 +394,13 @@
       }));
       if (alignedScenes.length !== cues.length) throw new Error("Gemini সব SRT cue-এর scene তৈরি করেনি");
       const clips = await assembleScenes(alignedScenes);
+      const documentaryTransitions = ["fade", "dip_black", "flash_burn", "zoom_in"];
+      const explainerTransitions = ["slide_left", "zoom_in", "fade"];
+      const transitionSet = /(explainer|এক্সপ্লেইনার)/i.test(state.studioMode) ? explainerTransitions : documentaryTransitions;
+      clips.forEach((clip, index) => {
+        clip.transitionDuration = Number(clip.transitionDuration ?? 0.45);
+        clip.transition = index === 0 ? "none" : transitionSet[(index - 1) % transitionSet.length];
+      });
       state.clips = clips; state.nextId = clips.length + 1; state.selectedClipId = clips[0].id;
       state.history = []; state.redoStack = []; state.playheadSec = 0;
       const title = "নতুন " + state.studioMode + " প্রজেক্ট";
@@ -446,6 +453,7 @@
         startSec: cursor, endSec: cursor + duration, mediaUrl: c.mediaUrl || c.imageDataUrlOrPath || "",
         headline: c.headline || "", subline: c.sub || c.subtitle || "",
         style: c.style || c.filter || "documentary",
+        transition: c.transition || "fade", transitionDuration: Number(c.transitionDuration ?? 0.45),
         headlineColor: c.color === "gold" ? "#FFD166" : "#FFFFFF"
       };
       cursor += duration;
@@ -511,7 +519,7 @@
       const all = window.__motionLiteSavedProjects || [];
       const project = all.find(p => p.title === button.dataset.pt);
       if (project?.clips?.length) {
-        state.clips = project.clips; state.nextId = project.nextId || state.clips.length + 1;
+        state.clips = project.clips.map(c => ({ transition: "fade", transitionDuration: 0.45, ...c })); state.nextId = project.nextId || state.clips.length + 1;
         state.selectedClipId = state.clips[0].id; state.aspect = project.aspect || "16:9";
         setTimeout(() => renderAllEditor(), 0);
       }
@@ -523,7 +531,7 @@
       const title = button.dataset.pt || button.closest(".bg-\[\#141418\]")?.querySelector(".text-sm")?.textContent;
       const project = all.find(p => p.title === title);
       if (project?.clips?.length) {
-        state.clips = project.clips; state.nextId = project.nextId || state.clips.length + 1;
+        state.clips = project.clips.map(c => ({ transition: "fade", transitionDuration: 0.45, ...c })); state.nextId = project.nextId || state.clips.length + 1;
         state.selectedClipId = state.clips[0].id; state.aspect = project.aspect || "16:9";
         setTimeout(() => renderAllEditor(), 0);
       }

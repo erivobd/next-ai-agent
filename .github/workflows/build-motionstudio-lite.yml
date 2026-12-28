@@ -68,17 +68,17 @@ jobs:
           cp "$APK" motionstudio-lite-release.apk
           cat > version.json <<'JSON'
           {
-            "versionCode": 5,
-            "versionName": "2.2.0",
+            "versionCode": 6,
+            "versionName": "2.2.1",
             "apkUrl": "https://github.com/erivobd/next-ai-agent/releases/download/lite-latest/motionstudio-lite-release.apk",
-            "notes": "হার্ডওয়্যার সারফেস এক্সপোর্ট ইঞ্জিন — এখন MP4 এক্সপোর্ট ২০ গুণ ফাস্ট!"
+            "notes": "লাইভ প্রিভিউ ও MP4 এক্সপোর্টে ৫টি সিনেম্যাটিক সিন ট্রানজিশন (Crossfade, Zoom, Slide, Black Dip, Film Burn) যুক্ত করা হয়েছে!"
           }
           JSON
 
       - name: Upload signed APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: motionstudio-lite-v2.2.0
+          name: motionstudio-lite-v2.2.1
           path: |
             motionstudio-lite-release.apk
             version.json
@@ -93,6 +93,6 @@ jobs:
             gh release upload lite-latest motionstudio-lite-release.apk version.json --clobber
           else
             gh release create lite-latest motionstudio-lite-release.apk version.json \
-              --title "MotionStudio Lite 2.2.0" \
+              --title "MotionStudio Lite 2.2.1" \
               --notes "MotionStudio Lite 2.2.0. Hardware Surface MP4 export engine."
           fi

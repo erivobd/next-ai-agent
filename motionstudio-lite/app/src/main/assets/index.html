@@ -289,6 +289,7 @@
       <div class="px-3 pb-2 flex-1 min-h-[225px] max-h-[385px] flex items-center justify-center">
         <div id="previewBox" class="relative w-full h-full rounded-[22px] overflow-hidden bg-[#101015] border border-[#292933] shadow-xl flex items-center justify-center">
           <div id="previewVisual" class="gpu-layer w-full h-full flex flex-col items-center justify-center relative"></div>
+          <div id="previewTransitionLayer" class="hidden absolute inset-0 pointer-events-none z-[2] overflow-hidden"></div>
           <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/15 pointer-events-none"></div>
           <div id="previewSourcePill" class="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full bg-black/55 backdrop-blur text-[10px] text-white/90 border border-white/10">Cloudflare FLUX</div>
           <div id="previewSfxBadge" class="hidden absolute top-2.5 right-2.5 px-2 py-0.5 rounded-full bg-[#a5b4fc] text-[#111318] text-[10px] font-bold">⚡ WHOOSH</div>
@@ -587,6 +588,7 @@
     const scrollEl = document.getElementById('timelineScroll');
     const getTotal = () => state.clips.reduce((a, c) => a + c.duration, 0);
     const getClip = () => state.clips.find(c => c.id === state.selectedClipId) || state.clips[0];
+    state.clips.forEach(c => { c.transition = c.transition || 'fade'; c.transitionDuration = Number(c.transitionDuration ?? 0.45); });
     const fmtSec = s => {
       const v = Math.max(0, s);
       return `${String(Math.floor(v / 60)).padStart(2, '0')}:${(v % 60).toFixed(1).padStart(4, '0')}`;
@@ -797,6 +799,7 @@
         : 'relative w-full h-full rounded-[22px] overflow-hidden bg-[#101015] border border-[#292933] shadow-xl flex items-center justify-center';
       document.getElementById('aspectTiny').textContent = state.aspect;
       const vis = document.getElementById('previewVisual');
+      vis.style.opacity = '1';
       vis.style.transform = `translateZ(0) scale(${c.zoom / 100}) translateX(${c.panX}%)`;
       if (c.mediaUrl && c.mediaKind === 'image') { vis.style.background = '#000'; vis.innerHTML = `<img src="${c.mediaUrl}" class="w-full h-full object-cover" />`; }
       else if (c.mediaUrl && c.mediaKind === 'video') {
@@ -907,6 +910,24 @@
           <div class="flex items-center gap-2"><span class="w-11 text-[#9ca3af]">Pan</span><input id="drPan" type="range" min="-25" max="25" value="${c.panX}" class="flex-1" /><span id="drPV" class="w-10 text-right font-mono">${c.panX}%</span></div></div>`;
         document.getElementById('drZoom').addEventListener('input', e => { c.zoom = Number(e.target.value); document.getElementById('drZV').textContent = c.zoom + '%'; renderPreview(); });
         document.getElementById('drPan').addEventListener('input', e => { c.panX = Number(e.target.value); document.getElementById('drPV').textContent = c.panX + '%'; renderPreview(); });
+      } else if (state.drawerTab === 'transition') {
+        const names = { none: 'কোনোটি না', fade: 'ক্রস-ফেড', zoom_in: 'জুম-ইন', slide_left: 'স্লাইড', dip_black: 'ব্ল্যাক ডিপ', flash_burn: 'ফিল্ম বার্ন' };
+        const current = c.transition || 'fade';
+        dr.innerHTML = `<div class="space-y-2 text-xs"><div class="flex justify-between items-center"><span class="font-bold">ট্রানজিশন</span><button id="closeDrBtn" class="text-[11px] text-[#a5b4fc] font-semibold">বন্ধ</button></div>
+          <div class="grid grid-cols-3 gap-1.5">${Object.entries(names).map(([key,label]) => `<button data-transition="${key}" class="dr-transition px-2 py-2 rounded-xl border text-[10px] font-semibold ${current === key ? 'bg-[#312e81] border-[#a5b4fc] text-white' : 'bg-[#1d1d23] border-[#32323d] text-[#cbd5e1]'}">${label}</button>`).join('')}</div>
+          <div class="flex items-center gap-2"><span class="text-[#9ca3af]">সময়</span><input id="drTransitionDuration" type="range" min="0.15" max="0.9" step="0.05" value="${c.transitionDuration ?? 0.45}" class="flex-1"/><span id="drTransitionValue" class="font-mono">${Number(c.transitionDuration ?? 0.45).toFixed(2)}s</span></div>
+          <button id="applyAllTransitions" class="w-full py-2 rounded-xl bg-[#27233f] border border-[#6254a6] text-[#dbeafe] font-bold">সব ক্লিপে লাগাও</button></div>`;
+        dr.querySelectorAll('.dr-transition').forEach(btn => btn.addEventListener('click', () => {
+          c.transition = btn.dataset.transition; c.transitionDuration = Number(document.getElementById('drTransitionDuration').value);
+          renderDrawer(); renderPreview(); scheduleProjectSave();
+        }));
+        document.getElementById('drTransitionDuration').addEventListener('input', e => {
+          c.transitionDuration = Number(e.target.value); document.getElementById('drTransitionValue').textContent = c.transitionDuration.toFixed(2) + 's'; scheduleProjectSave();
+        });
+        document.getElementById('applyAllTransitions').addEventListener('click', () => {
+          pushHistory(); state.clips.forEach(clip => { clip.transition = c.transition || 'fade'; clip.transitionDuration = Number(c.transitionDuration ?? 0.45); });
+          renderAllEditor(); toast('সব ক্লিপে ট্রানজিশন লাগানো হয়েছে');
+        });
       } else if (state.drawerTab === 'audio') {
         dr.innerHTML = `<div class="space-y-2 text-xs"><div class="flex justify-between items-center"><span class="font-bold">BGM ও SFX</span><button id="closeDrBtn" class="text-[11px] text-[#a5b4fc] font-semibold">ডান</button></div>
           <div class="grid grid-cols-2 gap-2"><select id="drBgm" class="px-2.5 py-1.5 rounded-xl bg-[#0e0e12] border border-[#32323d] text-white"><option value="Dark Tension">Dark Tension</option><option value="Cyber Thriller">Cyber Thriller</option><option value="None">No BGM</option></select>
@@ -922,7 +943,7 @@
 
     function renderToolbar() {
       const items = state.toolbarMode === 'clip'
-        ? [{ id: 'back', icon: 'chevron-left', label: 'Back' }, { id: 'split', icon: 'scissors', label: 'Split' }, { id: 'delete', icon: 'trash-2', label: 'Delete' }, { id: 'add', icon: 'plus', label: 'Add' }, { id: 'crop', icon: 'crop', label: 'Zoom' }, { id: 'audio', icon: 'music', label: 'SFX' }, { id: 'text', icon: 'type', label: 'Text' }]
+        ? [{ id: 'back', icon: 'chevron-left', label: 'Back' }, { id: 'split', icon: 'scissors', label: 'Split' }, { id: 'delete', icon: 'trash-2', label: 'Delete' }, { id: 'add', icon: 'plus', label: 'Add' }, { id: 'crop', icon: 'crop', label: 'Zoom' }, { id: 'audio', icon: 'music', label: 'SFX' }, { id: 'transition', icon: 'blend', label: 'ট্রানজিশন' }, { id: 'text', icon: 'type', label: 'Text' }]
         : [{ id: 'edit', icon: 'scissors', label: 'Edit' }, { id: 'add', icon: 'plus', label: 'Add' }, { id: 'text', icon: 'type', label: 'Text' }, { id: 'audio', icon: 'music', label: 'BGM' }, { id: 'crop', icon: 'crop', label: 'Zoom' }, { id: 'subs', icon: 'captions', label: 'CC' }];
       document.getElementById('bottomToolbar').innerHTML = items.map(it => `<button data-act="${it.id}" class="tb-btn shrink-0 px-3.5 h-[42px] rounded-full flex items-center gap-1.5 text-xs font-semibold ${state.drawerTab === it.id ? 'bg-[#312e81] text-white' : 'bg-[#1d1d23] text-[#e5e7eb]'}"><i data-lucide="${it.icon}" class="w-4 h-4"></i><span>${it.label}</span></button>`).join('');
       document.querySelectorAll('.tb-btn').forEach(b => b.addEventListener('click', () => {
@@ -931,6 +952,7 @@
         else if (a === 'back') { state.toolbarMode = 'main'; state.drawerTab = null; renderDrawer(); renderToolbar(); }
         else if (a === 'add') { document.getElementById('addMenuSheet').classList.remove('hidden'); if (window.lucide) lucide.createIcons(); }
         else if (a === 'subs') { state.showSubs = !state.showSubs; renderPreview(); }
+        else if (a === 'transition') { state.drawerTab = state.drawerTab === 'transition' ? null : 'transition'; renderDrawer(); renderToolbar(); }
         else if (a === 'split') {
           const i = state.clips.findIndex(x => x.id === state.selectedClipId);
           if (i !== -1 && state.clips[i].duration >= 3) { pushHistory(); state.clips[i].duration = Number((state.clips[i].duration / 2).toFixed(1)); const dup = { ...state.clips[i], id: state.nextId++, label: state.clips[i].label + ' B', sfx: 'none' }; state.clips.splice(i + 1, 0, dup); state.selectedClipId = dup.id; renderAllEditor(); toast('ক্লিপ Split হয়েছে'); }
@@ -949,7 +971,7 @@
     document.getElementById('galleryFileInput').addEventListener('change', e => {
       const f = e.target.files?.[0]; if (!f) return; pushHistory();
       const isVid = f.type.startsWith('video/'), id = state.nextId++;
-      state.clips.push({ id, label: f.name.slice(0, 12), headline: 'গ্যালারি ক্লিপ', sub: f.name, color: 'white', source: 'Gallery', duration: 5.0, zoom: 100, panX: 0, sfx: 'none', filter: 'normal', bg: '#111827', icon: isVid ? 'video' : 'image', mediaUrl: URL.createObjectURL(f), mediaKind: isVid ? 'video' : 'image' });
+      state.clips.push({ id, label: f.name.slice(0, 12), headline: 'গ্যালারি ক্লিপ', sub: f.name, color: 'white', source: 'Gallery', duration: 5.0, zoom: 100, panX: 0, sfx: 'none', filter: 'normal', transition: 'fade', transitionDuration: 0.45, bg: '#111827', icon: isVid ? 'video' : 'image', mediaUrl: URL.createObjectURL(f), mediaKind: isVid ? 'video' : 'image' });
       state.selectedClipId = id; state.toolbarMode = 'clip'; renderAllEditor(); toast('গ্যালারি থেকে অ্যাড হয়েছে!'); e.target.value = '';
     });
 
@@ -960,7 +982,7 @@
       document.getElementById('stockResultsGrid').innerHTML = list.map(i => `<button data-sid="${i.id}" class="stock-pick rounded-2xl overflow-hidden border border-[#32323d] bg-[#141418] text-left"><div class="h-24 flex flex-col items-center justify-center relative" style="background:${i.bg}"><i data-lucide="${i.icon}" class="w-7 h-7 text-white"></i><span class="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded-full bg-black/60 text-[9px] font-semibold">${i.type === 'video' ? 'VIDEO' : 'IMG'}</span></div><div class="p-2"><div class="text-[11px] font-bold truncate">${i.title}</div><div class="text-[9.5px] text-[#9ca3af]">${i.source}</div></div></button>`).join('');
       document.querySelectorAll('.stock-pick').forEach(b => b.addEventListener('click', () => {
         const item = STOCK_CATALOG.find(x => x.id === b.dataset.sid); if (!item) return; pushHistory();
-        const id = state.nextId++; state.clips.push({ id, label: item.title.slice(0, 12), headline: item.title, sub: item.source, color: 'gold', source: item.source, duration: item.dur, zoom: 100, panX: 0, sfx: 'Whoosh', filter: 'normal', bg: item.bg, icon: item.icon, mediaUrl: null, mediaKind: null });
+        const id = state.nextId++; state.clips.push({ id, label: item.title.slice(0, 12), headline: item.title, sub: item.source, color: 'gold', source: item.source, duration: item.dur, zoom: 100, panX: 0, sfx: 'Whoosh', filter: 'normal', transition: 'fade', transitionDuration: 0.45, bg: item.bg, icon: item.icon, mediaUrl: null, mediaKind: null });
         state.selectedClipId = id; state.toolbarMode = 'clip'; document.getElementById('stockSearchModal').classList.add('hidden'); renderAllEditor(); toast(`${item.title} যোগ হয়েছে`);
       }));
       if (window.lucide) lucide.createIcons();
@@ -971,10 +993,73 @@
     document.querySelectorAll('.stype-btn').forEach(b => b.addEventListener('click', () => { state.stockFilter = b.dataset.stype; renderStockResults(); }));
 
     // 60fps Playback
+    let previewTransition = null;
+    function cubicEase(value) {
+      const p = Math.max(0, Math.min(1, value));
+      return p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
+    }
+    function capturePreviewTransition(previousClip, incomingClip) {
+      const layer = document.getElementById('previewTransitionLayer');
+      const visual = document.getElementById('previewVisual');
+      if (!layer || !visual || !previousClip || !incomingClip) return;
+      layer.innerHTML = '';
+      const clone = visual.cloneNode(true);
+      clone.removeAttribute('id');
+      clone.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;transform:none;opacity:1;';
+      layer.appendChild(clone);
+      layer.classList.remove('hidden');
+      previewTransition = { layer, clone, incomingClip, previousClip };
+    }
+    function updatePreviewTransition(sec) {
+      let acc = 0, activeIndex = state.clips.length - 1;
+      for (let i = 0; i < state.clips.length; i++) {
+        if (sec < acc + state.clips[i].duration || i === state.clips.length - 1) { activeIndex = i; break; }
+        acc += state.clips[i].duration;
+      }
+      const clip = state.clips[activeIndex], local = sec - acc;
+      const vis = document.getElementById('previewVisual'), layer = document.getElementById('previewTransitionLayer');
+      if (!clip || !vis || !layer) return;
+      if (activeIndex > 0 && previewTransition?.incomingClip?.id !== clip.id && local < Number(clip.transitionDuration ?? 0.45)) capturePreviewTransition(state.clips[activeIndex - 1], clip);
+      const trans = clip.transition || 'fade', dur = Number(clip.transitionDuration ?? 0.45);
+      if (!previewTransition || previewTransition.incomingClip.id !== clip.id || trans === 'none' || dur <= 0 || local >= dur) {
+        layer.classList.add('hidden'); layer.style.background = 'transparent'; vis.style.opacity = '1';
+        vis.style.transform = `translateZ(0) scale(${clip.zoom / 100}) translateX(${clip.panX}%)`;
+        previewTransition = null; return;
+      }
+      const p = cubicEase(local / dur), width = document.getElementById('previewBox').clientWidth;
+      layer.classList.remove('hidden'); layer.style.background = 'transparent'; layer.style.opacity = '1';
+      vis.style.opacity = '1'; vis.style.transform = `translateZ(0) scale(${clip.zoom / 100}) translateX(${clip.panX}%)`;
+      if (trans === 'fade') previewTransition.clone.style.opacity = String(1 - p);
+      else if (trans === 'zoom_in') {
+        previewTransition.clone.style.opacity = String(1 - p); previewTransition.clone.style.transform = `scale(${1.07 + 0.11 * p})`;
+        vis.style.opacity = String(p); vis.style.transform = `translateZ(0) scale(${1.12 - 0.12 * p}) translateX(${clip.panX}%)`;
+      } else if (trans === 'slide_left') {
+        previewTransition.clone.style.transform = `translate3d(${-width * 0.35 * p}px,0,0)`;
+        vis.style.transform = `translate3d(${width * (1 - p)}px,0,0) scale(${clip.zoom / 100})`;
+      } else if (trans === 'dip_black') {
+        layer.style.background = '#000';
+        if (p < 0.5) { previewTransition.clone.style.opacity = String(1 - 2 * p); vis.style.opacity = '0'; }
+        else { previewTransition.clone.style.opacity = '0'; vis.style.opacity = String(2 * p - 1); layer.style.background = `rgba(0,0,0,${1 - (2 * p - 1)})`; }
+      } else if (trans === 'flash_burn') {
+        previewTransition.clone.style.opacity = String(1 - p);
+        layer.style.background = 'radial-gradient(ellipse at center, rgba(255,243,196,' + (Math.sin(p * Math.PI) * 0.66) + '), rgba(245,158,11,' + (Math.sin(p * Math.PI) * 0.42) + '), transparent 78%)';
+      }
+    }
     function syncClipAtTime(sec) {
       document.getElementById('curTimeLabel').textContent = fmtSec(sec);
       let acc = 0;
-      for (const c of state.clips) { if (sec < acc + c.duration) { if (state.selectedClipId !== c.id) { state.selectedClipId = c.id; renderPreview(); renderTimeline(); } break; } acc += c.duration; }
+      for (let i = 0; i < state.clips.length; i++) {
+        const c = state.clips[i];
+        if (sec < acc + c.duration || i === state.clips.length - 1) {
+          if (state.selectedClipId !== c.id) {
+            if (state.playing && i > 0 && sec - acc < Number(c.transitionDuration ?? 0.45)) capturePreviewTransition(state.clips[i - 1], c);
+            state.selectedClipId = c.id; renderPreview(); renderTimeline();
+          }
+          break;
+        }
+        acc += c.duration;
+      }
+      updatePreviewTransition(sec);
     }
     scrollEl.addEventListener('scroll', () => { if (!state.playing) { state.playheadSec = Math.min(getTotal(), Math.max(0, scrollEl.scrollLeft / PX_PER_SEC)); syncClipAtTime(state.playheadSec); } }, { passive: true });
     function tickPlay(ts) {

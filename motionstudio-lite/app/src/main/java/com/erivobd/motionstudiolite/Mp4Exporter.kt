@@ -38,7 +38,15 @@ class Mp4Exporter(private val context: Context) {
         }.start()
     }
 
-    private data class Clip(val json: JSONObject, val start: Double, val end: Double)
+    private data class Clip(val json: JSONObject, val start: Double, val end: Double, val transition: String, val transitionDuration: Double, var textBlock: TextBlock? = null)
+    private val framePaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    private val previousPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    private val scrimPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val burnPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val frameMatrix = Matrix()
+    private var burnShader: Shader? = null
+    private var scrimShader: Shader? = null
+    private data class TextBlock(val headline: StaticLayout, val subline: StaticLayout?, val headlinePaint: TextPaint, val sublinePaint: TextPaint)
     private fun export(raw: String, progress: (Int, String) -> Unit): Pair<String, String> {
         val job = JSONObject(raw)
         val width = even(job.optInt("width", 1280).coerceIn(320, 1920))
@@ -52,10 +60,13 @@ class Mp4Exporter(private val context: Context) {
             val start = j.optDouble("startSec", cursor)
             val end = j.optDouble("endSec", start + j.optDouble("duration", 5.0))
             cursor = max(cursor, end)
-            Clip(j, start, max(start + 0.1, end))
+            Clip(j, start, max(start + 0.1, end), j.optString("transition", "fade"), j.optDouble("transitionDuration", 0.45).coerceIn(0.0, 2.0))
         }
         val duration = job.optDouble("durationSec", clips.maxOf { it.end }).coerceIn(0.1, 3600.0)
         val frames = max(1, (duration * fps).toInt())
+        scrimShader = LinearGradient(0f, height * 0.5f, 0f, height.toFloat(), Color.TRANSPARENT, 0xE8050711.toInt(), Shader.TileMode.CLAMP)
+        burnShader = LinearGradient(0f, 0f, width.toFloat(), height.toFloat(), intArrayOf(0x00F59E0B, 0xCCFFF3C4.toInt(), 0x00F59E0B), null, Shader.TileMode.CLAMP)
+        clips.forEach { it.textBlock = createTextBlock(it, width) }
         val temp = File(context.cacheDir, "mslite-" + System.currentTimeMillis() + ".mp4")
         val audioTemp = File(context.cacheDir, "mslite-audio-" + System.currentTimeMillis())
         val cache = LinkedHashMap<String, Bitmap>()
@@ -88,11 +99,17 @@ class Mp4Exporter(private val context: Context) {
             for (i in 0 until frames) {
                 checkCancel()
                 val sec = i.toDouble() / fps
-                val clip = clips.lastOrNull { sec >= it.start && sec < it.end } ?: clips.last()
+                val clipIndex = clips.indexOfLast { sec >= it.start && sec < it.end }.let { if (it < 0) clips.lastIndex else it }
+                val clip = clips[clipIndex]
                 val src = clip.json.optString("mediaUrl", clip.json.optString("imageDataUrlOrPath", ""))
                 val bitmap = cache[src] ?: fallback(width, height).also { cache[src] = it }
+                val previousBitmap = if (clipIndex > 0) {
+                    val prev = clips[clipIndex - 1]
+                    val prevSrc = prev.json.optString("mediaUrl", prev.json.optString("imageDataUrlOrPath", ""))
+                    cache[prevSrc] ?: fallback(width, height).also { cache[prevSrc] = it }
+                } else null
                 val canvas = try { input.lockHardwareCanvas() } catch (_: Exception) { input.lockCanvas(null) }
-                try { drawScene(canvas, bitmap, width, height, clip.json, (sec - clip.start).coerceAtLeast(0.0), clip.end - clip.start) }
+                try { drawScene(canvas, bitmap, previousBitmap, width, height, clip, (sec - clip.start).coerceAtLeast(0.0), clip.end - clip.start) }
                 finally { input.unlockCanvasAndPost(canvas) }
                 drain(codec, muxer, info) { track ->
                     if (!muxStarted) { videoTrack = track; muxer.start(); muxStarted = true }
@@ -210,29 +227,82 @@ class Mp4Exporter(private val context: Context) {
         Canvas(bitmap).drawRect(0f, 0f, width.toFloat(), height.toFloat(), paint)
     }
 
-    private fun drawScene(canvas: Canvas, bitmap: Bitmap, w: Int, h: Int, clip: JSONObject, local: Double, duration: Double) {
+    private fun easeInOutCubic(value: Float): Float {
+        val x = value.coerceIn(0f, 1f)
+        return if (x < 0.5f) 4f * x * x * x else 1f - Math.pow((-2f * x + 2f).toDouble(), 3.0).toFloat() / 2f
+    }
+
+    private fun drawBitmap(canvas: Canvas, bitmap: Bitmap, w: Int, h: Int, scale: Float, dx: Float = 0f, alpha: Int = 255, paint: Paint = framePaint) {
+        paint.alpha = alpha.coerceIn(0, 255)
+        frameMatrix.setScale(scale, scale, w / 2f, h / 2f)
+        frameMatrix.postTranslate(dx, 0f)
+        canvas.drawBitmap(bitmap, frameMatrix, paint)
+    }
+
+    private fun drawScene(canvas: Canvas, bitmap: Bitmap, previous: Bitmap?, w: Int, h: Int, clip: Clip, local: Double, duration: Double) {
         canvas.drawColor(Color.rgb(12, 15, 29))
+        val transDuration = clip.transitionDuration
+        val transitioning = previous != null && clip.transition != "none" && transDuration > 0.0 && local < transDuration
+        val p = if (transitioning) easeInOutCubic((local / transDuration).toFloat()) else 1f
         val zoom = 1f + 0.07f * (local / duration.coerceAtLeast(0.1)).toFloat().coerceIn(0f, 1f)
-        val matrix = Matrix().apply { setScale(zoom, zoom, w / 2f, h / 2f) }
-        canvas.drawBitmap(bitmap, matrix, Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
-        val scrim = Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = LinearGradient(0f, h * 0.5f, 0f, h.toFloat(), Color.TRANSPARENT, 0xE8050711.toInt(), Shader.TileMode.CLAMP) }
-        canvas.drawRect(0f, h * 0.48f, w.toFloat(), h.toFloat(), scrim)
-        val headline = clip.optString("headline", clip.optString("headlineBn", ""))
-        val subline = clip.optString("subline", clip.optString("subtitle", clip.optString("sub", "")))
-        if (headline.isBlank()) return
-        val paint = TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
-            color = try { Color.parseColor(clip.optString("headlineColor", "#FFFFFF")) } catch (_: Exception) { Color.WHITE }
-            textSize = w * 0.052f; typeface = Typeface.create("sans-serif", Typeface.BOLD); setShadowLayer(3f, 0f, 2f, Color.BLACK)
-        }
+        if (transitioning) {
+            when (clip.transition) {
+                "fade" -> {
+                    drawBitmap(canvas, previous!!, w, h, 1f, alpha = 255, paint = previousPaint)
+                    drawBitmap(canvas, bitmap, w, h, 1f, alpha = (p * 255).toInt())
+                }
+                "zoom_in" -> {
+                    drawBitmap(canvas, previous!!, w, h, 1.07f + 0.11f * p, alpha = ((1f - p) * 255).toInt(), paint = previousPaint)
+                    drawBitmap(canvas, bitmap, w, h, 1.12f - 0.12f * p, alpha = (p * 255).toInt())
+                }
+                "slide_left" -> {
+                    drawBitmap(canvas, previous!!, w, h, 1f, dx = -w * 0.35f * p, alpha = (255 - p * 35).toInt(), paint = previousPaint)
+                    drawBitmap(canvas, bitmap, w, h, 1f, dx = w * (1f - p), alpha = 255)
+                }
+                "dip_black" -> {
+                    if (p < 0.5f) drawBitmap(canvas, previous!!, w, h, 1f, alpha = ((1f - 2f * p) * 255).toInt(), paint = previousPaint)
+                    else drawBitmap(canvas, bitmap, w, h, 1f, alpha = ((2f * p - 1f) * 255).toInt())
+                }
+                "flash_burn" -> {
+                    drawBitmap(canvas, previous!!, w, h, 1f, alpha = ((1f - p) * 255).toInt(), paint = previousPaint)
+                    drawBitmap(canvas, bitmap, w, h, 1f, alpha = (p * 255).toInt())
+                    burnPaint.alpha = (kotlin.math.sin(p * Math.PI).toFloat() * 170f).toInt()
+                    burnPaint.shader = burnShader
+                    canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), burnPaint)
+                }
+                else -> drawBitmap(canvas, bitmap, w, h, zoom)
+            }
+        } else drawBitmap(canvas, bitmap, w, h, zoom)
+
+        scrimPaint.shader = scrimShader
+        scrimPaint.alpha = if (transitioning) (p * 255).toInt().coerceAtLeast(100) else 255
+        canvas.drawRect(0f, h * 0.48f, w.toFloat(), h.toFloat(), scrimPaint)
+        val block = clip.textBlock ?: return
+        block.headlinePaint.alpha = if (transitioning) (p * 255).toInt() else 255
+        block.sublinePaint.alpha = if (transitioning) (p * 255).toInt() else 255
+        val total = block.headline.height + (block.subline?.height ?: 0)
         val maxWidth = (w * 0.88f).toInt()
-        val layout = StaticLayout.Builder.obtain(headline, 0, headline.length, paint, maxWidth).setAlignment(Layout.Alignment.ALIGN_CENTER).setIncludePad(false).build()
-        val subPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; textSize = w * 0.027f; setShadowLayer(2f, 0f, 1f, Color.BLACK) }
-        val sub = if (subline.isNotBlank()) StaticLayout.Builder.obtain(subline, 0, subline.length, subPaint, maxWidth).setAlignment(Layout.Alignment.ALIGN_CENTER).setIncludePad(false).build() else null
-        val total = layout.height + (sub?.height ?: 0)
         canvas.save(); canvas.translate((w - maxWidth) / 2f, h * 0.76f - total / 2f)
-        layout.draw(canvas)
-        if (sub != null) { canvas.translate(0f, layout.height + w * 0.012f); sub.draw(canvas) }
+        block.headline.draw(canvas)
+        if (block.subline != null) { canvas.translate(0f, block.headline.height + w * 0.012f); block.subline.draw(canvas) }
         canvas.restore()
+    }
+
+    private fun createTextBlock(clip: Clip, width: Int): TextBlock? {
+        val headline = clip.json.optString("headline", clip.json.optString("headlineBn", ""))
+        if (headline.isBlank()) return null
+        val subline = clip.json.optString("subline", clip.json.optString("subtitle", clip.json.optString("sub", "")))
+        val maxWidth = (width * 0.88f).toInt()
+        val headlinePaint = TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
+            color = try { Color.parseColor(clip.json.optString("headlineColor", "#FFFFFF")) } catch (_: Exception) { Color.WHITE }
+            textSize = width * 0.052f; typeface = Typeface.create("sans-serif", Typeface.BOLD); setShadowLayer(3f, 0f, 2f, Color.BLACK)
+        }
+        val headlineLayout = StaticLayout.Builder.obtain(headline, 0, headline.length, headlinePaint, maxWidth)
+            .setAlignment(Layout.Alignment.ALIGN_CENTER).setIncludePad(false).build()
+        val subPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; textSize = width * 0.027f; setShadowLayer(2f, 0f, 1f, Color.BLACK) }
+        val subLayout = if (subline.isNotBlank()) StaticLayout.Builder.obtain(subline, 0, subline.length, subPaint, maxWidth)
+            .setAlignment(Layout.Alignment.ALIGN_CENTER).setIncludePad(false).build() else null
+        return TextBlock(headlineLayout, subLayout, headlinePaint, subPaint)
     }
 
     private fun muxAacAudio(video: File, audioPath: String): File? {

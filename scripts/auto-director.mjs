@@ -175,7 +175,12 @@ function scenesFromSrt(cues,dur){
  return scenes;
 }
 function parseScript(raw,dur){
- const text=String(raw||'').replace(/^\uFEFF/,'').replace(/\uFFFD/g,'').replace(/\r\n?/g,'\n').replace(/\s+/g,' ').trim();
+ const rawText=String(raw||'').replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n');
+ if(/\d{2}:\d{2}:\d{2}[,.]\d{3}\s*-->\s*\d{2}:\d{2}:\d{2}[,.]\d{3}/.test(rawText)){
+  log('script.txt contains SRT timestamps; using exact 1:1 SRT cue parser');
+  return parseSrt(rawText,dur);
+ }
+ const text=rawText.replace(/\uFFFD/g,'').replace(/\s+/g,' ').trim();
  if(!text)throw new Error('script.txt is empty');
  const sentences=text.split(/(?<=[।.!?])\s+/u).map(x=>x.trim()).filter(Boolean);
  const tokens=sentences.flatMap(sentence=>sentence.match(/[\p{L}\p{M}\p{N}\u200C\u200D]+(?:['’][\p{L}\p{M}\p{N}\u200C\u200D]+)*/gu)||[]);
@@ -379,6 +384,12 @@ async function planExplainerScenes(scenes){
    return {...scene,template,headline,aiImagePrompt,imagePrompt:aiImagePrompt,kicker:headline,subtitle:scene.transcript,queries:[],userImage:null,cardData:data,data,transition:index%2?'whip-zoom':'glitch-bar',sfx:index%2?'pop':'whoosh'};
   });
  }
+}
+
+function normalizePlannedEntries(plan,label='scene planner'){
+ const plannedEntries=Array.isArray(plan)?plan:(Array.isArray(plan?.entries)?plan.entries:(Array.isArray(plan?.scenes)?plan.scenes:[]));
+ if(plannedEntries.length===0)throw new Error(label+' returned no planned scenes (expected an array, { entries: [...] }, or { scenes: [...] })');
+ return plannedEntries;
 }
 
 function formatTime(n){const ms=Math.max(0,Math.round(n*1000)),h=Math.floor(ms/3600000),m=Math.floor(ms%3600000/60000),s=Math.floor(ms%60000/1000),z=ms%1000;return[h,m,s].map(x=>String(x).padStart(2,'0')).join(':')+','+String(z).padStart(3,'0');}
@@ -604,16 +615,17 @@ async function main(){
  }
  if(renderMode==='motion-explainer'){
   const plan=await planExplainerScenes(scenes);
+  const plannedEntries=normalizePlannedEntries(plan,'Motion explainer planner');
   const srt=['@SRT'];
   transcript.words.forEach(w=>{const t=String(w.text||'').replace(/\uFFFD/g,'').trim();if(t)srt.push(w.start.toFixed(3)+'|'+w.end.toFixed(3)+'|'+t);});
   srt.push('@ENDSRT');
   const loom=[...srt,'@LOOM v1 #prj:AUTO-DIRECTOR-EXPLAINER'];
-  for(const scene of plan){loom.push(scene.id+'|'+scene.start.toFixed(3)+'|'+scene.end.toFixed(3)+'|X401|'+scene.headline+'||0|');loom.push('@TEMPLATE '+scene.template,'@TONE white','@KICKER '+scene.kicker,'@DATA '+JSON.stringify(scene.data));}
+  for(const scene of plannedEntries){loom.push(scene.id+'|'+scene.start.toFixed(3)+'|'+scene.end.toFixed(3)+'|X401|'+scene.headline+'||0|');loom.push('@TEMPLATE '+scene.template,'@TONE white','@KICKER '+scene.kicker,'@DATA '+JSON.stringify(scene.data));}
   loom.push('@END');
   await fs.writeFile(path.join(root,'loom.txt'),loom.join('\n')+'\n','utf8');
-  const meta={styleId:'bizgist-editorial',renderMode:'motion-explainer',fps:30,enableSfx:true,showCaptions:false,aspectRatio,language:'bn',autoDirector:true,narrationUnicodeCheck:true,srtCueLocked:transcript.source==='SRT',durationSec:renderDurationSec,scenes:plan.map(scene=>({id:scene.id,start:scene.start,end:scene.end,srtCueIndex:scene.srtCueIndex,template:scene.template,tone:'white',title:scene.headline,subtitle:scene.subtitle,kicker:scene.kicker,data:scene.data,transition:scene.transition,sfx:scene.sfx}))};
+  const meta={styleId:'bizgist-editorial',renderMode:'motion-explainer',fps:30,enableSfx:true,showCaptions:false,aspectRatio,language:'bn',autoDirector:true,narrationUnicodeCheck:true,srtCueLocked:transcript.source==='SRT',durationSec:renderDurationSec,scenes:plannedEntries.map(scene=>({id:scene.id,start:scene.start,end:scene.end,srtCueIndex:scene.srtCueIndex,template:scene.template,tone:'white',title:scene.headline,subtitle:scene.subtitle,kicker:scene.kicker,data:scene.data,transition:scene.transition,sfx:scene.sfx}))};
   await fs.writeFile(path.join(root,'meta.json'),JSON.stringify(meta,null,2)+'\n','utf8');
-  log('Motion explainer generated:',plan.length,'vector scenes; zero stock media; modules:',JSON.stringify(plan.map(x=>x.template)));
+  log('Motion explainer generated:',plannedEntries.length,'vector scenes; zero stock media; modules:',JSON.stringify(plannedEntries.map(x=>x.template)));
   return;
  }
 
@@ -649,8 +661,9 @@ const prompt='You are a cinematic documentary storyboard and media-routing direc
   });
  }catch(e){log('Text director offline fallback:',e.message);plan=offlinePlan(scenes,images).map((s,i)=>({...s,template:'documentary-footage',mediaPreference:resolveMediaPreference('',s),stockQuery:stockQuery('',s),stockVideoQuery:stockQuery('',s),imagePrompt:fallbackImagePrompt(s,videoContext),userImage:images[i%Math.max(1,images.length)]||null,data:{headline:s.headline}}));}
 
- const targetMediaScenes=plan.length,candidates=[],seen=new Set(),videoPreference=new Map();
-  for(const s of plan.entries().map(x=>x[1])){
+ const plannedEntries=normalizePlannedEntries(plan,'Documentary scene planner');
+ const targetMediaScenes=plannedEntries.length,candidates=[],seen=new Set(),videoPreference=new Map();
+  for(const s of plannedEntries){
    videoPreference.set(s.id,s.mediaPreference==='stock_video');
    if(s.mediaPreference!=='stock_video'){log('Media route',s.id,'ai_image: skip stock libraries');continue;}
    const query=stockQuery(s.stockQuery||s.stockVideoQuery,s),all=[];
@@ -679,12 +692,12 @@ const prompt='You are a cinematic documentary storyboard and media-routing direc
  let visionPass=0,visionReject=0,visionUnavailable=false;
  if(downloaded.length&&(geminiKey||key)){for(let i=0,b=0;i<downloaded.length;i+=8,b++){const group=downloaded.slice(i,i+8);try{const results=await qcBatch(group,b);for(const item of group){const result=results.find(r=>r.id===item.id);if(result&&result.hasLogoOrText===false&&Number(result.relevanceScore)>=7&&Number(result.qualityScore)>=7){approved.add(item.id);visionPass++;}else{rejected.add(item.id);visionReject++;log('Hard reject',item.id,result?.reason||'explicit QC rejection');}}}catch(e){visionUnavailable=true;log('Vision QC failed; fail-open for verified archive assets:',e.message);for(const item of group){approved.add(item.id);visionUnavailableIds.add(item.id);}}}}else if(downloaded.length){visionUnavailable=true;log('Vision QC unavailable; fail-open for verified archive assets.');for(const item of downloaded){approved.add(item.id);visionUnavailableIds.add(item.id);}}
  log('Vision QC counts: pass='+visionPass,'reject='+visionReject,'fail-open='+visionUnavailableIds.size);
- const missing=plan.filter(scene=>scene.mediaPreference==='ai_image'||!downloaded.some(item=>item.sceneId===scene.id&&approved.has(item.id)));
+ const missing=plannedEntries.filter(scene=>scene.mediaPreference==='ai_image'||!downloaded.some(item=>item.sceneId===scene.id&&approved.has(item.id)));
  if(missing.length){const generated=await generateCloudflareSceneImages(missing,'documentary',aspectRatio);for(const item of generated){downloaded.push(item);approved.add(item.id);}}else logCloudflareStats();
 
  let output=[];
- for(let i=0;i<plan.length;i++){
-  const s=plan[i];
+ for(let i=0;i<plannedEntries.length;i++){
+  const s=plannedEntries[i];
   const sceneApproved=downloaded.filter(x=>x.sceneId===s.id&&approved.has(x.id));
   const selected=sceneApproved.find(x=>x.candidate.kind===(videoPreference.get(s.id)?'video':'image'))||sceneApproved[0];
   if(!selected){

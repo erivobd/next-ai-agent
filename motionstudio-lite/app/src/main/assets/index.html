@@ -419,10 +419,10 @@
     <div id="exportModal" class="hidden absolute inset-0 z-40 bg-black/75 backdrop-blur-sm flex items-end justify-center">
       <div class="w-full bg-[#141418] border-t border-[#32323d] rounded-t-[28px] p-5 space-y-3">
         <div class="flex items-center justify-between">
-          <span class="text-sm font-bold text-white">Export Video (60fps)</span>
+          <span class="text-sm font-bold text-white">Export Video (30fps)</span>
           <button id="closeExportBtn" class="w-8 h-8 rounded-full bg-[#1d1d23] flex items-center justify-center"><i data-lucide="x" class="w-4 h-4"></i></button>
         </div>
-        <div class="text-xs text-[#9ca3af] flex justify-between"><span>কোয়ালিটি</span><span class="text-white font-semibold" id="expResText">1080P • 60fps • H.264</span></div>
+        <div class="text-xs text-[#9ca3af] flex justify-between"><span>কোয়ালিটি</span><span class="text-white font-semibold" id="expResText">1080P • 30fps • H.264</span></div>
         <div id="expBarWrap" class="hidden space-y-1.5">
           <div class="h-2.5 bg-[#08080a] rounded-full overflow-hidden"><div id="expBar" class="h-full bg-[#a5b4fc] transition-all duration-150" style="width:0%"></div></div>
           <div id="expText" class="text-[11px] font-mono text-[#67e8f9]">এনকোডিং হচ্ছে...</div>
@@ -1007,7 +1007,7 @@
     document.getElementById('undoBtn').addEventListener('click', () => { if (!state.history.length) return; state.redoStack.push(JSON.stringify(state.clips)); state.clips = JSON.parse(state.history.pop()); state.selectedClipId = state.clips[0]?.id || 1; renderAllEditor(); });
     document.getElementById('redoBtn').addEventListener('click', () => { if (!state.redoStack.length) return; state.history.push(JSON.stringify(state.clips)); state.clips = JSON.parse(state.redoStack.pop()); state.selectedClipId = state.clips[0]?.id || 1; renderAllEditor(); });
 
-    document.getElementById('openExportBtn').addEventListener('click', () => { document.getElementById('expResText').textContent = `${state.res} • 60fps • H.264`; document.getElementById('expBarWrap').classList.add('hidden'); document.getElementById('expBar').style.width = '0%'; document.getElementById('exportModal').classList.remove('hidden'); });
+    document.getElementById('openExportBtn').addEventListener('click', () => { document.getElementById('expResText').textContent = `${state.res} • 30fps • H.264`; document.getElementById('expBarWrap').classList.add('hidden'); document.getElementById('expBar').style.width = '0%'; document.getElementById('exportModal').classList.remove('hidden'); });
     document.getElementById('closeExportBtn').addEventListener('click', () => document.getElementById('exportModal').classList.add('hidden'));
     document.getElementById('startExportBtn').addEventListener('click', () => {
       if (window.MotionLiteEngine) window.MotionLiteEngine.startExport();

@@ -427,7 +427,7 @@
           <div class="h-2.5 bg-[#08080a] rounded-full overflow-hidden"><div id="expBar" class="h-full bg-[#a5b4fc] transition-all duration-150" style="width:0%"></div></div>
           <div id="expText" class="text-[11px] font-mono text-[#67e8f9]">এনকোডিং হচ্ছে...</div>
         </div>
-        <button id="startExportBtn" class="w-full py-3 rounded-full bg-white text-[#08080a] font-bold text-xs">গ্যালারিতে সেভ করো (ডেমো)</button>
+        <button id="startExportBtn" class="w-full py-3 rounded-full bg-white text-[#08080a] font-bold text-xs">গ্যালারিতে MP4 সেভ করো</button>
       </div>
     </div>
 
@@ -566,18 +566,15 @@
       nextId: 7
     };
 
-    try {
-      const s = localStorage.getItem('ms_dark_m3_keys');
-      if (s) {
-        const m = JSON.parse(s);
-        state.apiKeys.forEach(k => { if (m[k.id]) k.val = m[k.id]; });
-      }
-    } catch (_) {}
-
+    // API secrets are stored only in Android private SharedPreferences.
+    state.apiKeys.forEach(k => {
+      try { k.val = window.MotionLiteNative ? window.MotionLiteNative.getKey(k.id) : ''; } catch (_) { k.val = ''; }
+    });
     const saveKeys = () => {
-      const m = {};
-      state.apiKeys.forEach(k => { if (k.val.trim()) m[k.id] = k.val.trim(); });
-      try { localStorage.setItem('ms_dark_m3_keys', JSON.stringify(m)); } catch (_) {}
+      state.apiKeys.forEach(k => {
+        try { if (window.MotionLiteNative) window.MotionLiteNative.saveKey(k.id, k.val.trim()); } catch (_) {}
+      });
+      try { localStorage.removeItem('ms_dark_m3_keys'); } catch (_) {}
     };
 
     const scrollEl = document.getElementById('timelineScroll');
@@ -679,9 +676,7 @@
     document.getElementById('pickSrtBtn').addEventListener('click', () => document.getElementById('srtFileInput').click());
     document.getElementById('srtFileInput').addEventListener('change', e => { if (e.target.files?.[0]) document.getElementById('srtFileName').textContent = e.target.files[0].name; });
     document.getElementById('startAutoEditBtn').addEventListener('click', () => {
-      if (state.inputMode === 'text' && !document.getElementById('directScriptInput').value.trim()) { toast('আগে বাংলা টেক্সট পেস্ট করো বা SRT ফাইল দাও'); return; }
-      openEditor(`নতুন ${state.studioMode} প্রজেক্ট`);
-      toast('অটো-এডিট সম্পন্ন — এখন টাইমলাইনে এডিট করো!');
+      if (window.MotionLiteEngine) window.MotionLiteEngine.startAutoEdit();
     });
 
     // Projects List
@@ -780,7 +775,11 @@
       document.getElementById('apiErrorPopup').classList.add('hidden');
       toast(`${t.label} আপডেট হয়েছে ✓`);
     });
-    document.getElementById('resetAllKeysBtn').addEventListener('click', () => { state.apiKeys.forEach(k => k.val = ''); saveKeys(); renderSettingsApiKeys(); toast('সব API কি রিসেট হয়েছে'); });
+    document.getElementById('resetAllKeysBtn').addEventListener('click', () => {
+      state.apiKeys.forEach(k => k.val = '');
+      try { if (window.MotionLiteNative) window.MotionLiteNative.deleteAllKeys(); } catch (_) {}
+      saveKeys(); renderSettingsApiKeys(); toast('সব API কি রিসেট হয়েছে');
+    });
 
     // Editor logic (60fps rAF + Drag Trim + Add Menu)
     function renderPreview() {
@@ -1004,8 +1003,7 @@
     document.getElementById('openExportBtn').addEventListener('click', () => { document.getElementById('expResText').textContent = `${state.res} • 60fps • H.264`; document.getElementById('expBarWrap').classList.add('hidden'); document.getElementById('expBar').style.width = '0%'; document.getElementById('exportModal').classList.remove('hidden'); });
     document.getElementById('closeExportBtn').addEventListener('click', () => document.getElementById('exportModal').classList.add('hidden'));
     document.getElementById('startExportBtn').addEventListener('click', () => {
-      document.getElementById('expBarWrap').classList.remove('hidden'); let p = 0;
-      const t = setInterval(() => { p += 25; document.getElementById('expBar').style.width = p + '%'; document.getElementById('expText').textContent = p < 100 ? `Media3 60fps এনকোডিং... ${p}%` : '✓ সম্পন্ন! (ডেমো)'; if (p >= 100) { clearInterval(t); toast('MP4 এক্সপোর্ট সম্পন্ন'); } }, 200);
+      if (window.MotionLiteEngine) window.MotionLiteEngine.startExport();
     });
 
     // Init on the sleek 18341.jpg-inspired Home screen!
@@ -1015,5 +1013,6 @@
     renderSettingsApiKeys();
     switchMainTab('home');
   </script>
+  <script src="engine.js"></script>
 </body>
 </html>

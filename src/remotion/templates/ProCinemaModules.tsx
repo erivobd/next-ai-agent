@@ -6,6 +6,7 @@ const s = (v: unknown, d = ''): string => typeof v === 'string' || typeof v === 
 const arr = <T,>(v: unknown): T[] => Array.isArray(v) ? v as T[] : [];
 const imgSrc = (value: unknown): string => { const raw=s(value); if (!raw || /^(https?:|data:|blob:)/i.test(raw)) return raw; return staticFile(raw.replace(/^media\//i,'job-media/').replace(/^\/+/,'')); };
 const ease = Easing.bezier(0.22, 1, 0.36, 1);
+const graphemes = (value: string): string[] => Array.from(new Intl.Segmenter('bn', { granularity: 'grapheme' }).segment(value), part => part.segment);
 const font: React.CSSProperties = { fontFamily: '"Hind Siliguri", "Noto Sans Bengali", sans-serif', color: '#f7f1e5', overflow: 'hidden' };
 const full: React.CSSProperties = { width: '100%', height: '100%', objectFit: 'cover' };
 const reveal = (frame: number, fps: number, delay = 0) => spring({ frame: Math.max(0, frame-delay), fps, config: { damping: 20, stiffness: 90, mass: .8 } });
@@ -13,7 +14,7 @@ const reveal = (frame: number, fps: number, delay = 0) => spring({ frame: Math.m
 const Newspaper: React.FC<{data:Data}> = ({data}) => {
  const f=useCurrentFrame(), c=useVideoConfig(), p=reveal(f,c.fps,3);
  const headline=s(data.headline,s(data.title,'নথির ভেতরে লুকানো তথ্য'));
- const visibleHeadline=headline.slice(0,Math.min(headline.length,Math.floor(Math.max(0,f-4)/(Math.max(1,c.fps*1.8/Math.max(1,headline.length))))));
+ const headlineGraphemes=graphemes(headline),visibleCount=Math.min(headlineGraphemes.length,Math.floor(Math.max(0,f-4)/(Math.max(1,c.fps*1.8/Math.max(1,headlineGraphemes.length))))),visibleHeadline=headlineGraphemes.slice(0,visibleCount).join('');
  const sweep=interpolate(f,[c.fps*.35,c.fps*2.1],[-15,112],{extrapolateLeft:'clamp',extrapolateRight:'clamp',easing:ease});
  const excerpt=s(data.highlightText,s(data.excerpt,s(data.sub,'একটি পুরোনো নথি নতুন প্রশ্নের জন্ম দেয়।')));
  return <AbsoluteFill style={{...font,background:'radial-gradient(ellipse,#34404a,#101820 72%)',justifyContent:'center',alignItems:'center',padding:'8%'}}>
@@ -112,8 +113,8 @@ const SplitThree: React.FC<{data:Data}> = ({data}) => {
 const TypewriterCard: React.FC<{data:Data}> = ({data}) => {
  const frame=useCurrentFrame(),{fps}=useVideoConfig();
  const headline=s(data.headline,s(data.title,'ঘটনার অজানা দিক'));
- const chars=Math.min(headline.length,Math.floor(Math.max(0,frame-5)/(Math.max(1,fps*2.1/Math.max(1,headline.length)))));
- const shown=headline.slice(0,chars),done=chars>=headline.length;
+ const headlineGraphemes=graphemes(headline),chars=Math.min(headlineGraphemes.length,Math.floor(Math.max(0,frame-5)/(Math.max(1,fps*2.1/Math.max(1,headlineGraphemes.length)))));
+ const shown=headlineGraphemes.slice(0,chars).join(''),done=chars>=headlineGraphemes.length;
  const sweep=interpolate(frame,[fps*2.15,fps*2.8],[0,100],{extrapolateLeft:'clamp',extrapolateRight:'clamp',easing:ease});
  const crimson=s(data.tone)==='crimson';
  return <AbsoluteFill style={{...font,background:'radial-gradient(ellipse at 50% 45%,#26313a,#0c1117 78%)',justifyContent:'center',alignItems:'center',padding:'8%'}}>

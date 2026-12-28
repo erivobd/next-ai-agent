@@ -3,6 +3,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 export const USER_AGENT='MotionStudio/3.0 (https://github.com/erivobd/next-ai-agent; contact@erivobd.com)';
 const BLOCKED=/\b(logo|icon|watermark|promo|commercial|interview|talk[\s-]?show|title[\s-]?card)\b/i,sleep=ms=>new Promise(r=>setTimeout(r,ms)),metrics=new Map();
+const MUSIC_STUDIO_NEGATIVE=/\b(?:music|midi|piano|synth|synthesizer|audio\s+mixer|recording\s+studio|producer|dj|guitar|microphone|concert|podcast|headphones)\b/i;
 function record(q,s,raw,accepted){const m=metrics.get(q)||{};m[s]={accepted,rejected:Math.max(0,raw-accepted)};metrics.set(q,m);}
 function cleanTitle(v){return String(v||'').replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim();}
 const PANORAMA=/\b(?:360|equirectangular|panorama|pano|vr|spherical|projection)\b/i;
@@ -11,6 +12,7 @@ let activeGlobalTopic='';
 function eligible(c,globalTopic=activeGlobalTopic){
  const text=[c.title,c.description,c.url,(c.tags||[]).join(' ')].join(' ');
  const warTopic=/(?:world\s+war\s*(?:ii|2|two)|wwii|দ্বিতীয়\s+বিশ্বযুদ্ধ|দ্বিতীয়\s+বিশ্বযুদ্ধ)/i.test(globalTopic);
+ const explicitMusic=MUSIC_STUDIO_NEGATIVE.test(String(globalTopic||''));
  const width=Number(c.width||0),height=Number(c.height||0),ratio=width/Math.max(1,height);
  return (explicitMusic||!MUSIC_STUDIO_NEGATIVE.test(text))&&!BLOCKED.test(cleanTitle(c.title))&&!BLOCKED.test((c.tags||[]).join(' '))&&!PANORAMA.test(text)&&!(WAR_TERMS.test(text)&&!warTopic)&&width>=640&&height>=360&&ratio<=2.3&&ratio>=0.45&&!/\.svg(?:$|\?)/i.test(c.url||'')&&/^https:\/\//i.test(c.url||'')&&(c.kind!=='image'||/\.(?:jpe?g|png|webp)(?:$|\?)/i.test(c.url||''));
 }

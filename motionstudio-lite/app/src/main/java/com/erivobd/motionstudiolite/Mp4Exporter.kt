@@ -89,11 +89,14 @@ class Mp4Exporter(private val context: Context) {
                 setInteger(MediaFormat.KEY_FRAME_RATE, fps)
                 setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 2)
             }
-            codec = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
-            codec.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
-            input = codec.createInputSurface()
-            codec.start()
-            muxer = MediaMuxer(temp.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+            val encoder = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC)
+            codec = encoder
+            encoder.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+            val inputSurface = encoder.createInputSurface()
+            input = inputSurface
+            encoder.start()
+            val mediaMuxer = MediaMuxer(temp.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+            muxer = mediaMuxer
             val info = MediaCodec.BufferInfo()
             var eos = false
             for (i in 0 until frames) {
@@ -108,37 +111,37 @@ class Mp4Exporter(private val context: Context) {
                     val prevSrc = prev.json.optString("mediaUrl", prev.json.optString("imageDataUrlOrPath", ""))
                     cache[prevSrc] ?: fallback(width, height).also { cache[prevSrc] = it }
                 } else null
-                val canvas = try { input.lockHardwareCanvas() } catch (_: Exception) { input.lockCanvas(null) }
+                val canvas = try { inputSurface.lockHardwareCanvas() } catch (_: Exception) { inputSurface.lockCanvas(null) }
                 try { drawScene(canvas, bitmap, previousBitmap, width, height, clip, (sec - clip.start).coerceAtLeast(0.0), clip.end - clip.start) }
-                finally { input.unlockCanvasAndPost(canvas) }
-                drain(codec, muxer, info) { track ->
-                    if (!muxStarted) { videoTrack = track; muxer.start(); muxStarted = true }
+                finally { inputSurface.unlockCanvasAndPost(canvas) }
+                drain(encoder, mediaMuxer, info) { track ->
+                    if (!muxStarted) { videoTrack = track; mediaMuxer.start(); muxStarted = true }
                 }
                 if (i % 15 == 0 || i == frames - 1) progress(20 + (i + 1) * 72 / frames, "হার্ডওয়্যার এনকোডিং")
             }
-            codec.signalEndOfInputStream()
+            encoder.signalEndOfInputStream()
             while (!eos) {
                 checkCancel()
-                when (val index = codec.dequeueOutputBuffer(info, 10_000)) {
+                when (val index = encoder.dequeueOutputBuffer(info, 10_000)) {
                     MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
                         check(!muxStarted) { "Encoder format পরিবর্তন হয়েছে" }
-                        videoTrack = muxer.addTrack(codec.outputFormat); muxer.start(); muxStarted = true
+                        videoTrack = mediaMuxer.addTrack(encoder.outputFormat); mediaMuxer.start(); muxStarted = true
                     }
                     MediaCodec.INFO_TRY_AGAIN_LATER -> Unit
                     else -> if (index >= 0) {
-                        val out = codec.getOutputBuffer(index)
+                        val out = encoder.getOutputBuffer(index)
                         if (out != null && info.size > 0 && muxStarted && info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG == 0) {
-                            out.position(info.offset); out.limit(info.offset + info.size); muxer.writeSampleData(videoTrack, out, info)
+                            out.position(info.offset); out.limit(info.offset + info.size); mediaMuxer.writeSampleData(videoTrack, out, info)
                         }
                         eos = info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0
-                        codec.releaseOutputBuffer(index, false)
+                        encoder.releaseOutputBuffer(index, false)
                     }
                 }
             }
-            if (muxStarted) muxer.stop()
-            muxer.release(); muxer = null
-            codec.stop(); codec.release(); codec = null
-            input.release(); input = null
+            if (muxStarted) mediaMuxer.stop()
+            mediaMuxer.release(); muxer = null
+            encoder.stop(); encoder.release(); codec = null
+            inputSurface.release(); input = null
             progress(94, "অডিও ও ফাইল প্রস্তুত হচ্ছে")
             val audio = if (job.optString("audioUri").isNotBlank()) job.optString("audioUri") else job.optString("audioBase64")
             val audioPath = when {

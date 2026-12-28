@@ -48,6 +48,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           if gh release view lite-latest >/dev/null 2>&1; then
+            while IFS= read -r asset; do
+              [ -n "$asset" ] && gh release delete-asset lite-latest "$asset" --yes || true
+            done < <(gh release view lite-latest --json assets --jq '.assets[].name')
             gh release upload lite-latest motionstudio-lite-v2.0.0.apk --clobber
           else
             gh release create lite-latest motionstudio-lite-v2.0.0.apk \

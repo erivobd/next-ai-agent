@@ -406,28 +406,58 @@
     finally { btn.disabled = false; btn.innerHTML = '<i data-lucide="sparkles" class="w-4 h-4"></i>অটো-এডিট তৈরি করো'; if (window.lucide) lucide.createIcons(); }
   }
 
+  let nativeExportActive = false;
+  function setExportProgress(pct, label) {
+    const bar = document.getElementById("expBar");
+    const text = document.getElementById("expText");
+    if (!bar || !text) return;
+    bar.style.width = Math.max(0, Math.min(100, Number(pct) || 0)) + "%";
+    text.textContent = String(label || "এক্সপোর্ট হচ্ছে…");
+  }
+  window.__onExportProgress = (pct, label) => setExportProgress(pct, label + " · " + pct + "%");
+  window.__onExportDone = (name, savedPath) => {
+    nativeExportActive = false;
+    setExportProgress(100, "✓ Gallery-তে সেভ হয়েছে: " + (name || "MP4"));
+    toast("🎉 MP4 সফলভাবে গ্যালারিতে সেভ হয়েছে");
+  };
+  window.__onExportError = err => {
+    nativeExportActive = false;
+    setExportProgress(0, "✕ " + (err || "Export ব্যর্থ হয়েছে"));
+    toast("Export ব্যর্থ: " + (err || "আবার চেষ্টা করো"));
+  };
   window.__motionLiteExportProgress = raw => {
-    const p = JSON.parse(raw);
-    document.getElementById("expBar").style.width = Math.max(0, Math.min(100, p.percent || 0)) + "%";
-    document.getElementById("expText").textContent = p.done ? (p.error ? "✕ " + p.error : "✓ Gallery-তে সেভ হয়েছে: " + p.savedName) : (p.stage || "Encoding") + " " + (p.percent || 0) + "%";
-    if (p.done && !p.error) toast("MP4 Gallery-তে সেভ হয়েছে");
-    if (p.error) toast("Export ব্যর্থ: " + p.error);
+    try {
+      const p = JSON.parse(raw);
+      if (p.done && p.error) window.__onExportError(p.error);
+      else if (p.done) window.__onExportDone(p.savedName || "MP4", "");
+      else window.__onExportProgress(p.percent || 0, p.stage || "Export হচ্ছে");
+    } catch (_) {}
   };
 
   function startExport() {
-    if (!native()) { toast("Native MP4 exporter পাওয়া যায়নি"); return; }
+    if (!native() || typeof native().exportProjectNative !== "function") { toast("নতুন Native MP4 exporter পাওয়া যায়নি"); return; }
     const title = document.getElementById("editorTitle").textContent || "MotionStudio Lite";
     const width = state.aspect === "9:16" ? 720 : (state.res === "2K" ? 1920 : state.res === "720P" ? 1280 : 1920);
     const height = state.aspect === "9:16" ? 1280 : (state.res === "2K" ? 1080 : state.res === "720P" ? 720 : 1080);
-    const clips = state.clips.map(c => ({
-      duration: c.duration, headline: c.headline || "", headlineColor: c.color === "gold" ? "#FFD166" : c.color === "crimson" ? "#FFFFFF" : "#FFFFFF",
-      subtitle: c.sub || "", bgStartHex: "#111827", bgEndHex: "#28243b",
-      imageDataUrlOrPath: c.mediaUrl || "", mediaKind: c.mediaKind || "", zoom: c.zoom || 100, panX: c.panX || 0
-    }));
+    let cursor = 0;
+    const clips = state.clips.map(c => {
+      const duration = Math.max(0.1, Number(c.duration) || 5);
+      const clip = {
+        startSec: cursor, endSec: cursor + duration, mediaUrl: c.mediaUrl || c.imageDataUrlOrPath || "",
+        headline: c.headline || "", subline: c.sub || c.subtitle || "",
+        style: c.style || c.filter || "documentary",
+        headlineColor: c.color === "gold" ? "#FFD166" : "#FFFFFF"
+      };
+      cursor += duration;
+      return clip;
+    });
+    const manifest = { width, height, fps: 30, durationSec: cursor, title, clips };
+    if (window.__motionLiteAudioUri) manifest.audioUri = window.__motionLiteAudioUri;
+    if (window.__motionLiteAudioBase64) manifest.audioBase64 = window.__motionLiteAudioBase64;
     document.getElementById("expBarWrap").classList.remove("hidden");
-    document.getElementById("expBar").style.width = "0%";
-    document.getElementById("expText").textContent = "Native H.264 encoding শুরু হচ্ছে…";
-    native().exportMp4(JSON.stringify({ title, width, height, fps: 30, clips }));
+    setExportProgress(0, "মিডিয়া প্রস্তুত হচ্ছে…");
+    nativeExportActive = true;
+    native().exportProjectNative(JSON.stringify(manifest));
   }
 
   function patchKeyPersistence() {
@@ -463,6 +493,13 @@
   function bindAutoEditAndExport() {
     document.getElementById("startAutoEditBtn").addEventListener("click", e => { e.stopImmediatePropagation(); startAutoEdit(); }, true);
     document.getElementById("startExportBtn").addEventListener("click", e => { e.stopImmediatePropagation(); startExport(); }, true);
+    document.getElementById("closeExportBtn").addEventListener("click", () => {
+      if (nativeExportActive && native() && typeof native().cancelExport === "function") {
+        native().cancelExport();
+        nativeExportActive = false;
+        setExportProgress(0, "Export বাতিল করা হয়েছে");
+      }
+    }, true);
     document.querySelectorAll(".set-k-save").forEach(() => {});
     const originalSave = window.saveKeys;
   }

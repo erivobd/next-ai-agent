@@ -197,7 +197,7 @@ function normalizeScenes(durationSec) {
   scenes.sort((a,b)=>a.start-b.start);
   const metaScenes=Array.isArray(metaConfig.scenes)?metaConfig.scenes:Object.entries(metaConfig.scenes||{}).map(([id,value])=>({id,...(value&&typeof value==='object'?value:{})}));
   const metaById=new Map(metaScenes.map(scene=>[String(scene.id||scene.sceneId||''),scene]));
-  return scenes.map((scene,index)=>{const meta=metaById.get(String(scene.id))||{};const sourceData=meta.data&&typeof meta.data==='object'?meta.data:{};const transition=String(meta.transition||sourceData.transition||((index-1)%3));const sfx=String(meta.sfx||sourceData.sfx||'');const data={...sourceData,transition,sfx};const lockedEnd=Number(meta.end??scene.end);return {...scene,templateId:String(meta.template||meta.templateId||scene.templateId||''),title:String(meta.title||data.headline||data.title||''),data,transition,sfx,end:metaConfig.srtCueLocked&&Number.isFinite(lockedEnd)?lockedEnd:(index<scenes.length-1?scenes[index+1].start:durationSec)};});
+  return scenes.map((scene,index)=>{const meta=metaById.get(String(scene.id))||{};const sourceData=meta.data&&typeof meta.data==='object'?meta.data:{};const transition=String(meta.transition||sourceData.transition||((index-1)%3));const sfx=String(meta.sfx||sourceData.sfx||'');const data={...sourceData,transition,sfx};const lockedEnd=Number(meta.end??scene.end);return {...scene,templateId:String(meta.template||meta.templateId||scene.templateId||''),title:String(meta.title||data.headline||data.title||''),data,transition,sfx,startFrom:Math.max(0,Math.min(120,Number(meta.startFrom)||0)),end:metaConfig.srtCueLocked&&Number.isFinite(lockedEnd)?lockedEnd:(index<scenes.length-1?scenes[index+1].start:durationSec)};});
 }
 function prepareProject() {
   const audioFile=findNamedFile(projectRoot,name=>/^audio\./i.test(name));
@@ -227,7 +227,7 @@ function prepareProject() {
     const relative=path.relative(mediaDir,source).split(path.sep).join('/');
     const ext=path.extname(source).toLowerCase();
     const isVideo=['.mp4','.webm','.ogv','.mov'].includes(ext);
-    mediaManifest[scene.id]={type:isVideo?'video':'image',file:'job-media/'+relative,startFrom:isVideo?Math.max(0,Math.min(120,Number(meta.startFrom)||0)):0};
+    mediaManifest[scene.id]={type:isVideo?'video':'image',file:'job-media/'+relative,startFrom:isVideo?Math.max(0,Math.min(120,Number(scene.startFrom)||0)):0};
   }
   for(const source of mediaFiles) {
     const ext=path.extname(source).toLowerCase();

@@ -238,10 +238,11 @@ jobs:
           fc-cache -f
       - name: Render assigned frame shard
         env:
+          CHUNK_INDEX: ${{ matrix.shard.index }}
           START_FRAME: ${{ matrix.shard.startFrame }}
           END_FRAME: ${{ matrix.shard.endFrame }}
           PADDED: ${{ matrix.shard.padded }}
-        run: node scripts/render-job.mjs --mode=chunk --job "${{ inputs.job_id }}" --start-frame "$START_FRAME" --end-frame "$END_FRAME" --output "chunk-$PADDED.mp4"
+        run: node scripts/render-job.mjs --mode=chunk --job "${{ inputs.job_id }}" --chunk-index "$CHUNK_INDEX" --start-frame "$START_FRAME" --end-frame "$END_FRAME" --output "chunk-$PADDED.mp4"
       - name: Upload rendered chunk
         uses: actions/upload-artifact@v4
         with:

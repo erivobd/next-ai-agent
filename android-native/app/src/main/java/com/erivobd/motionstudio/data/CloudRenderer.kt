@@ -282,8 +282,8 @@ object CloudRenderer {
         val zipUrl = uploaded.optString("browser_download_url")
         if (assetId <= 0L || zipUrl.isBlank()) throw IllegalStateException("আপলোডের ZIP asset তথ্য পাওয়া যায়নি")
         onStatus("কিউতে আছে...")
-        val dispatchStartedMs = System.currentTimeMillis()
-        runCatching { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putLong(ACTIVE_DISPATCH_STARTED, dispatchStartedMs).apply() }
+        val dispatchTimeMs = System.currentTimeMillis()
+        runCatching { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putLong(ACTIVE_DISPATCH_STARTED, dispatchTimeMs).apply() }
         withNetworkRetry {
             val dispatch = connection("$API/actions/workflows/render-video.yml/dispatches", "POST")
             try {
@@ -303,8 +303,8 @@ object CloudRenderer {
                 }
             } finally { dispatch.disconnect() }
         }
-        saveActiveJob(context, jobId, jobStartedAt, dispatchStartedMs)
-        RenderQueueJob(jobId, assetId, zipUrl, outputName, dispatchStartedMs)
+        saveActiveJob(context, jobId, jobStartedAt, dispatchTimeMs)
+        RenderQueueJob(jobId, assetId, zipUrl, outputName, dispatchTimeMs)
     }
 
     suspend fun resolveDirectStreamUrl(video: RenderedVideo): String = withContext(Dispatchers.IO) {
@@ -370,6 +370,31 @@ object CloudRenderer {
         SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }.parse(iso)?.time ?: 0L
     }.getOrDefault(0L)
 
+    private suspend fun findPublishedJobVideo(jobId: String, expectedOutputName: String, dispatchTimeMs: Long): RenderedVideo? = withContext(Dispatchers.IO) {
+        withNetworkRetry {
+            val c = connection("$API/releases/tags/renders-latest", "GET")
+            try {
+                if (c.responseCode !in 200..299) throw IOException("MP4 release lookup HTTP ${c.responseCode}")
+                val assets = JSONObject(responseBody(c)).optJSONArray("assets") ?: return@withNetworkRetry null
+                val acceptedNames = setOf(expectedOutputName.lowercase(Locale.ROOT), "$jobId.mp4".lowercase(Locale.ROOT))
+                for (i in 0 until assets.length()) {
+                    val asset = assets.optJSONObject(i) ?: continue
+                    val name = asset.optString("name")
+                    if (name.lowercase(Locale.ROOT) in acceptedNames &&
+                        parseIsoUtcToMillis(asset.optString("updated_at")) >= dispatchTimeMs - 15_000L &&
+                        asset.optLong("id") > 0L &&
+                        asset.optString("browser_download_url").startsWith("https://")) {
+                        return@withNetworkRetry RenderedVideo(
+                            asset.optLong("id"), name, asset.optLong("size"),
+                            asset.optString("browser_download_url"), asset.optString("updated_at")
+                        )
+                    }
+                }
+                null
+            } finally { c.disconnect() }
+        }
+    }
+
     suspend fun pollRenderJob(
         context: Context,
         jobId: String,
@@ -389,12 +414,13 @@ object CloudRenderer {
         var lastStatus = ""
         while (System.currentTimeMillis() < deadline) {
             try {
-                val assets = fetchRenderedVideos()
                 val expectedName = expectedOutputName ?: "$jobId.mp4"
-                val fresh = assets.firstOrNull { it.assetId > 0L && it.name.equals(expectedName, true) && parseIsoUtcToMillis(it.updatedAt) > dispatchStartedMs }
-                if (fresh != null) {
-                    clearActiveJob(context); onStatus("সম্পন্ন!"); onProgress(100, "রেন্ডার সম্পন্ন")
-                    return@withContext fresh
+                val published = findPublishedJobVideo(jobId, expectedName, dispatchStartedMs)
+                if (published != null) {
+                    clearActiveJob(context)
+                    onStatus("সম্পন্ন!")
+                    onProgress(100, "রেন্ডার সম্পন্ন")
+                    return@withContext published
                 }
                 if (matchedRunId == 0L) {
                     val rc = connection("$API/actions/workflows/render-video.yml/runs?per_page=5", "GET")
@@ -404,8 +430,12 @@ object CloudRenderer {
                     } finally { rc.disconnect() }
                     if (runs != null) for (i in 0 until runs.length()) {
                         val run = runs.optJSONObject(i) ?: continue
-                        if (parseIsoUtcToMillis(run.optString("created_at")) >= dispatchStartedMs - 20_000L) {
-                            matchedRunId = run.optLong("id"); break
+                        val createdAtMs = parseIsoUtcToMillis(run.optString("created_at"))
+                        val runIdentity = run.optString("display_title") + " " + run.optString("name")
+                        if (createdAtMs >= dispatchStartedMs - 15_000L &&
+                            runIdentity.contains(jobId, ignoreCase = true)) {
+                            matchedRunId = run.optLong("id")
+                            if (matchedRunId > 0L) break
                         }
                     }
                     if (matchedRunId == 0L) { lastPercent = maxOf(lastPercent, 15); onProgress(lastPercent, "GitHub কিউ"); onStatus("কিউতে যুক্ত হচ্ছে..."); delay(4_000); continue }
@@ -467,6 +497,14 @@ object CloudRenderer {
                     break
                 }
                 if (failedDetail.isNotBlank() || (runStatus == "completed" && conclusion != "success")) {
+                    val alreadyPublished = findPublishedJobVideo(jobId, expectedName, dispatchStartedMs)
+                    if (alreadyPublished != null) {
+                        clearActiveJob(context)
+                        lastPercent = 100
+                        onStatus("সম্পন্ন!")
+                        onProgress(100, "রেন্ডার সম্পন্ন")
+                        return@withContext alreadyPublished
+                    }
                     val detail = failedDetail.ifBlank { "GitHub Actions conclusion: " + conclusion + " (run #" + matchedRunId + ")" }
                     clearActiveJob(context)
                     val safeDetail = detail.replace(token(), "[REDACTED]")
@@ -552,7 +590,8 @@ object CloudRenderer {
     suspend fun cancelActiveRender(context: Context): Boolean = withContext(Dispatchers.IO) {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val dispatchStartedMs = prefs.getLong(ACTIVE_DISPATCH_STARTED, 0L)
-        if (dispatchStartedMs <= 0L) return@withContext false
+        val activeJobId = prefs.getString(ACTIVE_JOB_ID, null).orEmpty()
+        if (dispatchStartedMs <= 0L || activeJobId.isBlank()) return@withContext false
         val runsConnection = connection("$API/actions/workflows/render-video.yml/runs?per_page=10", "GET")
         val runId = try {
             if (runsConnection.responseCode !in 200..299) throw IOException("Workflow runs HTTP ${runsConnection.responseCode}")
@@ -560,9 +599,11 @@ object CloudRenderer {
             var found = 0L
             if (runs != null) for (i in 0 until runs.length()) {
                 val run = runs.optJSONObject(i) ?: continue
-                if (parseIsoUtcToMillis(run.optString("created_at")) >= dispatchStartedMs - 20_000L) {
+                val runIdentity = run.optString("display_title") + " " + run.optString("name")
+                if (parseIsoUtcToMillis(run.optString("created_at")) >= dispatchStartedMs - 15_000L &&
+                    runIdentity.contains(activeJobId, ignoreCase = true)) {
                     found = run.optLong("id")
-                    break
+                    if (found > 0L) break
                 }
             }
             found

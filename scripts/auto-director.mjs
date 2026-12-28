@@ -221,7 +221,7 @@ function makeHeadline(){return '';}
 
 const EXPLAINER_TEMPLATES=['explainer-hero','explainer-checklist','explainer-comparison-bars','explainer-hub-spoke','explainer-layers','explainer-gauge','explainer-reviews','explainer-versus','explainer-reject','explainer-trophy'];
 function explainerHeadline(value, transcript){const h=String(value||'').replace(/\uFFFD/g,'').replace(/\s+/g,' ').trim();return validBengaliHeadline(h,2,4)?h:'';}
-function offlineExplainerTemplate(function offlineExplainerTemplate(transcript,index,previous){
+function offlineExplainerTemplate(transcript,index,previous){
  const t=String(transcript||'').toLowerCase();
  const rules=[
   ['explainer-reject',/(ভুল|মিথ্যা|ভুয়া|ভ্রান্ত|গুজব|প্রমাণিত নয়|সত্য নয়|false|myth|debunk)/i],
@@ -373,12 +373,12 @@ function crimsonFallbackTemplate(source){
  return 'crimson-chapter-card';
 }
 function crimsonHook(value){const h=String(value||'').replace(/\uFFFD/g,'').replace(/\s+/g,' ').trim();return validBengaliHeadline(h,2,4)?h:'';}
-async function planCrimsonScenes(async function planCrimsonScenes(scenes,images){
+async function planCrimsonScenes(scenes,images){
  const compact=scenes.map(s=>({id:s.id,start:s.start,end:s.end,text:s.transcript}));
  const videoContext=scenes.map(s=>s.transcript).join(' ').replace(/\s+/g,' ').trim();
  let rows=[];
  try{
-Crimson prompt start;
+const prompt='Create a high-retention crimson investigative edit plan. The ENTIRE VIDEO TRANSCRIPT defines the topic and must ground every scene. Return JSON scenes with id, layout, template, headline, title, archiveQuery, imagePrompt, items, labels, data and userImage. Alternate footage/card by index. Every headline and title must be a complete self-contained Bengali punchline of exactly 2-4 words, never a truncated SRT fragment and never ending with hanging words such as থেকে, এর, করে, দিয়েছিল; return empty if invalid, never slice transcript. Every footage scene needs a topic-specific 2-3 word English archiveQuery and a rich literal English imagePrompt tied to that scene and full topic. Interpret Bengali references in context (Apollo 11 শান্ত সমুদ্র means Sea of Tranquility lunar surface, not an ocean). Never generic/unrelated queries. If archiveQuery uncertain, return empty and let Cloudflare use imagePrompt. Never invent facts. Full video transcript: '+videoContext+'. Scene beats: '+JSON.stringify(compact)+'. User images: '+JSON.stringify(images);
   const answer=parseJson(await router([{role:'system',content:'Return strict JSON only. Do not invent factual content. Bengali must be valid UTF-8.'},{role:'user',content:prompt}],false,'crimson-investigative-storyboard'));
   rows=Array.isArray(answer)?answer:answer.scenes;
   if(!Array.isArray(rows))throw new Error('No crimson scene array returned');
@@ -541,7 +541,7 @@ async function main(){
   const compact=scenes.map(s=>({id:s.id,start:s.start,end:s.end,text:s.transcript}));
   const videoContext=scenes.map(s=>s.transcript).join(' ').replace(/\s+/g,' ').trim();
   currentVideoContext=videoContext;
-Documentary prompt start;
+const prompt='You are a strict documentary footage editor. The ENTIRE VIDEO TRANSCRIPT defines the overall topic and must guide every scene. Return JSON scenes with id, headline, subtitle, kicker, archiveQuery, imagePrompt and userImage. Headline must be a complete self-contained Bengali punchline of exactly 2-4 words, not a raw/truncated SRT slice and never end in hanging words such as থেকে, এর, করে, দিয়েছিল. If no valid headline, return empty. Each scene needs a topic-specific 2-3 word English archiveQuery and rich literal English imagePrompt grounded in this scene and full topic. Interpret Bengali place names in context (Apollo 11 শান্ত সমুদ্র = Sea of Tranquility lunar surface, not ocean). Never generic or unrelated fallback queries. If no archiveQuery, leave empty and use Cloudflare imagePrompt. Full video transcript: '+videoContext+'. Scene beats: '+JSON.stringify(compact)+'. User images: '+JSON.stringify(images);
   const answer=parseJson(await router([{role:'system',content:'Return valid JSON only. All Bengali text must be UTF-8 Bengali script.'},{role:'user',content:prompt}],false,'scene-planning'));
   const rows=Array.isArray(answer)?answer:answer.scenes;
   if(!Array.isArray(rows))throw new Error('No scenes array');

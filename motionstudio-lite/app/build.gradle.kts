@@ -1,4 +1,5 @@
 import java.util.Base64
+import java.io.File
 
 plugins {
     id("com.android.application")
@@ -22,7 +23,7 @@ android {
                 !configuredPath.isNullOrBlank() -> configuredPath
                 !encodedStore.isNullOrBlank() -> {
                     val decoded = File(System.getProperty("java.io.tmpdir"), "motionstudio-lite-release.keystore")
-                    decoded.writeBytes(Base64.getDecoder().decode(encodedStore))
+                    decoded.writeBytes(Base64.getDecoder().decode(encodedStore.filterNot { it.isWhitespace() }))
                     decoded.absolutePath
                 }
                 else -> null

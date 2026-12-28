@@ -293,7 +293,11 @@
       const cues = await getScriptInput();
       if (!cues.length) throw new Error("স্ক্রিপ্ট খালি");
       const scenes = await geminiScenes(cues);
-      const clips = await assembleScenes(scenes);
+      const alignedScenes = scenes.slice(0, cues.length).map((scene, index) => ({
+        ...scene, startSec: cues[index].startSec, endSec: cues[index].endSec
+      }));
+      if (alignedScenes.length !== cues.length) throw new Error("Gemini সব SRT cue-এর scene তৈরি করেনি");
+      const clips = await assembleScenes(alignedScenes);
       state.clips = clips; state.nextId = clips.length + 1; state.selectedClipId = clips[0].id;
       state.history = []; state.redoStack = []; state.playheadSec = 0;
       const title = "নতুন " + state.studioMode + " প্রজেক্ট";
@@ -346,7 +350,17 @@
     restoreProjects();
     const original = window.renderAllEditor;
     if (typeof original === "function") window.renderAllEditor = function () { original(); persistProject(); };
+    const preview = window.renderPreview;
+    if (typeof preview === "function") window.renderPreview = function () { preview(); scheduleProjectSave(); };
+    const timeline = window.renderTimeline;
+    if (typeof timeline === "function") window.renderTimeline = function () { timeline(); scheduleProjectSave(); };
     document.querySelectorAll(".op-btn").forEach(() => {});
+  }
+
+  let projectSaveTimer;
+  function scheduleProjectSave() {
+    clearTimeout(projectSaveTimer);
+    projectSaveTimer = setTimeout(persistProject, 500);
   }
 
   function bindAutoEditAndExport() {
@@ -357,6 +371,17 @@
   }
 
   function bindSavedProjectOpen() {
+    document.getElementById("homeRecentRow").addEventListener("click", e => {
+      const button = e.target.closest(".hr-card");
+      if (!button) return;
+      const all = window.__motionLiteSavedProjects || [];
+      const project = all.find(p => p.title === button.dataset.pt);
+      if (project?.clips?.length) {
+        state.clips = project.clips; state.nextId = project.nextId || state.clips.length + 1;
+        state.selectedClipId = state.clips[0].id; state.aspect = project.aspect || "16:9";
+        setTimeout(() => renderAllEditor(), 0);
+      }
+    }, true);
     document.getElementById("projectsListWrap").addEventListener("click", e => {
       const button = e.target.closest(".op-btn");
       if (!button) return;

@@ -163,15 +163,14 @@ function scenesFromSrt(cues,dur){
   const start=Number(cue.start.toFixed(3)),end=Number(cue.end.toFixed(3));
   const txt=cue.lines.join(' ').replace(/\s+/g,' ').trim();
   if(!txt||end<=start)throw Error('Invalid SRT cue '+(i+1));
-  const parts=end-start>9.5?[{start,end:Number((start+(end-start)/2).toFixed(3))},{start:Number((start+(end-start)/2).toFixed(3)),end}]:[{start,end}];
-  for(const part of parts)scenes.push({id:'S'+String(scenes.length+1).padStart(2,'0'),start:part.start,end:part.end,transcript:txt,srtCueIndex:i+1});
+  scenes.push({id:'S'+String(scenes.length+1).padStart(2,'0'),start,end,transcript:txt,srtCueIndex:i+1});
  });
  for(let i=0;i<scenes.length;i++){
   const cue=source[scenes[i].srtCueIndex-1];
   if(scenes[i].start<cue.start-0.001||scenes[i].end>cue.end+0.001)throw Error('SRT scene escaped cue '+scenes[i].srtCueIndex);
   if(i&&scenes[i].srtCueIndex===scenes[i-1].srtCueIndex&&Math.abs(scenes[i-1].end-scenes[i].start)>0.001)throw Error('Split SRT cue has a timing gap');
  }
- log('SRT timing locked: '+source.length+' cues -> '+scenes.length+' scenes; no cross-cue drift');
+ log('SRT timing locked: '+source.length+' cues -> '+scenes.length+' scenes; exact 1:1 cue timing, no cross-cue drift');
  return scenes;
 }
 function parseScript(raw,dur){

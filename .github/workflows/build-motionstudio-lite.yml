@@ -36,6 +36,11 @@ jobs:
         with:
           gradle-version: "8.7"
 
+      - name: Validate modular JavaScript assets
+        run: |
+          node --check motionstudio-lite/app/src/main/assets/firebase-vault.js
+          node --check motionstudio-lite/app/src/main/assets/updater.js
+
       - name: Build signed Release APK
         working-directory: motionstudio-lite
         env:

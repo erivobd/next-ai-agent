@@ -28,21 +28,23 @@ const PANORAMA_ASSET=/\b(?:360|equirectangular|panorama|pano|vr|spherical|projec
 const WAR_ASSET=/\b(?:zweiter\s+weltkrieg|wwii|world\s+war)\b/i;
 const WWII_VIDEO=/(?:world\s+war\s*(?:ii|2|two)|wwii|দ্বিতীয়\s+বিশ্বযুদ্ধ|দ্বিতীয়\s+বিশ্বযুদ্ধ)/i;
 function metadataQc(candidate){
- const title=String(candidate.title||''),tags=Array.isArray(candidate.tags)?candidate.tags.join(' '):String(candidate.tags||''),descriptor=[title,candidate.description||'',candidate.url||'',tags].join(' ');
- if(BLOCKED_MEDIA.test(title)||BLOCKED_MEDIA.test(tags)||PANORAMA_ASSET.test(descriptor)||(WAR_ASSET.test(descriptor)&&!WWII_VIDEO.test(currentVideoContext))||/\.svg(?:$|\?)/i.test(candidate.url||''))return false;
+ const title=String(candidate.title||''),tags=Array.isArray(candidate.tags)?candidate.tags.join(' '):String(candidate.tags||''),descriptor=[title,candidate.description||'',candidate.alt_description||'',candidate.url||'',tags].join(' ');
+ const explicitBio=/(?:biology|medical|hospital|doctor|blood|dna|microscope|petri|pipette|beaker|flask|chemistry|smiling|smile|happy|laughing|coffee|cafe|portrait|selfie|flower|nature)/i.test(String(candidate.sceneTranscript||'')+' '+String(candidate.stockQuery||''));
+ const negativeStock=/(?:microscope|petri|pipette|beaker|flask|chemistry|biology|medical|hospital|doctor|blood|dna|smiling|smile|happy|laughing|coffee|cafe|portrait|selfie|flower|nature|abstract particles|matrix|binary)/i;
+ if((!explicitBio&&negativeStock.test(descriptor))||BLOCKED_MEDIA.test(title)||BLOCKED_MEDIA.test(tags)||PANORAMA_ASSET.test(descriptor)||(WAR_ASSET.test(descriptor)&&!WWII_VIDEO.test(currentVideoContext))||/\\.svg(?:$|\\?)/i.test(candidate.url||''))return false;
  const width=Number(candidate.width||0),height=Number(candidate.height||0),ratio=width/Math.max(1,height);
  if(width<640||height<360||ratio>2.3||ratio<0.45)return false;
  if(candidate.kind==='image'&&!/\.(?:jpe?g|png|webp)(?:$|\?)/i.test(candidate.url||''))return false;
  return (candidate.kind==='image'||candidate.kind==='video')&&/^https:\/\//i.test(candidate.url||'');
 }
-function stockQuery(v,s){const w=String(v||'').replace(/[^A-Za-z0-9 -]/g,' ').trim().split(/\s+/).filter(Boolean).slice(0,2);if(w.length)return w.join(' ');const t=String(s?.transcript||'').toLowerCase();return /cyber|হ্যাক|কম্পিউটার|কোড/.test(t)?'computer code':/server|সার্ভার|ডেটা সেন্টার/.test(t)?'server room':/nuclear|পারমাণবিক/.test(t)?'nuclear plant':/lab|ল্যাব|গবেষণা/.test(t)?'laboratory':'technology laboratory';}
+function stockQuery(v,s){const words=String(v||'').replace(/[^A-Za-z0-9 -]/g,' ').trim().split(/\s+/).filter(Boolean);if(words.length>=2)return words.slice(0,4).join(' ');const t=String(s?.transcript||'').toLowerCase();return /cyber|হ্যাক|কম্পিউটার|কোড/.test(t)?'dark hacker typing':/server|সার্ভার|ডেটা সেন্টার/.test(t)?'server room corridor':/radar|রাডার/.test(t)?'military radar screen':/nuclear|পারমাণবিক/.test(t)?'industrial control room':/city|শহর/.test(t)?'city skyline aerial':'control room monitors';}
 async function stockJson(url,label){const r=await fetch(url,{headers:{'User-Agent':UA},signal:AbortSignal.timeout(18000)});if(!r.ok)throw Error(label+' HTTP '+r.status);return r.json();}
 async function pixabayVideos(q){const k=String(process.env.PIXABAY_API_KEY||'').trim();if(!k)return[];const j=await stockJson('https://pixabay.com/api/videos/?key='+encodeURIComponent(k)+'&q='+encodeURIComponent(q)+'&safesearch=true&per_page=8','Pixabay Videos');return(j.hits||[]).map(h=>{const v=['large','medium'].map(n=>h.videos?.[n]).filter(x=>x?.url&&x.width>=720&&x.height>=405).sort((a,b)=>b.width*b.height-a.width*a.height)[0];return v?{source:'pixabay-video',kind:'video',title:h.tags||q,url:v.url,width:v.width,height:v.height,credit:'Pixabay'}:null;}).filter(Boolean);}
 async function coverrVideos(q){const k=String(process.env.COVERR_API_KEY||'').trim();if(!k)return[];const j=await stockJson('https://api.coverr.co/videos?query='+encodeURIComponent(q)+'&api_key='+encodeURIComponent(k),'Coverr');return(j.videos||[]).map(v=>{const u=v.urls?.mp4||v.video_url||v.url;return typeof u==='string'?{source:'coverr-video',kind:'video',title:v.title||q,url:u,width:Number(v.width||1920),height:Number(v.height||1080),credit:'Coverr'}:null;}).filter(Boolean);}
 async function stockPhotos(q){const out=[],k=String(process.env.PIXABAY_API_KEY||'').trim(),u=String(process.env.UNSPLASH_ACCESS_KEY||'').trim();if(k)try{const j=await stockJson('https://pixabay.com/api/?key='+encodeURIComponent(k)+'&q='+encodeURIComponent(q)+'&image_type=photo&safesearch=true&per_page=8','Pixabay Photos');out.push(...(j.hits||[]).map(h=>({source:'pixabay-photo',kind:'image',title:h.tags||q,url:h.largeImageURL||h.webformatURL,width:Number(h.imageWidth||h.webformatWidth),height:Number(h.imageHeight||h.webformatHeight),credit:'Pixabay'})));}catch(e){log('Pixabay photo lookup:',e.message);}if(u)try{const j=await stockJson('https://api.unsplash.com/search/photos?client_id='+encodeURIComponent(u)+'&query='+encodeURIComponent(q)+'&per_page=8&orientation=landscape','Unsplash');out.push(...(j.results||[]).map(h=>({source:'unsplash-photo',kind:'image',title:h.alt_description||q,url:h.urls?.regular,width:Number(h.width),height:Number(h.height),credit:'Unsplash'})));}catch(e){log('Unsplash lookup:',e.message);}return out.filter(metadataQc);}
 async function stockMedia(q,video){const rs=await Promise.allSettled(video?[pixabayVideos(q),coverrVideos(q)]:[stockPhotos(q)]);return rs.flatMap(r=>r.status==='fulfilled'?r.value:[]).filter(metadataQc);}
-function transcodeSceneVideo(input,target,sec,aspect){const w=aspect==='9:16'?1080:1920,h=aspect==='9:16'?1920:1080;run('ffmpeg',['-hide_banner','-loglevel','error','-y','-stream_loop','-1','-i',input,'-t',(Math.max(1,sec)+1).toFixed(3),'-an','-vf','scale='+w+':'+h+':force_original_aspect_ratio=increase,crop='+w+':'+h+',setsar=1','-r','30','-c:v','libx264','-preset','veryfast','-crf','20','-pix_fmt','yuv420p','-movflags','+faststart',target]);}
-function cueGroundedHeadline(v,t){const headline=sanitizeBengaliHeadline(v);return validBengaliHeadline(headline,2,4)?headline:makeHeadline(t);}
+function transcodeSceneVideo(input,target,sec,aspect){const w=aspect==='9:16'?1080:1920,h=aspect==='9:16'?1920:1080;const sourceDuration=duration(input),seek=sourceDuration>=sec+1?['-ss','0.5']:[];run('ffmpeg',['-hide_banner','-loglevel','error','-y','-stream_loop','-1',...seek,'-i',input,'-t',(Math.max(1,sec)+1).toFixed(3),'-an','-vf','scale='+w+':'+h+':force_original_aspect_ratio=increase,crop='+w+':'+h+',setsar=1','-r','30','-c:v','libx264','-preset','veryfast','-crf','20','-pix_fmt','yuv420p','-movflags','+faststart',target]);}
+function cueGroundedHeadline(v,t){const headline=groundedPhrase(sanitizeBengaliHeadline(v),t,2,4);return validBengaliHeadline(headline,2,4)?headline:makeHeadline(t);}
 
 
 const cfStats={generated:0,primary_flux2:0,fallback_flux1:0,failed:0,skipped_quota:0};let cfQuotaStopped=false;
@@ -147,9 +149,23 @@ function parseSrt(raw,dur){
 }
 
 function scenesFromSrt(cues,dur){
- const source=(cues||[]).filter(c=>Number.isFinite(c.start)&&Number.isFinite(c.end)&&c.end>c.start);if(!source.length)throw Error('SRT has no valid cues');const padded=Number((dur+0.40).toFixed(3)),scenes=[];
- source.forEach((cue,i)=>{const os=cue.start,oe=cue.end,start=i===0?0:os,end=i===source.length-1?padded:oe,txt=cue.lines.join(' ').replace(/\s+/g,' ').trim(),mid=os+(oe-os)/2;if(!txt||end<=start)throw Error('Invalid SRT cue '+(i+1));const parts=oe-os>8.5?[{start,end:mid},{start:mid,end}]:[{start,end}];for(const p of parts)scenes.push({id:'S'+String(scenes.length+1).padStart(2,'0'),start:Number(p.start.toFixed(3)),end:Number(p.end.toFixed(3)),transcript:txt,srtCueIndex:i+1});});
- if(Math.abs(scenes[0].start)>0.0005||Math.abs(scenes.at(-1).end-padded)>0.001)throw Error('SRT timing coverage invariant failed');log('SRT locked cues='+source.length+' scenes='+scenes.length+' end='+padded.toFixed(3));return scenes;
+ const source=(cues||[]).filter(c=>Number.isFinite(c.start)&&Number.isFinite(c.end)&&c.start>=0&&c.end>c.start&&c.end<=dur+0.001);
+ if(!source.length)throw Error('SRT has no valid cues');
+ const scenes=[];
+ source.forEach((cue,i)=>{
+  const start=Number(cue.start.toFixed(3)),end=Number(cue.end.toFixed(3));
+  const txt=cue.lines.join(' ').replace(/\s+/g,' ').trim();
+  if(!txt||end<=start)throw Error('Invalid SRT cue '+(i+1));
+  const parts=end-start>9.5?[{start,end:Number((start+(end-start)/2).toFixed(3))},{start:Number((start+(end-start)/2).toFixed(3)),end}]:[{start,end}];
+  for(const part of parts)scenes.push({id:'S'+String(scenes.length+1).padStart(2,'0'),start:part.start,end:part.end,transcript:txt,srtCueIndex:i+1});
+ });
+ for(let i=0;i<scenes.length;i++){
+  const cue=source[scenes[i].srtCueIndex-1];
+  if(scenes[i].start<cue.start-0.001||scenes[i].end>cue.end+0.001)throw Error('SRT scene escaped cue '+scenes[i].srtCueIndex);
+  if(i&&scenes[i].srtCueIndex===scenes[i-1].srtCueIndex&&Math.abs(scenes[i-1].end-scenes[i].start)>0.001)throw Error('Split SRT cue has a timing gap');
+ }
+ log('SRT timing locked: '+source.length+' cues -> '+scenes.length+' scenes; no cross-cue drift');
+ return scenes;
 }
 function parseScript(raw,dur){
  const text=String(raw||'').replace(/^\uFEFF/,'').replace(/\uFFFD/g,'').replace(/\r\n?/g,'\n').replace(/\s+/g,' ').trim();
@@ -497,7 +513,7 @@ async function renderCrimsonMode({scenes,transcript,dur,aspectRatio,images}){
  for(const item of candidates){try{await fs.mkdir(path.dirname(item.file),{recursive:true});if(item.candidate.localPath)fsSync.copyFileSync(item.candidate.localPath,item.file);else await downloadCandidate(item.candidate,item.file);item.preview=await preview(item.candidate,item.file,item.id);const p=JSON.parse(run('ffprobe',['-v','error','-select_streams','v:0','-show_entries','stream=width,height','-of','json',item.file])),v=p.streams?.[0]||{},w=Number(v.width||0),h=Number(v.height||0);if(w<640||h<360)throw Error('Below 640x360: '+w+'x'+h);downloaded.push(item);}catch(e){log('Crimson media rejected',item.id,e.message);}}
  const approved=new Set();
  for(let i=0,b=0;i<downloaded.length;i+=8,b++){const group=downloaded.slice(i,i+8);try{const results=await qcBatch(group,b);for(const item of group){const result=results.find(x=>x.id===item.id);if(result&&result.hasLogoOrText===false&&Number(result.relevanceScore)>=7&&Number(result.qualityScore)>=7)approved.add(item.id);else log('Crimson Vision QC rejected',item.id,result?.reason||'explicit QC rejection');}}catch(e){log('Crimson Vision QC failed; fail-open for verified archive assets:',e.message);for(const item of group)approved.add(item.id);}}
- const missing=footageScenes.filter(scene=>!downloaded.some(item=>item.sceneId===scene.id&&approved.has(item.id)));
+ const missing=footageScenes.filter(scene=>scene.mediaPreference==='ai_image'||!downloaded.some(item=>item.sceneId===scene.id&&approved.has(item.id)));
  if(missing.length){const generated=await generateCloudflareSceneImages(missing,'crimson_investigative',aspectRatio);for(const item of generated){downloaded.push(item);approved.add(item.id);}}else logCloudflareStats();
  const used=new Set(),output=[];
  for(const scene of plan){
@@ -522,7 +538,7 @@ async function renderCrimsonMode({scenes,transcript,dur,aspectRatio,images}){
  }
  loom.push('@END');
  await fs.writeFile(path.join(root,'loom.txt'),loom.join('\n')+'\n','utf8');
- const meta={styleId:'bizgist-editorial',renderMode:'crimson_investigative',fps:30,enableSfx:true,showCaptions:false,aspectRatio,language:'bn',autoDirector:true,durationSec:scenes.at(-1)?.end||dur,scenes:output.map(scene=>({id:scene.id,start:scene.start,end:scene.end,template:scene.template,tone:'crimson',title:scene.headline,kicker:scene.headline,data:scene.data,mediaPath:scene.media,transition:scene.transition,sfx:scene.sfx,credit:scene.credit||undefined}))};
+ const meta={styleId:'bizgist-editorial',renderMode:'crimson_investigative',fps:30,enableSfx:true,showCaptions:false,aspectRatio,language:'bn',autoDirector:true,srtCueLocked:transcript.source==='SRT',durationSec:transcript.source==='SRT'?dur:(scenes.at(-1)?.end||dur),scenes:output.map(scene=>({id:scene.id,start:scene.start,end:scene.end,srtCueIndex:scene.srtCueIndex,template:scene.template,tone:'crimson',title:scene.headline,kicker:scene.headline,data:scene.data,mediaPath:scene.media,transition:scene.transition,sfx:scene.sfx,credit:scene.credit||undefined}))};
  await fs.writeFile(path.join(root,'meta.json'),JSON.stringify(meta,null,2)+'\n','utf8');
  const sv=output.filter(x=>x.kind==='video').length,sp=output.filter(x=>x.kind==='image'&&x.credit!=='AI-generated scene visual').length,ai=output.filter(x=>x.credit==='AI-generated scene visual').length;
  log('[media-summary] total_scenes='+output.length+' stock_videos='+sv+' stock_photos='+sp+' cf_ai_images='+ai+' ui_cards='+(output.length-footageScenes.length));
@@ -563,7 +579,7 @@ async function main(){
   :renderMode==='motion-explainer'?sceneGroups(transcript.words,dur,3.5,5.5)
   :renderMode==='crimson_investigative'?sceneGroups(transcript.words,dur,3,5,true)
   :sceneGroups(transcript.words,dur,3.5,5.5);
- const renderDurationSec=transcript.source==='SRT'?Number((dur+0.40).toFixed(3)):dur;
+ const renderDurationSec=dur;
  const images=walk(root).filter(f=>/\.(png|jpe?g|webp)$/i.test(f)&&!f.includes(path.sep+'.qc'+path.sep)).map(f=>path.relative(root,f));
  log('Words:',transcript.words.length,'scenes:',scenes.length,'user images:',images.length,'first scene:',scenes[0]?.start,'final scene end:',scenes.at(-1)?.end);
 
@@ -580,7 +596,7 @@ async function main(){
   for(const scene of plan){loom.push(scene.id+'|'+scene.start.toFixed(3)+'|'+scene.end.toFixed(3)+'|X401|'+scene.headline+'||0|');loom.push('@TEMPLATE '+scene.template,'@TONE white','@KICKER '+scene.kicker,'@DATA '+JSON.stringify(scene.data));}
   loom.push('@END');
   await fs.writeFile(path.join(root,'loom.txt'),loom.join('\n')+'\n','utf8');
-  const meta={styleId:'bizgist-editorial',renderMode:'motion-explainer',fps:30,enableSfx:true,showCaptions:false,aspectRatio,language:'bn',autoDirector:true,durationSec:renderDurationSec,scenes:plan.map(scene=>({id:scene.id,start:scene.start,end:scene.end,template:scene.template,tone:'white',title:scene.headline,subtitle:scene.subtitle,kicker:scene.kicker,data:scene.data,transition:scene.transition,sfx:scene.sfx}))};
+  const meta={styleId:'bizgist-editorial',renderMode:'motion-explainer',fps:30,enableSfx:true,showCaptions:false,aspectRatio,language:'bn',autoDirector:true,srtCueLocked:transcript.source==='SRT',durationSec:renderDurationSec,scenes:plan.map(scene=>({id:scene.id,start:scene.start,end:scene.end,srtCueIndex:scene.srtCueIndex,template:scene.template,tone:'white',title:scene.headline,subtitle:scene.subtitle,kicker:scene.kicker,data:scene.data,transition:scene.transition,sfx:scene.sfx}))};
   await fs.writeFile(path.join(root,'meta.json'),JSON.stringify(meta,null,2)+'\n','utf8');
   log('Motion explainer generated:',plan.length,'vector scenes; zero stock media; modules:',JSON.stringify(plan.map(x=>x.template)));
   return;
@@ -591,7 +607,7 @@ async function main(){
   const compact=scenes.map(s=>({id:s.id,start:s.start,end:s.end,text:s.transcript}));
   const videoContext=scenes.map(s=>s.transcript).join(' ').replace(/\s+/g,' ').trim();
   currentVideoContext=videoContext;
-const prompt='You are a strict documentary footage editor. The ENTIRE VIDEO TRANSCRIPT defines the overall topic and must guide every scene. Return one JSON object with globalTopic and scenes. globalTopic is a concise English name for the entire story. Each scene includes id, headline, subtitle, kicker, archiveQuery, stockVideoQuery, aiImagePrompt and userImage. stockVideoQuery must be 1-2 broad English visual words such as server room, computer code, laboratory or cybersecurity. Headline must be a complete self-contained Bengali punchline of exactly 2-4 words, not a raw/truncated SRT slice and never end in hanging words such as থেকে, এর, করে, দিয়েছিল. If no valid headline, return empty. Each scene needs a topic-specific 2-3 word English archiveQuery and rich literal English imagePrompt grounded in this scene and full topic. Interpret Bengali place names in context (Apollo 11 শান্ত সমুদ্র = Sea of Tranquility lunar surface, not ocean). Never generic or unrelated fallback queries. If no archiveQuery, leave empty and use Cloudflare imagePrompt. Full video transcript: '+videoContext+'. Scene beats: '+JSON.stringify(compact)+'. User images: '+JSON.stringify(images);
+const prompt='You are a cinematic documentary storyboard and media-routing director. Return one JSON object with globalTopic and scenes. Every scene must include id, headline, subtitle, kicker, mediaPreference, stockQuery, archiveQuery, imagePrompt and userImage. Set mediaPreference="stock_video" ONLY for a genuinely filmable generic visual commonly found in real stock footage: dark hacker typing, server-room corridor, USB plugging into a PC, control-room monitors, city skyline, radar screen or coding monitor. Set mediaPreference="ai_image" for specific historical, geopolitical, technical, metaphorical or hard-to-film subjects, including named facilities, historical events, industrial centrifuges and cyber-weapons damaging machinery. Target about 40-50% stock_video and 50-60% ai_image across the complete plan. stockQuery must be a specific 2-4 word English visual phrase, never vague single words such as virus, science, nuclear or technology. imagePrompt must be a rich, moody, dark-cinematic documentary prompt depicting the exact spoken cue, grounded in the full story context, and must not drift to generic biology, lab or office imagery. Every headline must be a complete self-contained Bengali phrase of exactly 2-4 words, grounded only in that exact scene cue; never invent or use a neighboring cue. Return empty if no valid phrase. Include a topic-specific 2-3 word English archiveQuery only when useful. Full video transcript: '+videoContext+'. Exact timed scene cues: '+JSON.stringify(compact)+'. User images: '+JSON.stringify(images);
   const answer=parseJson(await router([{role:'system',content:'Return valid JSON only. All Bengali text must be UTF-8 Bengali script.'},{role:'user',content:prompt}],false,'scene-planning'));
   const rows=Array.isArray(answer)?answer:answer.scenes;
   if(answer?.globalTopic)currentVideoContext=String(answer.globalTopic)+' | '+videoContext;
@@ -614,12 +630,19 @@ const prompt='You are a strict documentary footage editor. The ENTIRE VIDEO TRAN
    const subtitle=safeSceneData(subtitleCandidate,s.transcript)||s.transcript;
    const kickerCandidate=String(r.kicker||'').replace(/[A-Za-z][A-Za-z0-9 .'-]*/g,' ').trim();
    const kicker=safeSceneData(kickerCandidate,s.transcript)||'তথ্যচিত্র';
-      return{...s,headline:finalHeadline,archiveQuery,stockVideoQuery:stockQuery(r.stockVideoQuery,s),imagePrompt,aiImagePrompt:imagePrompt,videoContext,transition:'crossfade',sfx:i%2?'whoosh':'click',subtitle:/[\\u0980-\\u09FF]/.test(subtitle)?subtitle:s.transcript,kicker:/[\\u0980-\\u09FF]/.test(kicker)?kicker:'তথ্যচিত্র',tone:'white',template,queries:queries.map(q=>q.split(/\\s+/).slice(0,3).join(' ')).filter(q=>q.split(/\\s+/).length>=2),userImage:images.includes(r.userImage)?r.userImage:null,data:{...data,headline:finalHeadline}};
+      return{...s,headline:finalHeadline,archiveQuery,mediaPreference:r.mediaPreference==='stock_video'?'stock_video':'ai_image',stockQuery:stockQuery(r.stockQuery||r.stockVideoQuery,s),stockVideoQuery:stockQuery(r.stockQuery||r.stockVideoQuery,s),imagePrompt,aiImagePrompt:imagePrompt,videoContext,transition:'crossfade',sfx:i%2?'whoosh':'click',subtitle:/[\u0980-\u09FF]/.test(subtitle)?subtitle:s.transcript,kicker:/[\u0980-\u09FF]/.test(kicker)?kicker:'তথ্যচিত্র',tone:'white',template,queries:queries.map(q=>q.split(/\s+/).slice(0,3).join(' ')).filter(q=>q.split(/\s+/).length>=2),userImage:images.includes(r.userImage)?r.userImage:null,data:{...data,headline:finalHeadline}};
   });
  }catch(e){log('Text director offline fallback:',e.message);plan=offlinePlan(scenes,images).map((s,i)=>({...s,template:'documentary-footage',stockVideoQuery:stockQuery('',s),userImage:images[i%Math.max(1,images.length)]||null,data:{headline:s.headline}}));}
 
- const targetMediaScenes=plan.length,videoTarget=Math.max(targetMediaScenes?1:0,Math.round(targetMediaScenes*0.45)),videoPreference=new Map(),candidates=[],seen=new Set();
-  for(const [i,s] of plan.entries()){const wantVideo=Math.floor((i+1)*videoTarget/targetMediaScenes)>Math.floor(i*videoTarget/targetMediaScenes);videoPreference.set(s.id,wantVideo);const all=[];try{all.push(...await stockMedia(stockQuery(s.stockVideoQuery,s),wantVideo));}catch(e){log('Stock lookup',s.id,e.message);}for(const q of s.queries.slice(0,1)){try{const archive=await collectPublicDomainMedia(q,5,currentVideoContext);all.push(...archive.filter(x=>wantVideo?x.kind==='video':x.kind==='image'));}catch(e){log('Archive lookup',s.id,e.message);}}const unique=[...new Map(all.filter(metadataQc).map(x=>[x.url,x])).values()],ordered=[...unique.filter(x=>x.kind===(wantVideo?'video':'image')),...unique.filter(x=>x.kind!==(wantVideo?'video':'image'))];let n=0;for(const c of ordered){if(!c.url||seen.has(c.url))continue;seen.add(c.url);const ext=c.kind==='video'?'.mp4':(path.extname(new URL(c.url).pathname)||'.jpg');candidates.push({id:s.id+'-C'+(++n),sceneId:s.id,candidate:c,file:path.join(root,'.qc',s.id+'-'+n+ext)});if(n>=4)break;}
+ const targetMediaScenes=plan.length,candidates=[],seen=new Set();
+  for(const s of plan.entries().map(x=>x[1])){
+   if(s.mediaPreference!=='stock_video'){log('Media route',s.id,'ai_image: skip stock libraries');continue;}
+   const query=stockQuery(s.stockQuery||s.stockVideoQuery,s),all=[];
+   try{all.push(...await stockMedia(query,true));}catch(e){log('Stock video lookup',s.id,e.message);}
+   for(const q of s.queries.slice(0,1)){try{const archive=await collectPublicDomainMedia(q,5,currentVideoContext);all.push(...archive.filter(x=>x.kind==='video'));}catch(e){log('Archive video lookup',s.id,e.message);}}
+   const unique=[...new Map(all.map(x=>[x.url,x])).values()].map(c=>({...c,sceneTranscript:s.transcript,stockQuery:query})).filter(metadataQc);
+   let n=0;for(const c of unique){if(!c.url||seen.has(c.url))continue;seen.add(c.url);const ext='.mp4';candidates.push({id:s.id+'-C'+(++n),sceneId:s.id,candidate:c,file:path.join(root,'.qc',s.id+'-'+n+ext)});if(n>=4)break;}
+
    if(s.userImage){const local=path.resolve(root,s.userImage);if(local.startsWith(root+path.sep)&&fsSync.existsSync(local)&&!seen.has(local)){seen.add(local);const probe=JSON.parse(run('ffprobe',['-v','error','-select_streams','v:0','-show_entries','stream=width,height','-of','json',local])),v=probe.streams?.[0]||{},candidate={source:'user',kind:'image',title:'User uploaded photo',url:'https://user-upload.invalid/'+path.basename(local),width:Number(v.width||0),height:Number(v.height||0),localPath:local,credit:'User supplied image'};if(metadataQc(candidate))candidates.push({id:s.id+'-USER',sceneId:s.id,candidate,file:path.join(root,'.qc',s.id+'-USER'+(path.extname(local)||'.jpg'))});}}}
   const downloaded=[];
  for(const c of candidates){
@@ -640,7 +663,7 @@ const prompt='You are a strict documentary footage editor. The ENTIRE VIDEO TRAN
  let visionPass=0,visionReject=0,visionUnavailable=false;
  if(downloaded.length&&(geminiKey||key)){for(let i=0,b=0;i<downloaded.length;i+=8,b++){const group=downloaded.slice(i,i+8);try{const results=await qcBatch(group,b);for(const item of group){const result=results.find(r=>r.id===item.id);if(result&&result.hasLogoOrText===false&&Number(result.relevanceScore)>=7&&Number(result.qualityScore)>=7){approved.add(item.id);visionPass++;}else{rejected.add(item.id);visionReject++;log('Hard reject',item.id,result?.reason||'explicit QC rejection');}}}catch(e){visionUnavailable=true;log('Vision QC failed; fail-open for verified archive assets:',e.message);for(const item of group){approved.add(item.id);visionUnavailableIds.add(item.id);}}}}else if(downloaded.length){visionUnavailable=true;log('Vision QC unavailable; fail-open for verified archive assets.');for(const item of downloaded){approved.add(item.id);visionUnavailableIds.add(item.id);}}
  log('Vision QC counts: pass='+visionPass,'reject='+visionReject,'fail-open='+visionUnavailableIds.size);
- const missing=plan.filter(scene=>!downloaded.some(item=>item.sceneId===scene.id&&approved.has(item.id)));
+ const missing=plan.filter(scene=>scene.mediaPreference==='ai_image'||!downloaded.some(item=>item.sceneId===scene.id&&approved.has(item.id)));
  if(missing.length){const generated=await generateCloudflareSceneImages(missing,'documentary',aspectRatio);for(const item of generated){downloaded.push(item);approved.add(item.id);}}else logCloudflareStats();
 
  let output=[];
@@ -672,7 +695,7 @@ const prompt='You are a strict documentary footage editor. The ENTIRE VIDEO TRAN
  }
  loom.push('@END');
  await fs.writeFile(path.join(root,'loom.txt'),loom.join('\n')+'\n','utf8');
- const meta={styleId:'bizgist-editorial',renderMode:'documentary',fps:24,enableSfx:true,showCaptions:false,aspectRatio,language:'bn',autoDirector:true,durationSec:scenes.at(-1)?.end||dur,scenes:output.map(s=>({id:s.id,start:s.start,end:s.end,template:s.template,tone:s.tone,title:s.headline,subtitle:s.subtitle,kicker:s.kicker,data:s.data,mediaPath:s.media,transition:s.transition,sfx:s.sfx,credit:s.credit||undefined}))};
+ const meta={styleId:'bizgist-editorial',renderMode:'documentary',fps:24,enableSfx:true,showCaptions:false,aspectRatio,language:'bn',autoDirector:true,srtCueLocked:transcript.source==='SRT',durationSec:transcript.source==='SRT'?dur:(scenes.at(-1)?.end||dur),scenes:output.map(s=>({id:s.id,start:s.start,end:s.end,srtCueIndex:s.srtCueIndex,template:s.template,tone:s.tone,title:s.headline,subtitle:s.subtitle,kicker:s.kicker,data:s.data,mediaPath:s.media,transition:s.transition,sfx:s.sfx,credit:s.credit||undefined}))};
  await fs.writeFile(path.join(root,'meta.json'),JSON.stringify(meta,null,2)+'\n','utf8');
  const archival=output.filter(s=>s.media&&s.credit).length,graphics=output.filter(s=>!s.media).length;
  const sv=output.filter(x=>x.kind==='video').length,sp=output.filter(x=>x.kind==='image'&&x.credit!=='AI-generated scene visual').length,ai=output.filter(x=>x.credit==='AI-generated scene visual').length;

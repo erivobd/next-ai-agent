@@ -412,7 +412,8 @@ function mergeChunks(props) {
     else if(ev.kind==='chime')source='sine=frequency=880:sample_rate=48000:duration='+duration+',volume='+amplitude.toFixed(5)+',afade=t=in:d=0.02,afade=t=out:st=0.45:d=0.45';
     else source='anoisesrc=color=pink:sample_rate=48000:amplitude='+amplitude.toFixed(5)+':duration='+duration+',highpass=f=260,lowpass=f=4800,afade=t=in:d=0.035,afade=t=out:st=0.14:d=0.34';
     args.push('-f','lavfi','-i',source);
-    const inputIndex=nextInput++,delay=Math.max(0,Math.round(ev.time*1000));
+    const inputIndex=nextInput++;
+    if(!Number.isInteger(inputIndex)||inputIndex<1) throw new Error('Invalid generated audio input for event '+i);
     filters.push('['+inputIndex+':a]adelay='+delay+'|'+delay+',volume=1[fx'+i+']');
     mixInputs.push('[fx'+i+']');
   }

@@ -1,1 +1,1021 @@
-<!DOCTYPE html><html lang="bn"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>MotionStudio Lite</title></head><body style="background:#08080a;color:#fff;font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0"><h2>MotionStudio Lite — ready for index.html</h2></body></html>
+```html
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>MotionStudio Lite — Dark Material 3</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    :root {
+      --bg: #08080a;
+      --surface: #141418;
+      --container: #1d1d23;
+      --container-high: #26262f;
+      --outline: #32323d;
+      --accent: #a5b4fc;
+      --accent-strong: #6366f1;
+      --cyan: #67e8f9;
+      --text: #f5f5f7;
+      --muted: #9ca3af;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      background: #040406;
+      color: var(--text);
+      font-family: "Inter", "Noto Sans Bengali", "Hind Siliguri", system-ui, -apple-system, sans-serif;
+      overflow-x: hidden;
+    }
+    .phone-shell {
+      width: 100%;
+      max-width: 430px;
+      height: 100dvh;
+      max-height: 920px;
+      margin: 0 auto;
+      background: var(--bg);
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      overflow: hidden;
+      box-shadow: 0 0 64px rgba(0, 0, 0, 0.92);
+      border-left: 1px solid #1e1e26;
+      border-right: 1px solid #1e1e26;
+    }
+    @media (min-height: 940px) {
+      body { display: flex; align-items: center; justify-content: center; min-height: 100vh; }
+      .phone-shell { border-radius: 32px; border: 1px solid #2b2b36; }
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    /* Hero matching 18341.jpg soft sky-to-indigo gradient fading into pure dark */
+    .hero-banner {
+      background:
+        radial-gradient(120% 90% at 15% 15%, rgba(125, 211, 252, 0.85) 0%, rgba(129, 140, 248, 0.55) 45%, rgba(8, 8, 10, 0) 80%),
+        linear-gradient(180deg, #5b8def 0%, #6d6af1 42%, #08080a 96%);
+    }
+    .hero-tile {
+      background: rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 14px;
+    }
+    .m3-wave {
+      background-color: #155e75;
+      background-image: repeating-linear-gradient(90deg, rgba(165, 243, 252, 0.85) 0px, rgba(165, 243, 252, 0.85) 1.5px, transparent 1.5px, transparent 4.5px);
+    }
+    .m3-bgm-wave {
+      background-color: #14532d;
+      background-image: repeating-linear-gradient(90deg, rgba(134, 239, 172, 0.65) 0px, rgba(134, 239, 172, 0.65) 2px, transparent 2px, transparent 6px);
+    }
+    .clip-active { box-shadow: inset 0 0 0 2px #ffffff; z-index: 4; }
+    .trim-handle {
+      position: absolute;
+      top: 0; bottom: 0; width: 12px;
+      background: #ffffff;
+      display: flex; align-items: center; justify-content: center;
+      cursor: ew-resize; touch-action: none; z-index: 10;
+    }
+    .trim-handle-left { left: 0; border-radius: 10px 0 0 10px; }
+    .trim-handle-right { right: 0; border-radius: 0 10px 10px 0; }
+    .trim-grip { width: 2.5px; height: 16px; border-radius: 999px; background: #111113; }
+    .gpu-layer { will-change: transform, opacity; transform: translateZ(0); }
+    input[type="range"] { accent-color: #a5b4fc; }
+  </style>
+</head>
+<body>
+  <div class="phone-shell">
+    <!-- Hidden real pickers -->
+    <input id="galleryFileInput" type="file" accept="video/*,image/*" class="hidden" />
+    <input id="srtFileInput" type="file" accept=".srt,text/plain" class="hidden" />
+    <input id="audioFileInput" type="file" accept="audio/*" class="hidden" />
+
+    <!-- ==================== MAIN SHELL (HOME / PROJECTS / SETTINGS) ==================== -->
+    <div id="view-main" class="flex flex-col h-full bg-[#08080a]">
+      <!-- TAB 1: HOME (18341.jpg Dark Material Aesthetic!) -->
+      <div id="tab-home" class="flex-1 overflow-y-auto no-scrollbar pb-4">
+        <div class="hero-banner px-4 pt-6 pb-5 relative overflow-hidden">
+          <!-- Subtle diagonal glass tiles like 18341.jpg -->
+          <div class="pointer-events-none absolute -top-6 right-2 flex gap-2.5 opacity-45 rotate-[-14deg]">
+            <div class="hero-tile w-14 h-14"></div>
+            <div class="hero-tile w-14 h-14 mt-4"></div>
+            <div class="hero-tile w-14 h-14"></div>
+          </div>
+
+          <div class="relative z-10 mt-10">
+            <div class="text-white/90 text-[13px] font-medium">Ready when you are</div>
+            <div class="text-white text-[22px] font-extrabold tracking-tight flex items-center gap-1.5 mt-0.5">
+              Make your next video
+              <span class="w-5 h-5 rounded-md bg-white/20 flex items-center justify-center"><i data-lucide="chevron-right" class="w-3.5 h-3.5"></i></span>
+            </div>
+
+            <!-- Two primary action cards matching 18341.jpg -->
+            <div class="grid grid-cols-12 gap-2.5 mt-4">
+              <button id="homeNewVideoBtn" class="col-span-8 bg-[#18191f] hover:bg-[#22232b] border border-white/10 rounded-[20px] py-6 px-4 flex flex-col items-center justify-center gap-2 shadow-xl transition active:scale-[0.98]">
+                <span class="w-8 h-8 rounded-lg bg-white text-[#111318] flex items-center justify-center">
+                  <i data-lucide="plus" class="w-5 h-5"></i>
+                </span>
+                <span class="text-[14px] font-bold text-white">New video</span>
+              </button>
+              <button id="homeOpenEditorBtn" class="col-span-4 bg-[#18191f] hover:bg-[#22232b] border border-white/10 rounded-[20px] py-6 px-2 flex flex-col items-center justify-center gap-2 shadow-xl transition active:scale-[0.98]">
+                <span class="w-8 h-8 rounded-lg bg-white text-[#111318] flex items-center justify-center">
+                  <i data-lucide="scissors" class="w-4 h-4"></i>
+                </span>
+                <span class="text-[13px] font-bold text-white">Open edit</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Recent Projects Row -->
+        <div class="px-4 pt-2 pb-5 flex items-center gap-2.5 overflow-x-auto no-scrollbar" id="homeRecentRow"></div>
+
+        <!-- Clean 3-Column Dark Icon Grid (matching 18341.jpg) -->
+        <div class="px-4 grid grid-cols-3 gap-y-6 gap-x-2 text-center">
+          <button class="h-tool flex flex-col items-center gap-2" data-act="new">
+            <i data-lucide="clapperboard" class="w-6 h-6 text-white"></i>
+            <span class="text-[12px] font-semibold text-white/90">AutoCut</span>
+          </button>
+          <button class="h-tool flex flex-col items-center gap-2" data-act="editor">
+            <i data-lucide="sliders-horizontal" class="w-6 h-6 text-white"></i>
+            <span class="text-[12px] font-semibold text-white/90">Timeline</span>
+          </button>
+          <button class="h-tool flex flex-col items-center gap-2" data-act="stock">
+            <i data-lucide="search" class="w-6 h-6 text-white"></i>
+            <span class="text-[12px] font-semibold text-white/90">Stock Search</span>
+          </button>
+          <button class="h-tool flex flex-col items-center gap-2" data-act="text">
+            <i data-lucide="captions" class="w-6 h-6 text-white"></i>
+            <span class="text-[12px] font-semibold text-white/90">Auto captions</span>
+          </button>
+          <button class="h-tool flex flex-col items-center gap-2" data-act="audio">
+            <i data-lucide="audio-waveform" class="w-6 h-6 text-white"></i>
+            <span class="text-[12px] font-semibold text-white/90">Audio tools</span>
+          </button>
+          <button class="h-tool flex flex-col items-center gap-2" data-act="crop">
+            <i data-lucide="crop" class="w-6 h-6 text-white"></i>
+            <span class="text-[12px] font-semibold text-white/90">Crop & Zoom</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- TAB 2: NEW AI VIDEO COMPOSER (Audio + SRT File OR Paste Text!) -->
+      <div id="tab-studio" class="hidden flex-1 overflow-y-auto px-4 pt-5 pb-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <div>
+            <h1 class="text-lg font-bold text-white">নতুন AI ভিডিও</h1>
+            <p class="text-[11.5px] text-[#9ca3af]">অডিও + SRT ফাইল অথবা সরাসরি টেক্সট দাও</p>
+          </div>
+          <button id="studioBackHomeBtn" class="w-9 h-9 rounded-full bg-[#1d1d23] flex items-center justify-center"><i data-lucide="x" class="w-4 h-4"></i></button>
+        </div>
+
+        <div class="bg-[#141418] border border-[#292933] rounded-[22px] p-4 space-y-2.5">
+          <div class="text-xs font-bold text-white flex items-center gap-2"><i data-lucide="mic" class="w-4 h-4 text-[#a5b4fc]"></i>ভয়েসওভার অডিও</div>
+          <button id="pickAudioBtn" class="w-full py-3 px-3.5 rounded-2xl bg-[#1d1d23] border border-dashed border-[#3f3f4d] flex items-center justify-between text-xs">
+            <span id="audioFileName" class="truncate text-white">stuxnet_sample.mp3 (01:08)</span>
+            <span class="px-2.5 py-1 rounded-full bg-[#312e81] text-[#c7d2fe] text-[10.5px] font-semibold shrink-0 ml-2">বাছো</span>
+          </button>
+        </div>
+
+        <div class="bg-[#141418] border border-[#292933] rounded-[22px] p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <div class="text-xs font-bold text-white flex items-center gap-2"><i data-lucide="subtitles" class="w-4 h-4 text-[#67e8f9]"></i>স্ক্রিপ্ট / SRT</div>
+            <div class="flex bg-[#1d1d23] p-0.5 rounded-full border border-[#32323d] text-[11px]">
+              <button data-src="srt" class="src-seg-btn px-3 py-1 rounded-full font-semibold">SRT ফাইল</button>
+              <button data-src="text" class="src-seg-btn px-3 py-1 rounded-full font-semibold">টেক্সট</button>
+            </div>
+          </div>
+          <div id="inputModeSrt">
+            <button id="pickSrtBtn" class="w-full py-3 px-3.5 rounded-2xl bg-[#1d1d23] border border-dashed border-[#3f3f4d] flex items-center justify-between text-xs">
+              <span id="srtFileName" class="truncate text-white">stuxnet_sample.srt (10 cues)</span>
+              <span class="px-2.5 py-1 rounded-full bg-[#164e63] text-[#a5f3fc] text-[10.5px] font-semibold shrink-0 ml-2">ফাইল</span>
+            </button>
+          </div>
+          <div id="inputModeText" class="hidden space-y-1.5">
+            <textarea id="directScriptInput" rows="4" class="w-full p-3 rounded-2xl bg-[#0e0e12] border border-[#32323d] focus:border-[#a5b4fc] focus:outline-none text-xs text-white resize-none" placeholder="এখানে সরাসরি বাংলা স্ক্রিপ্ট বা SRT টাইমস্ট্যাম্পসহ টেক্সট পেস্ট করো..."></textarea>
+            <div class="text-[10.5px] text-[#9ca3af] flex justify-between"><span>টাইমস্ট্যাম্প থাকলে ১:১ সিঙ্ক হবে</span><span id="charCountLabel">0 অক্ষর</span></div>
+          </div>
+        </div>
+
+        <div class="bg-[#141418] border border-[#292933] rounded-[22px] p-4 space-y-3">
+          <div class="flex items-center justify-between text-xs">
+            <span class="font-bold text-white">স্টাইল ও অনুপাত</span>
+            <div class="flex gap-1.5">
+              <button data-ar="16:9" class="st-ar-btn px-2.5 py-1 rounded-full text-[11px] font-semibold border">16:9</button>
+              <button data-ar="9:16" class="st-ar-btn px-2.5 py-1 rounded-full text-[11px] font-semibold border">9:16</button>
+            </div>
+          </div>
+          <div class="grid grid-cols-3 gap-2 text-[11px]">
+            <button data-sm="ডকুমেন্টারি" class="st-mode-btn py-2.5 rounded-2xl border font-semibold">ডকুমেন্টারি</button>
+            <button data-sm="ক্রিমসন ডার্ক" class="st-mode-btn py-2.5 rounded-2xl border font-semibold">ক্রিমসন ডার্ক</button>
+            <button data-sm="এক্সপ্লেইনার" class="st-mode-btn py-2.5 rounded-2xl border font-semibold">এক্সপ্লেইনার</button>
+          </div>
+        </div>
+
+        <button id="startAutoEditBtn" class="w-full py-3.5 rounded-full bg-white text-[#0b0b0f] font-extrabold text-sm flex items-center justify-center gap-2 shadow-lg">
+          <i data-lucide="sparkles" class="w-4 h-4"></i>অটো-এডিট তৈরি করো
+        </button>
+      </div>
+
+      <!-- TAB 3: PROJECTS -->
+      <div id="tab-projects" class="hidden flex-1 overflow-y-auto px-4 pt-5 pb-4 space-y-3">
+        <div>
+          <h1 class="text-xl font-bold text-white">Projects</h1>
+          <p class="text-xs text-[#9ca3af] mt-0.5">এডিট শেষ হওয়া প্রজেক্ট ট্যাপ করে টাইমলাইনে খোলো</p>
+        </div>
+        <div id="projectsListWrap" class="space-y-2.5"></div>
+      </div>
+
+      <!-- TAB 4: ME / SETTINGS (API KEYS + PER-KEY TUTORIALS + AUTO-HIDE!) -->
+      <div id="tab-settings" class="hidden flex-1 overflow-y-auto px-4 pt-5 pb-4 space-y-3">
+        <div>
+          <h1 class="text-xl font-bold text-white">Settings</h1>
+          <p class="text-xs text-[#9ca3af] mt-0.5">প্রতিটা API কি-এর পাশে <strong class="text-[#a5b4fc]">গাইড</strong> বাটনে টিউটোরিয়াল ও লিংক দেওয়া আছে</p>
+        </div>
+
+        <!-- Auto-hiding API Key Setup Card -->
+        <div id="settingsApiCard" class="bg-[#141418] border border-[#292933] rounded-[22px] p-4 space-y-3"></div>
+
+        <!-- Quick Guide Index (always accessible even after keys hide!) -->
+        <div class="bg-[#141418] border border-[#292933] rounded-[22px] p-4 space-y-2.5">
+          <div class="text-xs font-bold text-white">সব API সেটআপ টিউটোরিয়াল</div>
+          <div class="grid grid-cols-2 gap-2" id="quickGuideButtons"></div>
+        </div>
+
+        <!-- Error Popup Test & Reset -->
+        <div class="bg-[#141418] border border-[#292933] rounded-[22px] p-4 space-y-2 text-xs">
+          <div class="text-[11px] text-[#9ca3af]">কোনো API কি কাজ না করলে নিজেই পপআপ এসে দেখাবে কোনটায় সমস্যা হয়েছে।</div>
+          <div class="grid grid-cols-2 gap-2">
+            <button id="simulateKeyErrorBtn" class="py-2 rounded-full bg-[#3b1d20] text-[#fca5a5] border border-[#7f1d1d] font-semibold text-[11px]">এরর পপআপ টেস্ট</button>
+            <button id="resetAllKeysBtn" class="py-2 rounded-full bg-[#1d1d23] text-white/85 border border-[#32323d] font-semibold text-[11px]">সব কি রিসেট</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bottom Nav Bar matching 18341.jpg (Edit | Projects | Me) -->
+      <nav class="h-[64px] bg-[#08080a] border-t border-[#1e1e26] px-4 flex items-center justify-around shrink-0">
+        <button data-nav="home" class="b-nav flex flex-col items-center gap-1 min-w-[68px]">
+          <i data-lucide="scissors" class="w-5 h-5"></i>
+          <span class="text-[10.5px] font-semibold">Edit</span>
+        </button>
+        <button data-nav="projects" class="b-nav flex flex-col items-center gap-1 min-w-[68px]">
+          <i data-lucide="folder" class="w-5 h-5"></i>
+          <span class="text-[10.5px] font-semibold">Projects</span>
+        </button>
+        <button data-nav="settings" class="b-nav flex flex-col items-center gap-1 min-w-[68px]">
+          <i data-lucide="user" class="w-5 h-5"></i>
+          <span class="text-[10.5px] font-semibold">Me</span>
+        </button>
+      </nav>
+    </div>
+
+    <!-- ==================== 60FPS DARK MATERIAL 3 TIMELINE EDITOR ==================== -->
+    <div id="view-editor" class="hidden flex flex-col h-full bg-[#08080a]">
+      <div class="h-13 py-2 px-3 flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-2 min-w-0">
+          <button id="backFromEditorBtn" class="w-9 h-9 rounded-full bg-[#1d1d23] text-white flex items-center justify-center shrink-0">
+            <i data-lucide="arrow-left" class="w-4 h-4"></i>
+          </button>
+          <div class="truncate">
+            <div class="text-xs font-bold text-white truncate" id="editorTitle">স্টাক্সনেট সাইবার যুদ্ধ</div>
+            <div class="text-[10px] text-[#67e8f9] font-mono">60fps • Smooth</div>
+          </div>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button id="resToggleBtn" class="px-2.5 py-1.5 rounded-full bg-[#1d1d23] text-[11px] font-semibold text-white">1080P</button>
+          <button id="openExportBtn" class="px-3.5 py-1.5 rounded-full bg-white text-[#08080a] text-[11.5px] font-extrabold">Export</button>
+        </div>
+      </div>
+
+      <div class="px-3 pb-2 flex-1 min-h-[225px] max-h-[385px] flex items-center justify-center">
+        <div id="previewBox" class="relative w-full h-full rounded-[22px] overflow-hidden bg-[#101015] border border-[#292933] shadow-xl flex items-center justify-center">
+          <div id="previewVisual" class="gpu-layer w-full h-full flex flex-col items-center justify-center relative"></div>
+          <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/15 pointer-events-none"></div>
+          <div id="previewSourcePill" class="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full bg-black/55 backdrop-blur text-[10px] text-white/90 border border-white/10">Cloudflare FLUX</div>
+          <div id="previewSfxBadge" class="hidden absolute top-2.5 right-2.5 px-2 py-0.5 rounded-full bg-[#a5b4fc] text-[#111318] text-[10px] font-bold">⚡ WHOOSH</div>
+          <div class="absolute bottom-3.5 left-3.5 right-3.5 flex flex-col items-start gap-1.5 pointer-events-none">
+            <div id="previewHeadline" class="px-2.5 py-1 rounded-xl font-bold text-[14.5px] leading-snug shadow-lg"></div>
+            <div id="previewSubtitle" class="hidden px-2.5 py-0.5 rounded-lg bg-black/75 text-white text-[11px] leading-snug max-w-[95%]"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="px-3 pb-2 flex items-center justify-between shrink-0">
+        <button id="aspectSwitchBtn" class="px-2.5 py-1.5 rounded-full bg-[#1d1d23] text-[11px] font-medium text-white flex items-center gap-1">
+          <i data-lucide="maximize-2" class="w-3.5 h-3.5 text-[#a5b4fc]"></i><span id="aspectTiny">16:9</span>
+        </button>
+        <div class="flex items-center gap-2">
+          <button id="undoBtn" class="w-8 h-8 rounded-full bg-[#1d1d23] text-white/80 flex items-center justify-center"><i data-lucide="undo-2" class="w-3.5 h-3.5"></i></button>
+          <button id="playPauseBtn" class="w-11 h-9 rounded-full bg-white text-[#08080a] flex items-center justify-center shadow"><i data-lucide="play" class="w-4 h-4" id="playIcon"></i></button>
+          <button id="redoBtn" class="w-8 h-8 rounded-full bg-[#1d1d23] text-white/50 flex items-center justify-center"><i data-lucide="redo-2" class="w-3.5 h-3.5"></i></button>
+        </div>
+        <button id="toggleSubsQuickBtn" class="px-2.5 py-1.5 rounded-full bg-[#1d1d23] text-[11px] font-semibold text-[#67e8f9]">CC</button>
+      </div>
+
+      <div class="mx-2 mb-2 bg-[#141418] border border-[#292933] rounded-[22px] flex-1 min-h-[212px] flex flex-col relative select-none overflow-hidden">
+        <div class="h-6 px-3.5 flex items-center justify-between text-[10px] font-mono text-[#9ca3af] shrink-0">
+          <div><span id="curTimeLabel" class="text-white font-bold">00:00.0</span> / <span id="totTimeLabel">00:34.0</span></div>
+          <div class="text-[9.5px] text-[#a5b4fc]" id="trimHintLabel">হ্যান্ডেল টেনে ছোট-বড় করো</div>
+        </div>
+        <div class="pointer-events-none absolute top-6 bottom-1.5 left-1/2 -translate-x-1/2 w-[2px] bg-white z-20 rounded-full shadow-[0_0_8px_rgba(255,255,255,0.8)]"></div>
+        <div id="timelineScroll" class="flex-1 overflow-x-auto overflow-y-hidden no-scrollbar relative">
+          <div id="timelineInner" class="gpu-layer relative h-full flex flex-col justify-start gap-1.5 pt-1 pb-2">
+            <div id="rulerRow" class="h-4 flex items-center text-[9px] font-mono text-[#6b7280] relative"></div>
+            <div class="flex items-center gap-1 h-[56px] relative" id="videoTrackRow"></div>
+            <div class="flex items-center h-[24px] relative">
+              <div id="voiceBar" class="h-full rounded-xl m3-wave flex items-center px-2.5 overflow-hidden">
+                <span class="text-[9.5px] font-medium text-white whitespace-nowrap">stuxnet_voiceover.mp3</span>
+              </div>
+            </div>
+            <div class="flex items-center gap-1 h-[24px] relative" id="textTrackRow"></div>
+            <div class="flex items-center h-[22px] relative">
+              <div id="bgmBar" class="h-full rounded-xl m3-bgm-wave flex items-center px-2.5 overflow-hidden">
+                <span id="bgmLaneText" class="text-[9.5px] font-medium text-emerald-100 whitespace-nowrap">♫ Dark Tension • 25%</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="editorDrawer" class="hidden mx-2 mb-2 bg-[#1d1d23] border border-[#32323d] rounded-[20px] px-3 py-2.5 shrink-0"></div>
+      <div id="bottomToolbar" class="h-[60px] bg-[#08080a] px-2 flex items-center gap-1.5 overflow-x-auto no-scrollbar shrink-0"></div>
+    </div>
+
+    <!-- ==================== PER-API TUTORIAL / GUIDE SHEET ==================== -->
+    <div id="tutorialSheet" class="hidden absolute inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end justify-center">
+      <div class="w-full bg-[#141418] border-t border-[#32323d] rounded-t-[28px] p-5 space-y-3.5 max-h-[82%] overflow-y-auto">
+        <div class="w-10 h-1 rounded-full bg-[#3f3f4d] mx-auto"></div>
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <div class="text-[11px] font-semibold text-[#a5b4fc]" id="tutBadge">ফ্রি API সেটআপ গাইড</div>
+            <h3 class="text-base font-bold text-white mt-0.5" id="tutTitle">API Key গাইড</h3>
+          </div>
+          <button id="closeTutBtn" class="w-8 h-8 rounded-full bg-[#1d1d23] flex items-center justify-center"><i data-lucide="x" class="w-4 h-4"></i></button>
+        </div>
+        <div class="text-xs text-[#d1d5db] bg-[#1d1d23] rounded-2xl p-3 border border-[#32323d]" id="tutFreeNote"></div>
+        <ol class="space-y-2 text-xs text-[#e5e7eb] list-decimal pl-5 leading-relaxed" id="tutStepsList"></ol>
+        <a id="tutLinkBtn" href="#" target="_blank" rel="noopener noreferrer" class="w-full py-3 rounded-full bg-white text-[#08080a] font-bold text-xs flex items-center justify-center gap-2">
+          <i data-lucide="external-link" class="w-4 h-4"></i>
+          অফিশিয়াল ওয়েবসাইট খোলো
+        </a>
+      </div>
+    </div>
+
+    <!-- ==================== ADD CLIP (+) TWO-OPTION SHEET ==================== -->
+    <div id="addMenuSheet" class="hidden absolute inset-0 z-40 bg-black/70 backdrop-blur-sm flex items-end justify-center">
+      <div class="w-full bg-[#141418] border-t border-[#32323d] rounded-t-[28px] p-4 space-y-3">
+        <div class="w-10 h-1 rounded-full bg-[#3f3f4d] mx-auto"></div>
+        <div class="flex items-center justify-between">
+          <span class="text-sm font-bold text-white">টাইমলাইনে ক্লিপ যোগ করো</span>
+          <button id="closeAddMenuBtn" class="w-8 h-8 rounded-full bg-[#1d1d23] flex items-center justify-center"><i data-lucide="x" class="w-4 h-4"></i></button>
+        </div>
+        <button id="optGalleryBtn" class="w-full p-3.5 rounded-2xl bg-[#1d1d23] border border-[#32323d] flex items-center gap-3 text-left">
+          <div class="w-11 h-11 rounded-2xl bg-[#14532d] text-emerald-200 flex items-center justify-center shrink-0"><i data-lucide="image-plus" class="w-5 h-5"></i></div>
+          <div><div class="text-sm font-bold text-white">গ্যালারি থেকে ভিডিও / ছবি</div><div class="text-[11px] text-[#9ca3af]">ফোনের মেমোরি থেকে সরাসরি অ্যাড করো</div></div>
+        </button>
+        <button id="optStockSearchBtn" class="w-full p-3.5 rounded-2xl bg-[#1d1d23] border border-[#32323d] flex items-center gap-3 text-left">
+          <div class="w-11 h-11 rounded-2xl bg-[#155e75] text-[#a5f3fc] flex items-center justify-center shrink-0"><i data-lucide="search" class="w-5 h-5"></i></div>
+          <div><div class="text-sm font-bold text-white">ইমেজ ও স্টক ফুটেজ সার্চ</div><div class="text-[11px] text-[#9ca3af]">Pixabay • Pexels • Unsplash • Cloudflare AI</div></div>
+        </button>
+      </div>
+    </div>
+
+    <!-- ==================== STOCK SEARCH MODAL ==================== -->
+    <div id="stockSearchModal" class="hidden absolute inset-0 z-50 bg-[#08080a] flex flex-col">
+      <div class="h-14 px-3 flex items-center gap-2 border-b border-[#22222a] shrink-0">
+        <button id="closeStockModalBtn" class="w-9 h-9 rounded-full bg-[#1d1d23] flex items-center justify-center"><i data-lucide="arrow-left" class="w-4 h-4"></i></button>
+        <div class="flex-1 flex items-center gap-2 bg-[#1d1d23] border border-[#32323d] rounded-full px-3.5 py-2">
+          <i data-lucide="search" class="w-4 h-4 text-[#9ca3af]"></i>
+          <input id="stockQueryInput" type="text" placeholder="সার্চ: server, usb, bunker, code..." class="bg-transparent text-xs text-white focus:outline-none w-full" />
+        </div>
+      </div>
+      <div class="px-3 py-2.5 flex items-center gap-1.5 shrink-0">
+        <button data-stype="all" class="stype-btn px-3 py-1 rounded-full text-[11px] font-semibold">সব</button>
+        <button data-stype="video" class="stype-btn px-3 py-1 rounded-full text-[11px] font-semibold">স্টক ভিডিও</button>
+        <button data-stype="image" class="stype-btn px-3 py-1 rounded-full text-[11px] font-semibold">ইমেজ / AI</button>
+      </div>
+      <div id="stockResultsGrid" class="flex-1 overflow-y-auto px-3 pb-4 grid grid-cols-2 gap-2.5 content-start"></div>
+    </div>
+
+    <!-- ==================== AUTO API KEY ERROR POPUP ==================== -->
+    <div id="apiErrorPopup" class="hidden absolute inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+      <div class="w-full max-w-[340px] bg-[#1a1516] border border-[#7f1d1d] rounded-[26px] p-5 space-y-3.5 shadow-2xl">
+        <div class="flex items-start gap-3">
+          <div class="w-10 h-10 rounded-2xl bg-[#450a0a] text-[#fca5a5] flex items-center justify-center shrink-0"><i data-lucide="alert-triangle" class="w-5 h-5"></i></div>
+          <div>
+            <h3 class="text-sm font-bold text-white" id="errPopupTitle">API কি-তে সমস্যা!</h3>
+            <p class="text-[11.5px] text-[#e5d5d5] mt-1 leading-relaxed" id="errPopupMsg"></p>
+          </div>
+        </div>
+        <input id="errPopupInput" type="text" placeholder="নতুন সঠিক API কি পেস্ট করো..." class="w-full px-3.5 py-2.5 rounded-2xl bg-[#0e0e12] border border-[#5c2b2f] focus:border-[#fca5a5] focus:outline-none text-xs font-mono text-white" />
+        <div class="flex gap-2">
+          <button id="errPopupGuide" class="px-3.5 py-2.5 rounded-full bg-[#1d1d23] text-[#a5b4fc] text-xs font-semibold">গাইড</button>
+          <button id="errPopupCancel" class="flex-1 py-2.5 rounded-full bg-[#26262f] text-white text-xs font-semibold">পরে</button>
+          <button id="errPopupSave" class="flex-1 py-2.5 rounded-full bg-white text-[#08080a] text-xs font-bold">আপডেট</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== EXPORT MODAL ==================== -->
+    <div id="exportModal" class="hidden absolute inset-0 z-40 bg-black/75 backdrop-blur-sm flex items-end justify-center">
+      <div class="w-full bg-[#141418] border-t border-[#32323d] rounded-t-[28px] p-5 space-y-3">
+        <div class="flex items-center justify-between">
+          <span class="text-sm font-bold text-white">Export Video (60fps)</span>
+          <button id="closeExportBtn" class="w-8 h-8 rounded-full bg-[#1d1d23] flex items-center justify-center"><i data-lucide="x" class="w-4 h-4"></i></button>
+        </div>
+        <div class="text-xs text-[#9ca3af] flex justify-between"><span>কোয়ালিটি</span><span class="text-white font-semibold" id="expResText">1080P • 60fps • H.264</span></div>
+        <div id="expBarWrap" class="hidden space-y-1.5">
+          <div class="h-2.5 bg-[#08080a] rounded-full overflow-hidden"><div id="expBar" class="h-full bg-[#a5b4fc] transition-all duration-150" style="width:0%"></div></div>
+          <div id="expText" class="text-[11px] font-mono text-[#67e8f9]">এনকোডিং হচ্ছে...</div>
+        </div>
+        <button id="startExportBtn" class="w-full py-3 rounded-full bg-white text-[#08080a] font-bold text-xs">গ্যালারিতে সেভ করো (ডেমো)</button>
+      </div>
+    </div>
+
+    <div id="toast" class="hidden absolute top-14 left-1/2 -translate-x-1/2 z-50 px-4 py-1.5 rounded-full bg-[#26262f] border border-[#3f3f4d] text-white text-[11px] font-medium shadow-xl whitespace-nowrap"></div>
+  </div>
+
+  <script>
+    const PX_PER_SEC = 44;
+    const MIN_CLIP_SEC = 1.5;
+    const MAX_CLIP_SEC = 20;
+
+    const API_GUIDES = {
+      gemini: {
+        short: 'Gemini',
+        title: 'Gemini API Key কীভাবে নেবে',
+        freeNote: 'সম্পূর্ণ ফ্রি টিয়ার (কোনো কার্ড লাগে না) • স্ক্রিপ্ট, SRT সিঙ্ক ও ছবি ভিজ্যুয়াল যাচাইয়ের জন্য।',
+        url: 'https://aistudio.google.com/app/apikey',
+        steps: [
+          'নিচের বাটনে ক্লিক করে Google AI Studio ওপেন করো এবং তোমার Gmail দিয়ে লগইন করো।',
+          'উপরে ডানে বা মাঝখানে "Create API key" বাটনে চাপো।',
+          'একটা প্রজেক্ট সিলেক্ট করলে "AIza..." দিয়ে শুরু হওয়া একটা লম্বা কি তৈরি হবে।',
+          'সেই কি-টা কপি করে অ্যাপের Settings-এর Gemini API Key বক্সে পেস্ট করে "সেভ" চাপো।'
+        ]
+      },
+      cf_acc: {
+        short: 'Cloudflare ID',
+        title: 'Cloudflare Account ID কোথায় পাবে',
+        freeNote: 'দৈনিক ১০,০০০ নিউরন ফ্রি • FLUX দিয়ে দিনে ~৯৫–১৭০টি HD AI ছবি বানাতে পারবে।',
+        url: 'https://dash.cloudflare.com/',
+        steps: [
+          'Cloudflare ড্যাশবোর্ডে ফ্রি অ্যাকাউন্ট খুলে লগইন করো।',
+          'হোম পেজে বা "Workers & Pages" অপশনে গেলে ডানদিকের সাইডবারে "Account ID" দেখতে পাবে।',
+          'পাশের কপি আইকনে চাপ দিয়ে ৩২ অক্ষরের আইডিটা কপি করো।',
+          'অ্যাপে "Cloudflare Account ID" বক্সে পেস্ট করে সেভ করো।'
+        ]
+      },
+      cf_tok: {
+        short: 'CF Token',
+        title: 'Cloudflare Workers AI Token তৈরি',
+        freeNote: 'একই Cloudflare ফ্রি অ্যাকাউন্ট থেকেই তৈরি করা যায় — শুধু Workers AI পারমিশন দিতে হবে।',
+        url: 'https://dash.cloudflare.com/profile/api-tokens',
+        steps: [
+          'লিংকে গিয়ে "Create Token" বাটনে চাপো।',
+          '"Workers AI" টেমপ্লেট সিলেক্ট করো (অথবা Custom Token-এ Account → Workers AI → Read & Edit দাও)।',
+          '"Continue to summary" → "Create Token" চেপে টোকেনটা তৈরি করো।',
+          'স্ক্রিনে দেখানো টোকেনটা একবারই দেখা যাবে — কপি করে অ্যাপে পেস্ট করে সেভ করো।'
+        ]
+      },
+      pixabay: {
+        short: 'Pixabay',
+        title: 'Pixabay API Key কীভাবে নেবে',
+        freeNote: '১০০% ফ্রি • মিনিটে ১০০ রিকোয়েস্ট • ৪০ লাখের বেশি HD স্টক ভিডিও ও ছবি।',
+        url: 'https://pixabay.com/api/docs/',
+        steps: [
+          'Pixabay-তে ফ্রি অ্যাকাউন্ট খুলে লগইন করো।',
+          'উপরের লিংকে API Docs পেজটি খোলো।',
+          'একটু নিচে স্ক্রল করে "Parameters" অংশের ভেতরে সবুজ রঙের "key" লাইনে তোমার নিজের API Key দেখাবে।',
+          'ওটা কপি করে অ্যাপের Pixabay API Key বক্সে পেস্ট করে সেভ করো।'
+        ]
+      },
+      unsplash: {
+        short: 'Unsplash',
+        title: 'Unsplash Access Key কীভাবে নেবে',
+        freeNote: '১০০% ফ্রি (Demo Tier) • ঘণ্টায় ৫০ রিকোয়েস্ট • ৯০ লাখ+ হাই-রেস ডকুমেন্টারি ছবি।',
+        url: 'https://unsplash.com/developers',
+        steps: [
+          'Unsplash Developers পেজে লগইন করে "Your apps" → "New Application" চাপো।',
+          'সবগুলো চেকবক্সে টিক দিয়ে অ্যাপের যেকোনো একটা নাম (যেমন: MotionStudio) দিয়ে তৈরি করো।',
+          'পেজের নিচে গেলে "Access Key" দেখতে পাবে (Secret Key নয়, Access Key!)।',
+          'Access Key-টা কপি করে অ্যাপে পেস্ট করে সেভ করো।'
+        ]
+      },
+      pexels: {
+        short: 'Pexels',
+        title: 'Pexels API Key কীভাবে নেবে (অপশনাল)',
+        freeNote: 'ফ্রি অতিরিক্ত স্টক ভিডিও সোর্স (Pixabay-এর ব্যাকআপ হিসেবে কাজ করে)।',
+        url: 'https://www.pexels.com/api/',
+        steps: [
+          'Pexels API পেজে গিয়ে ফ্রি অ্যাকাউন্ট খুলে লগইন করো।',
+          '"Your API Key" বাটনে ক্লিক করে ছোট্ট ফর্মটা পূরণ করো (কী কাজে ব্যবহার করবে তা লেখো)।',
+          'সাথে সাথেই তোমার স্ক্রিনে API Key তৈরি হয়ে যাবে।',
+          'কপি করে অ্যাপে পেস্ট করে সেভ করো।'
+        ]
+      }
+    };
+
+    const STOCK_CATALOG = [
+      { id: 's1', title: 'Server Room Corridor', tags: 'server cyber data dark', type: 'video', source: 'Pixabay HD', dur: 5.0, icon: 'server', bg: 'linear-gradient(135deg,#0f172a,#0284c7,#1e1b4b)' },
+      { id: 's2', title: 'USB Flash Drive', tags: 'usb pendrive cyber laptop', type: 'video', source: 'Pexels HD', dur: 4.5, icon: 'usb', bg: 'linear-gradient(135deg,#1e1b4b,#6d28d9,#0f172a)' },
+      { id: 's3', title: 'Underground Bunker', tags: 'bunker nuclear natanz iran', type: 'image', source: 'Cloudflare FLUX', dur: 5.5, icon: 'shield-alert', bg: 'linear-gradient(135deg,#18181b,#3f3f46,#0c4a6e)' },
+      { id: 's4', title: 'Control Room Radar', tags: 'control room monitor radar', type: 'video', source: 'Pixabay HD', dur: 6.0, icon: 'radar', bg: 'linear-gradient(135deg,#022c22,#0f766e,#0f172a)' },
+      { id: 's5', title: 'Centrifuge Hall', tags: 'centrifuge uranium nuclear', type: 'image', source: 'Unsplash HD', dur: 5.0, icon: 'cpu', bg: 'linear-gradient(135deg,#111827,#334155,#0f766e)' },
+      { id: 's6', title: 'Hacker Typing Code', tags: 'hacker code typing cyber', type: 'video', source: 'Pexels HD', dur: 4.0, icon: 'terminal', bg: 'linear-gradient(135deg,#052e16,#15803d,#09090b)' }
+    ];
+
+    const state = {
+      inputMode: 'srt',
+      studioMode: 'ক্রিমসন ডার্ক',
+      aspect: '16:9',
+      res: '1080P',
+      selectedClipId: 1,
+      toolbarMode: 'main',
+      drawerTab: null,
+      stockFilter: 'all',
+      playing: false,
+      rafId: null,
+      lastTs: 0,
+      playheadSec: 0,
+      showSubs: false,
+      bgmTrack: 'Dark Tension',
+      bgmVol: 25,
+      history: [],
+      redoStack: [],
+      errTargetKeyId: null,
+      clips: [
+        { id: 1, label: 'ওয়ার রুম', headline: '২০১০: প্রথম সাইবার যুদ্ধ', sub: 'কোনো বোমা ছাড়াই ঘটে গেল ডিজিটাল যুদ্ধ।', color: 'crimson', source: 'Cloudflare FLUX', duration: 6.0, zoom: 100, panX: 0, sfx: 'Bass Hit', filter: 'normal', bg: 'linear-gradient(135deg,#18141f,#30203a,#6e1d26)', icon: 'monitor-dot', mediaUrl: null, mediaKind: null },
+        { id: 2, label: 'বাংকার', headline: 'মাটির নিচে নাতানজ কেন্দ্র', sub: 'কম্পিউটারে ছিল না কোনো ইন্টারনেট সংযোগ।', color: 'white', source: 'Cloudflare FLUX', duration: 5.0, zoom: 106, panX: 0, sfx: 'Whoosh', filter: 'dark', bg: 'linear-gradient(135deg,#1b1919,#332c2b,#143844)', icon: 'shield-alert', mediaUrl: null, mediaKind: null },
+        { id: 3, label: 'USB ড্রাইভ', headline: 'একটি সাধারণ পেনড্রাইভ', sub: 'অদৃশ্য শত্রু ঢুকে পড়ল USB-এর মাধ্যমে।', color: 'gold', source: 'Pixabay HD', duration: 5.0, zoom: 100, panX: 0, sfx: 'Glitch', filter: 'normal', bg: 'linear-gradient(135deg,#21172a,#532f73,#131521)', icon: 'usb', mediaUrl: null, mediaKind: null },
+        { id: 4, label: 'সেন্ট্রিফিউজ', headline: 'স্টাক্সনেটের নিঃশব্দ দখল', sub: 'নিয়ন্ত্রণ নিল ইউরেনিয়াম সেন্ট্রিফিউজগুলোর।', color: 'crimson', source: 'Cloudflare FLUX', duration: 6.0, zoom: 110, panX: 0, sfx: 'Riser', filter: 'teal', bg: 'linear-gradient(135deg,#0d2624,#185c57,#131b26)', icon: 'cpu', mediaUrl: null, mediaKind: null },
+        { id: 5, label: 'স্পার্ক', headline: 'ভেতর থেকে ধ্বংস যন্ত্র', sub: 'অকেজো হয়ে পড়ল প্রায় ১,০০০ সেন্ট্রিফিউজ।', color: 'gold', source: 'Cloudflare FLUX', duration: 6.0, zoom: 105, panX: 0, sfx: 'Bass Hit', filter: 'warm', bg: 'linear-gradient(135deg,#2e1314,#7a2521,#734218)', icon: 'flame', mediaUrl: null, mediaKind: null },
+        { id: 6, label: 'গ্লোবাল ম্যাপ', headline: 'বারুদ নয়, কয়েক লাইন কোড', sub: 'আধুনিক যুদ্ধের ভয়ংকর অস্ত্র এখন কোড।', color: 'white', source: 'Pixabay HD', duration: 6.0, zoom: 100, panX: 0, sfx: 'Whoosh', filter: 'normal', bg: 'linear-gradient(135deg,#0c1524,#176273,#1f3261)', icon: 'globe', mediaUrl: null, mediaKind: null }
+      ],
+      projects: [
+        { id: 'p1', name: '1228-Stuxnet', title: 'স্টাক্সনেট সাইবার যুদ্ধ', mode: 'ক্রিমসন ডার্ক', aspect: '16:9', dur: '00:34', bg: 'linear-gradient(135deg,#30203a,#6e1d26)', icon: 'shield-alert' },
+        { id: 'p2', name: '1227-Apollo', title: 'অ্যাপোলো ১১ চাঁদে অবতরণ', mode: 'ডকুমেন্টারি', aspect: '16:9', dur: '00:54', bg: 'linear-gradient(135deg,#18212f,#3b4554)', icon: 'orbit' },
+        { id: 'p3', name: '1226-AI', title: 'এআই কীভাবে কাজ করে', mode: 'এক্সপ্লেইনার', aspect: '9:16', dur: '00:45', bg: 'linear-gradient(135deg,#185c57,#1f3261)', icon: 'cpu' }
+      ],
+      apiKeys: [
+        { id: 'gemini', label: 'Gemini API Key', hint: 'AIza... (স্ক্রিপ্ট ও ভিজ্যুয়াল QC)', val: '' },
+        { id: 'cf_acc', label: 'Cloudflare Account ID', hint: '৩২ অক্ষরের আইডি', val: '' },
+        { id: 'cf_tok', label: 'Cloudflare API Token', hint: 'Workers AI টোকেন', val: '' },
+        { id: 'pixabay', label: 'Pixabay API Key', hint: 'HD স্টক ভিডিও ও ছবি', val: '' },
+        { id: 'unsplash', label: 'Unsplash Access Key', hint: 'হাই-রেস ছবি', val: '' },
+        { id: 'pexels', label: 'Pexels API Key (অপশনাল)', hint: 'অতিরিক্ত স্টক ভিডিও', val: '' }
+      ],
+      nextId: 7
+    };
+
+    try {
+      const s = localStorage.getItem('ms_dark_m3_keys');
+      if (s) {
+        const m = JSON.parse(s);
+        state.apiKeys.forEach(k => { if (m[k.id]) k.val = m[k.id]; });
+      }
+    } catch (_) {}
+
+    const saveKeys = () => {
+      const m = {};
+      state.apiKeys.forEach(k => { if (k.val.trim()) m[k.id] = k.val.trim(); });
+      try { localStorage.setItem('ms_dark_m3_keys', JSON.stringify(m)); } catch (_) {}
+    };
+
+    const scrollEl = document.getElementById('timelineScroll');
+    const getTotal = () => state.clips.reduce((a, c) => a + c.duration, 0);
+    const getClip = () => state.clips.find(c => c.id === state.selectedClipId) || state.clips[0];
+    const fmtSec = s => {
+      const v = Math.max(0, s);
+      return `${String(Math.floor(v / 60)).padStart(2, '0')}:${(v % 60).toFixed(1).padStart(4, '0')}`;
+    };
+
+    function toast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(el._t);
+      el._t = setTimeout(() => el.classList.add('hidden'), 2000);
+    }
+
+    function pushHistory() {
+      state.history.push(JSON.stringify(state.clips));
+      if (state.history.length > 25) state.history.shift();
+      state.redoStack = [];
+    }
+
+    function openTutorial(keyId) {
+      const g = API_GUIDES[keyId];
+      if (!g) return;
+      document.getElementById('tutTitle').textContent = g.title;
+      document.getElementById('tutFreeNote').textContent = g.freeNote;
+      document.getElementById('tutStepsList').innerHTML = g.steps.map(s => `<li>${s}</li>`).join('');
+      document.getElementById('tutLinkBtn').href = g.url;
+      document.getElementById('tutorialSheet').classList.remove('hidden');
+      if (window.lucide) lucide.createIcons();
+    }
+    document.getElementById('closeTutBtn').addEventListener('click', () => document.getElementById('tutorialSheet').classList.add('hidden'));
+
+    function switchMainTab(tab) {
+      document.getElementById('view-main').classList.remove('hidden');
+      document.getElementById('view-editor').classList.add('hidden');
+      ['home', 'studio', 'projects', 'settings'].forEach(t => {
+        document.getElementById('tab-' + t).classList.toggle('hidden', t !== tab);
+      });
+      document.querySelectorAll('.b-nav').forEach(btn => {
+        const active = btn.dataset.nav === tab || (tab === 'studio' && btn.dataset.nav === 'home');
+        btn.style.color = active ? '#ffffff' : '#6b7280';
+      });
+      if (tab === 'settings') renderSettingsApiKeys();
+      if (tab === 'projects') renderProjectsList();
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function openEditor(title, drawer) {
+      if (title) document.getElementById('editorTitle').textContent = title;
+      state.drawerTab = drawer || null;
+      document.getElementById('view-main').classList.add('hidden');
+      document.getElementById('view-editor').classList.remove('hidden');
+      renderAllEditor();
+    }
+
+    // Home recent row (like 18341.jpg)
+    function renderHomeRecent() {
+      document.getElementById('homeRecentRow').innerHTML = state.projects.map(p => `
+        <button data-pt="${p.title}" data-pa="${p.aspect}" class="hr-card shrink-0 w-[86px] h-[86px] rounded-2xl overflow-hidden relative flex flex-col justify-between p-2 text-left border border-white/10" style="background:${p.bg}">
+          <div class="w-6 h-6 rounded-lg bg-black/35 flex items-center justify-center text-white"><i data-lucide="${p.icon}" class="w-3.5 h-3.5"></i></div>
+          <div class="text-[9.5px] font-bold text-white truncate">✂ ${p.name}</div>
+        </button>
+      `).join('') + `
+        <button id="homeMoreProjBtn" class="shrink-0 w-[56px] h-[86px] rounded-2xl bg-[#18191f] border border-white/10 flex items-center justify-center text-white/80">
+          <i data-lucide="chevron-right" class="w-5 h-5"></i>
+        </button>`;
+      document.querySelectorAll('.hr-card').forEach(b => b.addEventListener('click', () => { state.aspect = b.dataset.pa; openEditor(b.dataset.pt); }));
+      document.getElementById('homeMoreProjBtn').addEventListener('click', () => switchMainTab('projects'));
+    }
+
+    // Studio Controls
+    function renderStudioControls() {
+      document.querySelectorAll('.src-seg-btn').forEach(b => {
+        const active = b.dataset.src === state.inputMode;
+        b.className = active ? 'src-seg-btn px-3 py-1 rounded-full font-semibold bg-[#312e81] text-[#e0e7ff]' : 'src-seg-btn px-3 py-1 rounded-full font-medium text-[#9ca3af]';
+      });
+      document.getElementById('inputModeSrt').classList.toggle('hidden', state.inputMode !== 'srt');
+      document.getElementById('inputModeText').classList.toggle('hidden', state.inputMode !== 'text');
+      document.querySelectorAll('.st-ar-btn').forEach(b => {
+        const active = b.dataset.ar === state.aspect;
+        b.className = active ? 'st-ar-btn px-2.5 py-1 rounded-full text-[11px] font-semibold border border-[#a5b4fc] bg-[#312e81] text-white' : 'st-ar-btn px-2.5 py-1 rounded-full text-[11px] font-medium border border-[#32323d] bg-[#1d1d23] text-[#9ca3af]';
+      });
+      document.querySelectorAll('.st-mode-btn').forEach(b => {
+        const active = b.dataset.sm === state.studioMode;
+        b.className = active ? 'st-mode-btn py-2.5 rounded-2xl border border-[#a5b4fc] bg-[#312e81] text-white font-semibold' : 'st-mode-btn py-2.5 rounded-2xl border border-[#32323d] bg-[#1d1d23] text-[#d1d5db] font-medium';
+      });
+    }
+
+    document.querySelectorAll('.src-seg-btn').forEach(b => b.addEventListener('click', () => { state.inputMode = b.dataset.src; renderStudioControls(); }));
+    document.querySelectorAll('.st-ar-btn').forEach(b => b.addEventListener('click', () => { state.aspect = b.dataset.ar; renderStudioControls(); }));
+    document.querySelectorAll('.st-mode-btn').forEach(b => b.addEventListener('click', () => { state.studioMode = b.dataset.sm; renderStudioControls(); }));
+    document.getElementById('directScriptInput').addEventListener('input', e => { document.getElementById('charCountLabel').textContent = `${e.target.value.length} অক্ষর`; });
+    document.getElementById('pickAudioBtn').addEventListener('click', () => document.getElementById('audioFileInput').click());
+    document.getElementById('audioFileInput').addEventListener('change', e => { if (e.target.files?.[0]) document.getElementById('audioFileName').textContent = e.target.files[0].name; });
+    document.getElementById('pickSrtBtn').addEventListener('click', () => document.getElementById('srtFileInput').click());
+    document.getElementById('srtFileInput').addEventListener('change', e => { if (e.target.files?.[0]) document.getElementById('srtFileName').textContent = e.target.files[0].name; });
+    document.getElementById('startAutoEditBtn').addEventListener('click', () => {
+      if (state.inputMode === 'text' && !document.getElementById('directScriptInput').value.trim()) { toast('আগে বাংলা টেক্সট পেস্ট করো বা SRT ফাইল দাও'); return; }
+      openEditor(`নতুন ${state.studioMode} প্রজেক্ট`);
+      toast('অটো-এডিট সম্পন্ন — এখন টাইমলাইনে এডিট করো!');
+    });
+
+    // Projects List
+    function renderProjectsList() {
+      document.getElementById('projectsListWrap').innerHTML = state.projects.map(p => `
+        <div class="bg-[#141418] border border-[#292933] rounded-[22px] p-3 flex items-center gap-3">
+          <div class="w-16 h-16 rounded-2xl flex items-center justify-center shrink-0 text-white" style="background:${p.bg}"><i data-lucide="${p.icon}" class="w-6 h-6"></i></div>
+          <div class="flex-1 min-w-0">
+            <div class="text-sm font-bold text-white truncate">${p.title}</div>
+            <div class="text-[11px] text-[#9ca3af] mt-0.5">${p.mode} • ${p.aspect} • ${p.dur}</div>
+          </div>
+          <button data-pt="${p.title}" data-pa="${p.aspect}" class="op-btn px-3.5 py-2 rounded-full bg-white text-[#08080a] text-xs font-extrabold shrink-0">এডিট</button>
+        </div>`).join('');
+      document.querySelectorAll('.op-btn').forEach(b => b.addEventListener('click', () => { state.aspect = b.dataset.pa; openEditor(b.dataset.pt); }));
+      if (window.lucide) lucide.createIcons();
+    }
+
+    // Settings API Keys (AUTO-HIDE saved keys + inline TUTORIAL button on EVERY key!)
+    function renderSettingsApiKeys() {
+      const card = document.getElementById('settingsApiCard');
+      const unset = state.apiKeys.filter(k => !k.val.trim());
+      if (unset.length === 0) {
+        card.innerHTML = `
+          <div class="flex items-center gap-3 py-1">
+            <div class="w-10 h-10 rounded-2xl bg-[#14532d] text-emerald-200 flex items-center justify-center shrink-0"><i data-lucide="check-circle-2" class="w-5 h-5"></i></div>
+            <div>
+              <div class="text-sm font-bold text-white">সব API কি সেট করা আছে</div>
+              <div class="text-[11px] text-[#9ca3af]">সেভ হওয়া বক্সগুলো অটোমেটিক লুকিয়ে আছে। কোনো সমস্যা হলে পপআপ আসবে।</div>
+            </div>
+          </div>`;
+      } else {
+        const savedCount = state.apiKeys.length - unset.length;
+        card.innerHTML = `
+          <div class="flex items-center justify-between">
+            <div class="text-xs font-bold text-white">বাকি API কি (${unset.length}টি)</div>
+            ${savedCount > 0 ? `<span class="text-[10.5px] text-emerald-400 font-semibold">✓ ${savedCount}টি সেভ ও হাইড</span>` : ''}
+          </div>
+          <div class="space-y-3">
+            ${unset.map(k => `
+              <div class="space-y-1.5">
+                <div class="flex items-center justify-between gap-2">
+                  <label class="text-[11.5px] font-semibold text-white/95">${k.label}</label>
+                  <button data-guide="${k.id}" class="g-btn px-2.5 py-0.5 rounded-full bg-[#312e81]/60 hover:bg-[#312e81] border border-[#6366f1]/40 text-[#c7d2fe] text-[10px] font-semibold flex items-center gap-1">
+                    <i data-lucide="book-open" class="w-3 h-3"></i>গাইড
+                  </button>
+                </div>
+                <div class="flex gap-2">
+                  <input data-kid="${k.id}" type="password" placeholder="${k.hint}" class="set-k-inp flex-1 px-3 py-2 rounded-2xl bg-[#0e0e12] border border-[#32323d] focus:border-[#a5b4fc] focus:outline-none text-xs font-mono text-white" />
+                  <button data-save-kid="${k.id}" class="set-k-save px-3.5 py-2 rounded-2xl bg-white text-[#08080a] text-[11px] font-bold shrink-0">সেভ</button>
+                </div>
+              </div>`).join('')}
+          </div>`;
+      }
+
+      // Quick guide pills always accessible even when all keys are hidden
+      document.getElementById('quickGuideButtons').innerHTML = Object.entries(API_GUIDES).map(([id, g]) => `
+        <button data-guide="${id}" class="g-btn py-2 px-3 rounded-xl bg-[#1d1d23] hover:bg-[#26262f] border border-[#32323d] text-[11px] font-semibold text-[#c7d2fe] flex items-center justify-between">
+          <span>${g.short}</span>
+          <i data-lucide="chevron-right" class="w-3.5 h-3.5 opacity-70"></i>
+        </button>`).join('');
+
+      document.querySelectorAll('.g-btn').forEach(b => b.addEventListener('click', () => openTutorial(b.dataset.guide)));
+      document.querySelectorAll('.set-k-save').forEach(btn => btn.addEventListener('click', () => {
+        const id = btn.dataset.saveKid;
+        const val = document.querySelector(`.set-k-inp[data-kid="${id}"]`)?.value.trim() || '';
+        if (!val) { toast('আগে API কি পেস্ট করো'); return; }
+        const t = state.apiKeys.find(x => x.id === id);
+        if (t) t.val = val;
+        saveKeys();
+        renderSettingsApiKeys();
+        toast(`${t.label} সেভ হয়ে লুকিয়ে গেছে ✓`);
+      }));
+      if (window.lucide) lucide.createIcons();
+    }
+
+    // Error Popup
+    function showApiErrorPopup(keyId, reason) {
+      const target = state.apiKeys.find(k => k.id === keyId) || state.apiKeys[0];
+      state.errTargetKeyId = target.id;
+      document.getElementById('errPopupTitle').textContent = `${target.label}-এ সমস্যা!`;
+      document.getElementById('errPopupMsg').textContent = reason;
+      document.getElementById('errPopupInput').value = '';
+      document.getElementById('apiErrorPopup').classList.remove('hidden');
+      if (window.lucide) lucide.createIcons();
+    }
+    document.getElementById('simulateKeyErrorBtn').addEventListener('click', () => showApiErrorPopup('pixabay', 'Pixabay API Key-টি কাজ করছে না (HTTP 401)। নিচে নতুন সঠিক কি দাও অথবা গাইড দেখো।'));
+    document.getElementById('errPopupGuide').addEventListener('click', () => { openTutorial(state.errTargetKeyId || 'pixabay'); });
+    document.getElementById('errPopupCancel').addEventListener('click', () => document.getElementById('apiErrorPopup').classList.add('hidden'));
+    document.getElementById('errPopupSave').addEventListener('click', () => {
+      const val = document.getElementById('errPopupInput').value.trim();
+      if (!val) { toast('নতুন কি পেস্ট করো'); return; }
+      const t = state.apiKeys.find(k => k.id === state.errTargetKeyId);
+      if (t) t.val = val;
+      saveKeys();
+      renderSettingsApiKeys();
+      document.getElementById('apiErrorPopup').classList.add('hidden');
+      toast(`${t.label} আপডেট হয়েছে ✓`);
+    });
+    document.getElementById('resetAllKeysBtn').addEventListener('click', () => { state.apiKeys.forEach(k => k.val = ''); saveKeys(); renderSettingsApiKeys(); toast('সব API কি রিসেট হয়েছে'); });
+
+    // Editor logic (60fps rAF + Drag Trim + Add Menu)
+    function renderPreview() {
+      const c = getClip(); if (!c) return;
+      const box = document.getElementById('previewBox');
+      box.className = state.aspect === '9:16'
+        ? 'relative h-full aspect-[9/16] max-w-full rounded-[22px] overflow-hidden bg-[#101015] border border-[#292933] shadow-xl flex items-center justify-center'
+        : 'relative w-full h-full rounded-[22px] overflow-hidden bg-[#101015] border border-[#292933] shadow-xl flex items-center justify-center';
+      document.getElementById('aspectTiny').textContent = state.aspect;
+      const vis = document.getElementById('previewVisual');
+      vis.style.transform = `translateZ(0) scale(${c.zoom / 100}) translateX(${c.panX}%)`;
+      if (c.mediaUrl && c.mediaKind === 'image') { vis.style.background = '#000'; vis.innerHTML = `<img src="${c.mediaUrl}" class="w-full h-full object-cover" />`; }
+      else if (c.mediaUrl && c.mediaKind === 'video') {
+        vis.style.background = '#000';
+        const ex = vis.querySelector('video');
+        if (!ex || ex.dataset.src !== c.mediaUrl) vis.innerHTML = `<video data-src="${c.mediaUrl}" src="${c.mediaUrl}" class="w-full h-full object-cover" muted loop playsinline autoplay></video>`;
+      } else {
+        vis.style.background = c.bg;
+        vis.innerHTML = `<div class="w-16 h-16 rounded-2xl bg-black/35 border border-white/15 backdrop-blur flex items-center justify-center mb-1.5"><i data-lucide="${c.icon}" class="w-8 h-8 text-white"></i></div><div class="text-[11px] font-semibold tracking-wider text-white/75 uppercase">${c.label}</div>`;
+      }
+      const hl = document.getElementById('previewHeadline');
+      hl.textContent = c.headline;
+      hl.className = `px-2.5 py-1 rounded-xl font-bold text-[14.5px] leading-snug shadow-lg ${c.color === 'crimson' ? 'bg-rose-600 text-white' : c.color === 'gold' ? 'bg-amber-400 text-black' : 'bg-white text-black'}`;
+      const sub = document.getElementById('previewSubtitle');
+      sub.textContent = c.sub; sub.classList.toggle('hidden', !state.showSubs);
+      document.getElementById('previewSourcePill').textContent = `${c.source} • ${c.duration.toFixed(1)}s`;
+      const sfxEl = document.getElementById('previewSfxBadge');
+      sfxEl.classList.toggle('hidden', c.sfx === 'none');
+      if (c.sfx !== 'none') sfxEl.textContent = '⚡ ' + c.sfx.toUpperCase();
+      document.getElementById('totTimeLabel').textContent = fmtSec(getTotal());
+      document.getElementById('bgmLaneText').textContent = state.bgmTrack === 'None' ? 'No BGM' : `♫ ${state.bgmTrack} • ${state.bgmVol}%`;
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function updateRulerAndWidths() {
+      const total = getTotal();
+      const totalW = Math.max(total * PX_PER_SEC, 280);
+      const pad = Math.round((scrollEl.clientWidth || 400) / 2);
+      const inner = document.getElementById('timelineInner');
+      inner.style.paddingLeft = pad + 'px'; inner.style.paddingRight = pad + 'px'; inner.style.width = (totalW + pad * 2) + 'px';
+      const ruler = document.getElementById('rulerRow'); ruler.style.width = totalW + 'px';
+      let r = ''; for (let s = 0; s <= Math.ceil(total); s += 2) r += `<span class="absolute whitespace-nowrap" style="left:${s * PX_PER_SEC}px">${fmtSec(s).slice(0, 5)}</span>`;
+      ruler.innerHTML = r;
+      document.getElementById('voiceBar').style.width = totalW + 'px';
+      document.getElementById('bgmBar').style.width = totalW + 'px';
+      document.getElementById('bgmBar').style.opacity = state.bgmTrack === 'None' ? '0.2' : '1';
+      document.getElementById('totTimeLabel').textContent = fmtSec(total);
+    }
+
+    function renderTimeline() {
+      updateRulerAndWidths();
+      document.getElementById('videoTrackRow').innerHTML = state.clips.map((c, idx) => {
+        const w = Math.max(56, c.duration * PX_PER_SEC - 4);
+        const isSel = c.id === state.selectedClipId;
+        const thumb = (c.mediaUrl && c.mediaKind === 'image') ? `background-image:url('${c.mediaUrl}'); background-size:cover; background-position:center;` : `background:${c.bg};`;
+        return `<div data-cid="${c.id}" class="tl-clip shrink-0 h-full rounded-xl overflow-hidden relative flex flex-col justify-between px-3.5 py-1.5 cursor-pointer ${isSel ? 'clip-active' : ''}" style="width:${w}px; ${thumb}">
+          ${isSel ? `<div class="trim-handle trim-handle-left" data-side="left" data-cid="${c.id}"><span class="trim-grip"></span></div>` : ''}
+          <div class="text-[9.5px] font-bold text-white truncate">#${idx + 1} ${c.label}</div>
+          <div class="flex items-center justify-between text-[8.5px] text-white/85 font-mono"><span class="clip-dur-lbl">${c.duration.toFixed(1)}s</span><span>${c.source.startsWith('Cloudflare') ? 'AI' : (c.source === 'Gallery' ? 'Phone' : 'HD')}</span></div>
+          ${isSel ? `<div class="trim-handle trim-handle-right" data-side="right" data-cid="${c.id}"><span class="trim-grip"></span></div>` : ''}
+        </div>`;
+      }).join('') + `<button id="inlineAddClipBtn" class="shrink-0 w-10 h-10 ml-1.5 rounded-2xl bg-white text-[#08080a] flex items-center justify-center shadow-lg"><i data-lucide="plus" class="w-5 h-5"></i></button>`;
+
+      document.getElementById('textTrackRow').innerHTML = state.clips.map(c => {
+        const w = Math.max(56, c.duration * PX_PER_SEC - 4);
+        const sel = c.id === state.selectedClipId ? 'bg-[#312e81] text-white border-[#a5b4fc]' : 'bg-[#1d1d23] text-[#9ca3af] border-[#32323d]';
+        return `<button data-cid="${c.id}" class="tl-text shrink-0 h-full rounded-xl border px-2 text-[9.5px] truncate text-left ${sel}" style="width:${w}px">${c.headline}</button>`;
+      }).join('');
+
+      document.querySelectorAll('.tl-clip').forEach(el => el.addEventListener('click', e => {
+        if (e.target.closest('.trim-handle')) return;
+        state.selectedClipId = Number(el.dataset.cid); state.toolbarMode = 'clip'; renderAllEditor();
+      }));
+      document.querySelectorAll('.tl-text').forEach(el => el.addEventListener('click', () => {
+        state.selectedClipId = Number(el.dataset.cid); state.toolbarMode = 'clip'; state.drawerTab = 'text'; renderAllEditor();
+      }));
+      document.querySelectorAll('.trim-handle').forEach(h => h.addEventListener('pointerdown', startTrimDrag));
+      document.getElementById('inlineAddClipBtn').addEventListener('click', () => { document.getElementById('addMenuSheet').classList.remove('hidden'); if (window.lucide) lucide.createIcons(); });
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function startTrimDrag(e) {
+      e.preventDefault(); e.stopPropagation();
+      const handle = e.currentTarget, cid = Number(handle.dataset.cid), side = handle.dataset.side;
+      const clip = state.clips.find(c => c.id === cid); if (!clip) return;
+      pushHistory();
+      const startX = e.clientX, startDur = clip.duration;
+      const clipEl = handle.closest('.tl-clip'), durLbl = clipEl.querySelector('.clip-dur-lbl');
+      const textEl = document.querySelector(`.tl-text[data-cid="${cid}"]`), hint = document.getElementById('trimHintLabel');
+      handle.setPointerCapture(e.pointerId);
+      const onMove = ev => {
+        const dx = ev.clientX - startX;
+        clip.duration = Number(Math.max(MIN_CLIP_SEC, Math.min(MAX_CLIP_SEC, startDur + ((side === 'right' ? dx : -dx) / PX_PER_SEC))).toFixed(1));
+        const nw = Math.max(56, clip.duration * PX_PER_SEC - 4);
+        clipEl.style.width = nw + 'px'; if (textEl) textEl.style.width = nw + 'px';
+        if (durLbl) durLbl.textContent = clip.duration.toFixed(1) + 's';
+        hint.textContent = `দৈর্ঘ্য: ${clip.duration.toFixed(1)}s`;
+        updateRulerAndWidths();
+        document.getElementById('previewSourcePill').textContent = `${clip.source} • ${clip.duration.toFixed(1)}s`;
+      };
+      const onUp = () => { handle.removeEventListener('pointermove', onMove); handle.removeEventListener('pointerup', onUp); handle.removeEventListener('pointercancel', onUp); hint.textContent = 'হ্যান্ডেল টেনে ছোট-বড় করো'; };
+      handle.addEventListener('pointermove', onMove); handle.addEventListener('pointerup', onUp); handle.addEventListener('pointercancel', onUp);
+    }
+
+    function renderDrawer() {
+      const dr = document.getElementById('editorDrawer'), c = getClip();
+      if (!state.drawerTab || !c) { dr.classList.add('hidden'); return; }
+      dr.classList.remove('hidden');
+      if (state.drawerTab === 'text') {
+        dr.innerHTML = `<div class="space-y-2 text-xs"><div class="flex justify-between items-center"><span class="font-bold">টেক্সট এডিট</span><button id="closeDrBtn" class="text-[11px] text-[#a5b4fc] font-semibold">ডান</button></div>
+          <input id="drHInp" type="text" value="${c.headline.replace(/"/g, '&quot;')}" class="w-full px-3 py-2 rounded-2xl bg-[#0e0e12] border border-[#32323d] text-xs text-white focus:border-[#a5b4fc] focus:outline-none" />
+          <div class="flex gap-1.5"><button data-col="crimson" class="dr-col flex-1 py-1.5 rounded-full bg-rose-600 text-white font-bold">ক্রিমসন</button><button data-col="gold" class="dr-col flex-1 py-1.5 rounded-full bg-amber-400 text-black font-bold">সোনালি</button><button data-col="white" class="dr-col flex-1 py-1.5 rounded-full bg-white text-black font-bold">সাদা</button></div></div>`;
+        document.getElementById('drHInp').addEventListener('input', e => { c.headline = e.target.value; renderPreview(); renderTimeline(); });
+        document.querySelectorAll('.dr-col').forEach(b => b.addEventListener('click', () => { c.color = b.dataset.col; renderPreview(); }));
+      } else if (state.drawerTab === 'crop') {
+        dr.innerHTML = `<div class="space-y-2 text-xs"><div class="flex justify-between items-center"><span class="font-bold">জুম ও পজিশন</span><button id="closeDrBtn" class="text-[11px] text-[#a5b4fc] font-semibold">ডান</button></div>
+          <div class="flex items-center gap-2"><span class="w-11 text-[#9ca3af]">জুম</span><input id="drZoom" type="range" min="100" max="180" value="${c.zoom}" class="flex-1" /><span id="drZV" class="w-10 text-right font-mono">${c.zoom}%</span></div>
+          <div class="flex items-center gap-2"><span class="w-11 text-[#9ca3af]">Pan</span><input id="drPan" type="range" min="-25" max="25" value="${c.panX}" class="flex-1" /><span id="drPV" class="w-10 text-right font-mono">${c.panX}%</span></div></div>`;
+        document.getElementById('drZoom').addEventListener('input', e => { c.zoom = Number(e.target.value); document.getElementById('drZV').textContent = c.zoom + '%'; renderPreview(); });
+        document.getElementById('drPan').addEventListener('input', e => { c.panX = Number(e.target.value); document.getElementById('drPV').textContent = c.panX + '%'; renderPreview(); });
+      } else if (state.drawerTab === 'audio') {
+        dr.innerHTML = `<div class="space-y-2 text-xs"><div class="flex justify-between items-center"><span class="font-bold">BGM ও SFX</span><button id="closeDrBtn" class="text-[11px] text-[#a5b4fc] font-semibold">ডান</button></div>
+          <div class="grid grid-cols-2 gap-2"><select id="drBgm" class="px-2.5 py-1.5 rounded-xl bg-[#0e0e12] border border-[#32323d] text-white"><option value="Dark Tension">Dark Tension</option><option value="Cyber Thriller">Cyber Thriller</option><option value="None">No BGM</option></select>
+          <select id="drSfx" class="px-2.5 py-1.5 rounded-xl bg-[#0e0e12] border border-[#32323d] text-white"><option value="none">No SFX</option><option value="Whoosh">Whoosh</option><option value="Bass Hit">Bass Hit</option><option value="Glitch">Glitch</option></select></div>
+          <div class="flex items-center gap-2"><span class="w-11 text-[#9ca3af]">Vol</span><input id="drBV" type="range" min="0" max="100" value="${state.bgmVol}" class="flex-1" /><span id="drBVT" class="w-10 text-right font-mono">${state.bgmVol}%</span></div></div>`;
+        document.getElementById('drBgm').value = state.bgmTrack; document.getElementById('drSfx').value = c.sfx;
+        document.getElementById('drBgm').addEventListener('change', e => { state.bgmTrack = e.target.value; renderPreview(); updateRulerAndWidths(); });
+        document.getElementById('drSfx').addEventListener('change', e => { c.sfx = e.target.value; renderPreview(); });
+        document.getElementById('drBV').addEventListener('input', e => { state.bgmVol = Number(e.target.value); document.getElementById('drBVT').textContent = state.bgmVol + '%'; renderPreview(); });
+      }
+      const cb = document.getElementById('closeDrBtn'); if (cb) cb.addEventListener('click', () => { state.drawerTab = null; renderDrawer(); });
+    }
+
+    function renderToolbar() {
+      const items = state.toolbarMode === 'clip'
+        ? [{ id: 'back', icon: 'chevron-left', label: 'Back' }, { id: 'split', icon: 'scissors', label: 'Split' }, { id: 'delete', icon: 'trash-2', label: 'Delete' }, { id: 'add', icon: 'plus', label: 'Add' }, { id: 'crop', icon: 'crop', label: 'Zoom' }, { id: 'audio', icon: 'music', label: 'SFX' }, { id: 'text', icon: 'type', label: 'Text' }]
+        : [{ id: 'edit', icon: 'scissors', label: 'Edit' }, { id: 'add', icon: 'plus', label: 'Add' }, { id: 'text', icon: 'type', label: 'Text' }, { id: 'audio', icon: 'music', label: 'BGM' }, { id: 'crop', icon: 'crop', label: 'Zoom' }, { id: 'subs', icon: 'captions', label: 'CC' }];
+      document.getElementById('bottomToolbar').innerHTML = items.map(it => `<button data-act="${it.id}" class="tb-btn shrink-0 px-3.5 h-[42px] rounded-full flex items-center gap-1.5 text-xs font-semibold ${state.drawerTab === it.id ? 'bg-[#312e81] text-white' : 'bg-[#1d1d23] text-[#e5e7eb]'}"><i data-lucide="${it.icon}" class="w-4 h-4"></i><span>${it.label}</span></button>`).join('');
+      document.querySelectorAll('.tb-btn').forEach(b => b.addEventListener('click', () => {
+        const a = b.dataset.act;
+        if (a === 'edit') { state.toolbarMode = 'clip'; renderToolbar(); }
+        else if (a === 'back') { state.toolbarMode = 'main'; state.drawerTab = null; renderDrawer(); renderToolbar(); }
+        else if (a === 'add') { document.getElementById('addMenuSheet').classList.remove('hidden'); if (window.lucide) lucide.createIcons(); }
+        else if (a === 'subs') { state.showSubs = !state.showSubs; renderPreview(); }
+        else if (a === 'split') {
+          const i = state.clips.findIndex(x => x.id === state.selectedClipId);
+          if (i !== -1 && state.clips[i].duration >= 3) { pushHistory(); state.clips[i].duration = Number((state.clips[i].duration / 2).toFixed(1)); const dup = { ...state.clips[i], id: state.nextId++, label: state.clips[i].label + ' B', sfx: 'none' }; state.clips.splice(i + 1, 0, dup); state.selectedClipId = dup.id; renderAllEditor(); toast('ক্লিপ Split হয়েছে'); }
+        } else if (a === 'delete') {
+          if (state.clips.length > 1) { pushHistory(); const i = state.clips.findIndex(x => x.id === state.selectedClipId); state.clips.splice(i, 1); state.selectedClipId = state.clips[Math.max(0, i - 1)].id; renderAllEditor(); }
+        } else { state.drawerTab = state.drawerTab === a ? null : a; renderDrawer(); renderToolbar(); }
+      }));
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function renderAllEditor() { renderTimeline(); renderPreview(); renderDrawer(); renderToolbar(); }
+
+    // Add Clip (+) & Stock Search
+    document.getElementById('closeAddMenuBtn').addEventListener('click', () => document.getElementById('addMenuSheet').classList.add('hidden'));
+    document.getElementById('optGalleryBtn').addEventListener('click', () => { document.getElementById('addMenuSheet').classList.add('hidden'); document.getElementById('galleryFileInput').click(); });
+    document.getElementById('galleryFileInput').addEventListener('change', e => {
+      const f = e.target.files?.[0]; if (!f) return; pushHistory();
+      const isVid = f.type.startsWith('video/'), id = state.nextId++;
+      state.clips.push({ id, label: f.name.slice(0, 12), headline: 'গ্যালারি ক্লিপ', sub: f.name, color: 'white', source: 'Gallery', duration: 5.0, zoom: 100, panX: 0, sfx: 'none', filter: 'normal', bg: '#111827', icon: isVid ? 'video' : 'image', mediaUrl: URL.createObjectURL(f), mediaKind: isVid ? 'video' : 'image' });
+      state.selectedClipId = id; state.toolbarMode = 'clip'; renderAllEditor(); toast('গ্যালারি থেকে অ্যাড হয়েছে!'); e.target.value = '';
+    });
+
+    function renderStockResults() {
+      const q = document.getElementById('stockQueryInput').value.trim().toLowerCase();
+      document.querySelectorAll('.stype-btn').forEach(b => { b.className = b.dataset.stype === state.stockFilter ? 'stype-btn px-3 py-1 rounded-full text-[11px] font-semibold bg-[#312e81] text-white' : 'stype-btn px-3 py-1 rounded-full text-[11px] font-medium bg-[#1d1d23] text-[#9ca3af]'; });
+      const list = STOCK_CATALOG.filter(i => (state.stockFilter === 'all' || i.type === state.stockFilter) && (!q || i.title.toLowerCase().includes(q) || i.tags.includes(q)));
+      document.getElementById('stockResultsGrid').innerHTML = list.map(i => `<button data-sid="${i.id}" class="stock-pick rounded-2xl overflow-hidden border border-[#32323d] bg-[#141418] text-left"><div class="h-24 flex flex-col items-center justify-center relative" style="background:${i.bg}"><i data-lucide="${i.icon}" class="w-7 h-7 text-white"></i><span class="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded-full bg-black/60 text-[9px] font-semibold">${i.type === 'video' ? 'VIDEO' : 'IMG'}</span></div><div class="p-2"><div class="text-[11px] font-bold truncate">${i.title}</div><div class="text-[9.5px] text-[#9ca3af]">${i.source}</div></div></button>`).join('');
+      document.querySelectorAll('.stock-pick').forEach(b => b.addEventListener('click', () => {
+        const item = STOCK_CATALOG.find(x => x.id === b.dataset.sid); if (!item) return; pushHistory();
+        const id = state.nextId++; state.clips.push({ id, label: item.title.slice(0, 12), headline: item.title, sub: item.source, color: 'gold', source: item.source, duration: item.dur, zoom: 100, panX: 0, sfx: 'Whoosh', filter: 'normal', bg: item.bg, icon: item.icon, mediaUrl: null, mediaKind: null });
+        state.selectedClipId = id; state.toolbarMode = 'clip'; document.getElementById('stockSearchModal').classList.add('hidden'); renderAllEditor(); toast(`${item.title} যোগ হয়েছে`);
+      }));
+      if (window.lucide) lucide.createIcons();
+    }
+    document.getElementById('optStockSearchBtn').addEventListener('click', () => { document.getElementById('addMenuSheet').classList.add('hidden'); document.getElementById('stockSearchModal').classList.remove('hidden'); renderStockResults(); });
+    document.getElementById('closeStockModalBtn').addEventListener('click', () => document.getElementById('stockSearchModal').classList.add('hidden'));
+    document.getElementById('stockQueryInput').addEventListener('input', renderStockResults);
+    document.querySelectorAll('.stype-btn').forEach(b => b.addEventListener('click', () => { state.stockFilter = b.dataset.stype; renderStockResults(); }));
+
+    // 60fps Playback
+    function syncClipAtTime(sec) {
+      document.getElementById('curTimeLabel').textContent = fmtSec(sec);
+      let acc = 0;
+      for (const c of state.clips) { if (sec < acc + c.duration) { if (state.selectedClipId !== c.id) { state.selectedClipId = c.id; renderPreview(); renderTimeline(); } break; } acc += c.duration; }
+    }
+    scrollEl.addEventListener('scroll', () => { if (!state.playing) { state.playheadSec = Math.min(getTotal(), Math.max(0, scrollEl.scrollLeft / PX_PER_SEC)); syncClipAtTime(state.playheadSec); } }, { passive: true });
+    function tickPlay(ts) {
+      if (!state.playing) return;
+      if (!state.lastTs) state.lastTs = ts;
+      state.playheadSec += Math.min(0.05, (ts - state.lastTs) / 1000); state.lastTs = ts;
+      if (state.playheadSec >= getTotal()) { state.playheadSec = 0; scrollEl.scrollLeft = 0; stopPlayback(); syncClipAtTime(0); return; }
+      scrollEl.scrollLeft = state.playheadSec * PX_PER_SEC; syncClipAtTime(state.playheadSec);
+      state.rafId = requestAnimationFrame(tickPlay);
+    }
+    function stopPlayback() { state.playing = false; state.lastTs = 0; if (state.rafId) cancelAnimationFrame(state.rafId); document.getElementById('playIcon').setAttribute('data-lucide', 'play'); if (window.lucide) lucide.createIcons(); }
+    document.getElementById('playPauseBtn').addEventListener('click', () => { if (state.playing) { stopPlayback(); return; } state.playing = true; state.lastTs = 0; document.getElementById('playIcon').setAttribute('data-lucide', 'pause'); if (window.lucide) lucide.createIcons(); state.rafId = requestAnimationFrame(tickPlay); });
+
+    // Home / Nav / Misc
+    document.getElementById('homeNewVideoBtn').addEventListener('click', () => switchMainTab('studio'));
+    document.getElementById('studioBackHomeBtn').addEventListener('click', () => switchMainTab('home'));
+    document.getElementById('homeOpenEditorBtn').addEventListener('click', () => openEditor('স্টাক্সনেট সাইবার যুদ্ধ'));
+    document.querySelectorAll('.h-tool').forEach(b => b.addEventListener('click', () => {
+      const a = b.dataset.act;
+      if (a === 'new') switchMainTab('studio');
+      else if (a === 'editor') openEditor('স্টাক্সনেট সাইবার যুদ্ধ');
+      else if (a === 'stock') { openEditor('স্টাক্সনেট সাইবার যুদ্ধ'); document.getElementById('stockSearchModal').classList.remove('hidden'); renderStockResults(); }
+      else openEditor('স্টাক্সনেট সাইবার যুদ্ধ', a);
+    }));
+    document.querySelectorAll('.b-nav').forEach(b => b.addEventListener('click', () => switchMainTab(b.dataset.nav)));
+    document.getElementById('backFromEditorBtn').addEventListener('click', () => { stopPlayback(); switchMainTab('home'); });
+    document.getElementById('aspectSwitchBtn').addEventListener('click', () => { state.aspect = state.aspect === '16:9' ? '9:16' : '16:9'; renderPreview(); });
+    document.getElementById('toggleSubsQuickBtn').addEventListener('click', () => { state.showSubs = !state.showSubs; renderPreview(); });
+    document.getElementById('resToggleBtn').addEventListener('click', () => { state.res = state.res === '1080P' ? '720P' : state.res === '720P' ? '2K' : '1080P'; document.getElementById('resToggleBtn').textContent = state.res; });
+    document.getElementById('undoBtn').addEventListener('click', () => { if (!state.history.length) return; state.redoStack.push(JSON.stringify(state.clips)); state.clips = JSON.parse(state.history.pop()); state.selectedClipId = state.clips[0]?.id || 1; renderAllEditor(); });
+    document.getElementById('redoBtn').addEventListener('click', () => { if (!state.redoStack.length) return; state.history.push(JSON.stringify(state.clips)); state.clips = JSON.parse(state.redoStack.pop()); state.selectedClipId = state.clips[0]?.id || 1; renderAllEditor(); });
+
+    document.getElementById('openExportBtn').addEventListener('click', () => { document.getElementById('expResText').textContent = `${state.res} • 60fps • H.264`; document.getElementById('expBarWrap').classList.add('hidden'); document.getElementById('expBar').style.width = '0%'; document.getElementById('exportModal').classList.remove('hidden'); });
+    document.getElementById('closeExportBtn').addEventListener('click', () => document.getElementById('exportModal').classList.add('hidden'));
+    document.getElementById('startExportBtn').addEventListener('click', () => {
+      document.getElementById('expBarWrap').classList.remove('hidden'); let p = 0;
+      const t = setInterval(() => { p += 25; document.getElementById('expBar').style.width = p + '%'; document.getElementById('expText').textContent = p < 100 ? `Media3 60fps এনকোডিং... ${p}%` : '✓ সম্পন্ন! (ডেমো)'; if (p >= 100) { clearInterval(t); toast('MP4 এক্সপোর্ট সম্পন্ন'); } }, 200);
+    });
+
+    // Init on the sleek 18341.jpg-inspired Home screen!
+    renderHomeRecent();
+    renderStudioControls();
+    renderProjectsList();
+    renderSettingsApiKeys();
+    switchMainTab('home');
+  </script>
+</body>
+</html>
+```

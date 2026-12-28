@@ -95,6 +95,7 @@ fun MotionStudioApp(activity: MainActivity) {
     val renderScope = scope
     val tabStateHolder = rememberSaveableStateHolder()
     var tab by remember { mutableIntStateOf(0) }
+    var showWorkspaceMenu by remember { mutableStateOf(false) }
     var studioStep by rememberSaveable { mutableIntStateOf(1) }
     var galleryRefreshKey by remember { mutableIntStateOf(0) }
     var libraryVideoCount by remember { mutableIntStateOf(0) }
@@ -485,6 +486,21 @@ fun MotionStudioApp(activity: MainActivity) {
                         IconButton(onClick = { selectedAudioUri = null; audioUri = null; audioName = ""; duration = 15.0; selectedSrtUri = null; selectedSrtName = ""; subtitleDraft = ""; selectedImageUris = emptyList(); studioStep = 1 }) {
                             Icon(Icons.Rounded.Refresh, contentDescription = "Reset")
                         }
+                    }
+                    IconButton(onClick = { showWorkspaceMenu = true }) {
+                        Icon(Icons.Rounded.MoreVert, contentDescription = "More")
+                    }
+                    DropdownMenu(expanded = showWorkspaceMenu, onDismissRequest = { showWorkspaceMenu = false }) {
+                        DropdownMenuItem(
+                            text = { Text("নির্দেশিকা") },
+                            leadingIcon = { Icon(Icons.Rounded.MenuBook, contentDescription = null) },
+                            onClick = { showWorkspaceMenu = false; tab = 3 }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("সেটিংস") },
+                            leadingIcon = { Icon(Icons.Rounded.Settings, contentDescription = null) },
+                            onClick = { showWorkspaceMenu = false; tab = 4 }
+                        )
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface, titleContentColor = MaterialTheme.colorScheme.onSurface)

@@ -242,17 +242,24 @@ function prepareProject() {
   if(bgmFile) { convertToMp3(bgmFile,path.join(preparedDir,'bgm.mp3')); bgmSrc='job-bgm.mp3'; }
   const workerCount = durationSec <= 45 ? 2 : durationSec <= 120 ? 5 : 10;
   const totalChunks = Math.min(workerCount, totalFrames);
-  const props={
-    rawLoom,styleId,audioSrc,bgmSrc,mediaManifest,enableSfx,showCaptions,renderMode,
-    totalDurationSec:durationSec,aspectRatio:aspect,compositionId:aspect==='16:9'?'Main-16x9':'Main-9x16',
-    fps,totalFrames,durationSec,normalizedScenes,totalChunks,outputName:safeOutputName+'.mp4',
-  };
-  fs.writeFileSync(path.join(preparedDir,'render-props.json'),JSON.stringify(props,null,2));
-  const matrix=Array.from({length:totalChunks},(_,index)=>({
+  const chunkRanges=Array.from({length:totalChunks},(_,index)=>({
     index,padded:String(index).padStart(2,'0'),
     startFrame:Math.floor(totalFrames*index/totalChunks),
     endFrame:Math.floor(totalFrames*(index+1)/totalChunks)-1,
   }));
+  let nextExpectedFrame=0;
+  for(const range of chunkRanges){
+    if(range.startFrame!==nextExpectedFrame||range.endFrame<range.startFrame) throw new Error('Invalid/non-contiguous worker frame range at chunk '+range.index+': '+range.startFrame+'..'+range.endFrame+' expected '+nextExpectedFrame);
+    nextExpectedFrame=range.endFrame+1;
+  }
+  if(nextExpectedFrame!==totalFrames) throw new Error('Worker matrix covers '+nextExpectedFrame+' frames, expected '+totalFrames);
+  const props={
+    rawLoom,styleId,audioSrc,bgmSrc,mediaManifest,enableSfx,showCaptions,renderMode,
+    totalDurationSec:durationSec,aspectRatio:aspect,compositionId:aspect==='16:9'?'Main-16x9':'Main-9x16',
+    fps,totalFrames,durationSec,normalizedScenes,totalChunks,chunkRanges,outputName:safeOutputName+'.mp4',
+  };
+  fs.writeFileSync(path.join(preparedDir,'render-props.json'),JSON.stringify(props,null,2));
+  const matrix=chunkRanges;
   emitOutput('matrix_json',JSON.stringify(matrix));
   emitOutput('total_chunks',totalChunks);
   emitOutput('total_frames',totalFrames);
@@ -303,13 +310,29 @@ async function renderFrames(props,startFrame,endFrame,outputLocation,muted) {
   await renderMedia({
     composition,serveUrl,codec:'h264',pixelFormat:'yuv420p',
     imageFormat:'jpeg',jpegQuality:85,x264Preset:'veryfast',concurrency:'100%',
-    outputLocation:path.resolve(outputLocation),inputProps,frames:[startFrame,endFrame],muted,
+    outputLocation:path.resolve(outputLocation),inputProps,frameRange:[startFrame,endFrame],muted,
   });
 }
 function mergeChunks(props) {
   const chunks=walkFiles(chunkDir).filter(file=>/^chunk-\d+\.mp4$/i.test(path.basename(file)))
     .sort((a,b)=>Number(path.basename(a).match(/\d+/)[0])-Number(path.basename(b).match(/\d+/)[0]));
+  const ranges=Array.isArray(props.chunkRanges)?props.chunkRanges:[];
   if(chunks.length!==props.totalChunks) throw new Error('Expected '+props.totalChunks+' chunks but found '+chunks.length);
+  if(ranges.length!==props.totalChunks) throw new Error('Prepared worker frame ranges are missing or incomplete');
+  let expectedStart=0,totalChunkFrames=0;
+  for(let i=0;i<ranges.length;i++){
+    const range=ranges[i];
+    if(range.index!==i||range.startFrame!==expectedStart||!Number.isInteger(range.endFrame)||range.endFrame<range.startFrame) throw new Error('Non-contiguous/duplicate prepared chunk range at index '+i+': '+JSON.stringify(range));
+    const filename=path.basename(chunks[i]);
+    if(filename!==('chunk-'+String(i).padStart(2,'0')+'.mp4')) throw new Error('Unexpected chunk order/name: '+filename);
+    const expectedFrames=range.endFrame-range.startFrame+1;
+    const probe=execFileSync('ffprobe',['-v','error','-select_streams','v:0','-count_frames','-show_entries','stream=nb_read_frames','-of','default=noprint_wrappers=1:nokey=1',chunks[i]],{encoding:'utf8'}).trim();
+    const actualFrames=Number(probe);
+    if(!Number.isInteger(actualFrames)||actualFrames!==expectedFrames) throw new Error('Chunk '+i+' frame-count mismatch: expected '+expectedFrames+' ('+range.startFrame+'..'+range.endFrame+'), got '+probe);
+    totalChunkFrames+=actualFrames;
+    expectedStart=range.endFrame+1;
+  }
+  if(expectedStart!==props.totalFrames||totalChunkFrames!==props.totalFrames) throw new Error('Merged chunk frame assertion failed: chunks='+totalChunkFrames+', coverage='+expectedStart+', totalFrames='+props.totalFrames);
   const concatPath=path.resolve('chunks.txt');
   fs.writeFileSync(concatPath,chunks.map(file=>"file '"+path.resolve(file).replace(/'/g,"'\\''")+"'").join('\n')+'\n');
   const silentVideo=path.resolve('merged-video-only.mp4');
@@ -367,10 +390,16 @@ function mergeChunks(props) {
 
   for(let i=0;i<events.length;i++){
     const ev=events[i],duration=ev.kind==='thud'?0.62:ev.kind==='typing'?(ev.duration||2.1):ev.kind==='light-leak'?0.72:ev.kind==='chime'?0.9:ev.kind==='ding'?0.42:ev.kind==='pop'?0.24:ev.kind==='glitch'?0.18:ev.kind==='click'?0.06:ev.kind==='slam'?0.26:ev.kind==='whoosh'?0.22:0.48;
-    const amplitude=Math.pow(10,(Number(ev.level??(ev.kind==='thud'?-14:ev.kind==='light-leak'?-18:ev.kind==='key'?-18:-16)))/20);
+    const level=Number(ev.level??(ev.kind==='thud'?-14:ev.kind==='light-leak'?-18:ev.kind==='key'?-18:-16));
+    const amplitude=Math.pow(10,level/20);
+    const delay=Math.max(0,Math.round(Number(ev.time)*1000));
+    if(!Number.isFinite(level)||!Number.isFinite(amplitude)||amplitude<=0||!Number.isFinite(delay)) throw new Error('Invalid SFX event parameters at index '+i+': '+JSON.stringify(ev));
     let source;
     if(['glitch','click','pop','slam','whoosh'].includes(ev.kind)&&fs.existsSync(path.join(preparedDir,'sfx',ev.kind+'.wav'))){
-      const sfxInput=nextInput++;args.push('-i',path.join(preparedDir,'sfx',ev.kind+'.wav'));
+      const sfxPath=path.join(preparedDir,'sfx',ev.kind+'.wav');
+      const sfxInput=nextInput++;
+      if(!Number.isInteger(sfxInput)||sfxInput<1||!fs.existsSync(sfxPath)) throw new Error('Invalid SFX input for event '+i+': '+sfxPath);
+      args.push('-i',sfxPath);
       filters.push('['+sfxInput+':a]adelay='+delay+'|'+delay+',volume='+amplitude.toFixed(5)+'[fx'+i+']');
       mixInputs.push('[fx'+i+']');
       continue;
@@ -409,9 +438,12 @@ if(mode==='prepare') {
   prepareProject();
 } else if(mode==='chunk') {
   const props=loadPrepared();
+  const chunkIndex=Number(getArg('--chunk-index','-1'));
   const startFrame=Number(getArg('--start-frame','0'));
   const endFrame=Number(getArg('--end-frame',String(props.totalFrames-1)));
   const output=getArg('--output','chunk-00.mp4');
+  const expectedRange=props.chunkRanges?.[chunkIndex];
+  if(!Number.isInteger(chunkIndex)||!expectedRange||expectedRange.index!==chunkIndex||expectedRange.startFrame!==startFrame||expectedRange.endFrame!==endFrame) throw new Error('Worker chunk '+chunkIndex+' received frame range '+startFrame+'..'+endFrame+' but prepared matrix expects '+JSON.stringify(expectedRange));
   if(!Number.isInteger(startFrame)||!Number.isInteger(endFrame)||startFrame<0||endFrame<startFrame||endFrame>=props.totalFrames) throw new Error('Invalid frame range '+startFrame+'..'+endFrame);
   await renderFrames(props,startFrame,endFrame,output,true);
 } else if(mode==='merge') {

@@ -54,7 +54,7 @@ class MotionLiteBridge(private val context: Context, private val webView: WebVie
     }
     @JavascriptInterface fun getAppVersionCode(): Int = try {
         if (Build.VERSION.SDK_INT >= 28) context.packageManager.getPackageInfo(context.packageName, 0).longVersionCode.toInt()
-        else @Suppress("DEPRECATION") context.packageManager.getPackageInfo(context.packageName, 0).versionCode
+        else context.packageManager.getPackageInfo(context.packageName, 0).versionCode
     } catch (_: Exception) { 0 }
     @JavascriptInterface fun getAppVersionName(): String = try {
         context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: ""

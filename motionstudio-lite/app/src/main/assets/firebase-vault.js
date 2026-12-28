@@ -52,7 +52,12 @@
         const reqId = "vault-" + (++requestSeq);
         const timer = setTimeout(() => { pending.delete(reqId); reject(new Error("নেটওয়ার্ক অনুরোধের সময় শেষ হয়েছে")); }, 90000);
         pending.set(reqId, { resolve: value => { clearTimeout(timer); resolve(value); } });
-        try { window.MotionLiteNative.httpRequest(reqId, url, method, JSON.stringify(headers || {}), body || ""); }
+        try {
+          const nativeHeaders = Object.assign({}, headers || {});
+          const nativeMethod = method === "PATCH" ? "POST" : method;
+          if (method === "PATCH") nativeHeaders["X-HTTP-Method-Override"] = "PATCH";
+          window.MotionLiteNative.httpRequest(reqId, url, nativeMethod, JSON.stringify(nativeHeaders), body || "");
+        }
         catch (e) { clearTimeout(timer); pending.delete(reqId); reject(e); }
       });
     }

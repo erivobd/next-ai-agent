@@ -276,6 +276,7 @@
       if (existing >= 0) all[existing] = { ...project, id: all[existing].id }; else all.unshift(project);
       all = all.slice(0, 12);
       localStorage.setItem("ms_lite_projects", JSON.stringify(all));
+      window.__motionLiteSavedProjects = all;
       state.projects = all.map(({ clips: _clips, nextId: _nextId, ...p }) => p);
       if (typeof renderHomeRecent === "function") renderHomeRecent();
     } catch (e) { console.warn("Project save failed", e); }

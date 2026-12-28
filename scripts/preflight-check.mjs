@@ -5,9 +5,10 @@ import path from 'node:path';
 
 const jobDir=path.resolve(process.argv[2]||process.env.JOB_DIR||'jobs/auto-direct');
 if(process.argv.includes('--self-test')){
- const sample='স্টাক্সনেট ভাইরাস — ২০১০ সাল';
- assert.equal(sanitizeBengaliHeadline(sample),sample,'Bengali headline sanitizer must preserve dependent vowel signs, virama, punctuation and digits exactly');
- console.log('[preflight] PASS: Bengali Unicode headline sanitizer preserves exact sample');
+ const samples=['স্টাক্সনেট ভাইরাস — ২০১০ সাল','যুক্তরাষ্ট্রের সাইবার-অস্ত্র: ধ্বংসযজ্ঞ!','বাংলাদেশের প্রযুক্তি ও গবেষণা'];
+ for(const sample of samples)assert.equal(sanitizeBengaliHeadline(sample),sample,'Bengali sanitizer must preserve matras, hasant, juktakkhor, joiners, punctuation and digits exactly');
+ if(!/[\u09BE-\u09CD]/u.test(samples[0]))throw Error('Unicode self-test fixture is missing Bengali combining marks');
+ console.log('[preflight] PASS: Bengali Unicode sanitizer preserves matras, juktakkhor, joiners and punctuation');
  process.exit(0);
 }
 const preparedDir=path.resolve(process.argv[3]||'prepared-project');
@@ -48,7 +49,9 @@ try{
   const scene=scenes[i],start=Number(scene.start),end=Number(scene.end);
   if(!Number.isFinite(start)||!Number.isFinite(end)||end<=start)throw Error('Invalid scene timing: '+scene.id);
   if(!srtLocked&&i&&Math.abs(Number(scenes[i-1].end)-start)>0.002)throw Error('Storyboard gap/overlap between '+scenes[i-1].id+' and '+scene.id);
-  if(srtLocked){const cue=srtCues[Number(scene.srtCueIndex)-1],headline=String(scene.title||scene.headline||scene.data?.headline||'');if(/[\u09BE-\u09CD]/u.test(cue.text)&&!/[\u09BE-\u09CD]/u.test(headline))throw Error('Bengali headline lost combining marks in '+scene.id+' for SRT cue '+scene.srtCueIndex);}
+  const headline=String(scene.title||scene.headline||scene.data?.headline||''),sceneNarration=String(scene.subtitle||scene.transcript||'');
+  if(meta.narrationUnicodeCheck&&/[\u09BE-\u09CD]/u.test(sceneNarration)&&!/[\u09BE-\u09CD]/u.test(headline))throw Error('Bengali headline lost combining marks in '+scene.id);
+  if(srtLocked){const cue=srtCues[Number(scene.srtCueIndex)-1];if(/[\u09BE-\u09CD]/u.test(cue.text)&&!/[\u09BE-\u09CD]/u.test(headline))throw Error('Bengali headline lost combining marks in '+scene.id+' for SRT cue '+scene.srtCueIndex);}
   if(scene.mediaPath){
    const rel=String(scene.mediaPath).replace(/^media\//i,'');
    const target=file(path.join(jobDir,'media'),rel);

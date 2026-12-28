@@ -142,22 +142,21 @@ function parseScript(raw,dur){
  const sentences=text.split(/(?<=[।.!?])\s+/u).map(x=>x.trim()).filter(Boolean);
  const tokens=sentences.flatMap(sentence=>sentence.match(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)*/gu)||[]);
  if(!tokens.length)throw new Error('script.txt contains no Bengali/Unicode words');
- let count=Math.max(1,Math.ceil(dur/5.5));
+ let count=Math.min(Math.max(1,Math.ceil(dur/5.5)),tokens.length);
  while(count>1&&dur/count<3.5)count--;
- const target=Math.ceil(tokens.length/count),groups=[];
- for(let i=0;i<tokens.length;i+=target)groups.push(tokens.slice(i,i+target));
- while(groups.length>1&&dur/groups.length<3.5){groups[groups.length-2].push(...groups.pop());}
- const weights=groups.map(g=>g.length),total=weights.reduce((a,b)=>a+b,0);
- let cursor=0;const words=[],cues=[];
+ const groups=Array.from({length:count},(_,index)=>tokens.slice(
+  Math.floor(index*tokens.length/count),
+  Math.floor((index+1)*tokens.length/count)
+ )).filter(group=>group.length>0);
+ const words=[],cues=[];
  groups.forEach((group,index)=>{
-  const start=index===0?0:cursor;
-  const end=index===groups.length-1?dur:Math.min(dur,start+dur*weights[index]/total);
+  const start=dur*index/groups.length;
+  const end=index===groups.length-1?dur:dur*(index+1)/groups.length;
   const value=group.join(' ');
   cues.push({start,end,lines:[value]});
   words.push({start,end,text:value,phraseEnd:true});
-  cursor=end;
  });
- if(cues.length>1&&cues.some(c=>c.end-c.start<3.5-0.01||c.end-c.start>5.5+0.01))throw new Error('script.txt could not be split into 3.5–5.5 second scenes');
+ if(cues.some(c=>c.end-c.start<3.5-0.01))throw new Error('script.txt produced a scene shorter than 3.5 seconds');
  log('Parsed script.txt:',sentences.length,'sentences,',cues.length,'timed script segments');
  return {words,transcript:text,source:'Script',cues};
 }

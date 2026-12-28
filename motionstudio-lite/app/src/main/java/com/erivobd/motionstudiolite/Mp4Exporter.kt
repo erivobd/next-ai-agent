@@ -395,21 +395,31 @@ class Mp4Exporter(private val context: Context) {
             val track = (0 until extractor.trackCount).firstOrNull { extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true } ?: error("অডিও ট্র্যাক নেই")
             val inf = extractor.getTrackFormat(track); val mime = inf.getString(MediaFormat.KEY_MIME) ?: error("MIME নেই")
             val rate = inf.getInteger(MediaFormat.KEY_SAMPLE_RATE); val channels = inf.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
-            val dec = MediaCodec.createDecoderByType(mime); decoder = dec; dec.configure(inf, null, null, 0); dec.start(); extractor.selectTrack(track)
-            val di = MediaCodec.BufferInfo(); var inEos = false; var outEos = false
+            extractor.selectTrack(track)
             pcm.outputStream().buffered().use { stream ->
-                while (!outEos) {
-                    checkCancel()
-                    if (!inEos) { val ix = dec.dequeueInputBuffer(10000); if (ix >= 0) {
-                        val input = dec.getInputBuffer(ix)!!; input.clear(); val n = extractor.readSampleData(input, 0)
-                        if (n < 0 || extractor.sampleTime >= (durationSec * 1000000.0).toLong()) { dec.queueInputBuffer(ix, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM); inEos = true }
-                        else { dec.queueInputBuffer(ix, 0, n, extractor.sampleTime, extractor.sampleFlags); extractor.advance() }
-                    } }
-                    val ix = dec.dequeueOutputBuffer(di, 10000)
-                    if (ix >= 0) { val data = dec.getOutputBuffer(ix); if (data != null && di.size > 0) { data.position(di.offset); data.limit(di.offset + di.size); val bytes = ByteArray(di.size); data.get(bytes); stream.write(bytes) }; outEos = di.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0; dec.releaseOutputBuffer(ix, false) }
+                if (mime == MediaFormat.MIMETYPE_AUDIO_RAW) {
+                    val buffer = java.nio.ByteBuffer.allocate(256 * 1024)
+                    while (extractor.sampleTime >= 0 && extractor.sampleTime < (durationSec * 1000000.0).toLong()) {
+                        checkCancel(); buffer.clear(); val count = extractor.readSampleData(buffer, 0); if (count <= 0) break
+                        val bytes = ByteArray(count); buffer.position(0); buffer.get(bytes); stream.write(bytes); extractor.advance()
+                    }
+                } else {
+                    val dec = MediaCodec.createDecoderByType(mime); decoder = dec; dec.configure(inf, null, null, 0); dec.start()
+                    val di = MediaCodec.BufferInfo(); var inEos = false; var outEos = false
+                    while (!outEos) {
+                        checkCancel()
+                        if (!inEos) { val ix = dec.dequeueInputBuffer(10000); if (ix >= 0) {
+                            val input = dec.getInputBuffer(ix)!!; input.clear(); val n = extractor.readSampleData(input, 0)
+                            if (n < 0 || extractor.sampleTime >= (durationSec * 1000000.0).toLong()) { dec.queueInputBuffer(ix, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM); inEos = true }
+                            else { dec.queueInputBuffer(ix, 0, n, extractor.sampleTime, extractor.sampleFlags); extractor.advance() }
+                        } }
+                        val ix = dec.dequeueOutputBuffer(di, 10000)
+                        if (ix >= 0) { val data = dec.getOutputBuffer(ix); if (data != null && di.size > 0) { data.position(di.offset); data.limit(di.offset + di.size); val bytes = ByteArray(di.size); data.get(bytes); stream.write(bytes) }; outEos = di.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0; dec.releaseOutputBuffer(ix, false) }
+                    }
+                    dec.stop(); dec.release(); decoder = null
                 }
             }
-            dec.stop(); dec.release(); decoder = null; extractor.release(); require(pcm.length() > 0) { "PCM খালি" }
+            extractor.release(); require(pcm.length() > 0) { "PCM খালি" }
             val outf = MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_AAC, rate, channels).apply { setInteger(MediaFormat.KEY_BIT_RATE, 128000); setInteger(MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecProfileLevel.AACObjectLC) }
             val enc = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_AUDIO_AAC); encoder = enc; enc.configure(outf, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE); enc.start()
             val outMux = MediaMuxer(output.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4); muxer = outMux

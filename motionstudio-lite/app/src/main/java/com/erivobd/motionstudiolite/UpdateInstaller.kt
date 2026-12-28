@@ -16,6 +16,7 @@ import kotlin.concurrent.thread
 object UpdateInstaller {
     fun downloadAndInstall(activity: Activity, webView: WebView, apkUrl: String) {
         thread(name = "lite-apk-updater") {
+            webView.post { webView.evaluateJavascript("window.__onUpdateProgress && window.__onUpdateProgress(0)", null) }
             try {
                 require(apkUrl.startsWith("https://")) { "নিরাপদ HTTPS APK লিংক প্রয়োজন" }
                 val folder = File(activity.cacheDir, "updates").apply { mkdirs() }
@@ -62,6 +63,7 @@ object UpdateInstaller {
                     }
                 }
                 conn.disconnect()
+                webView.post { webView.evaluateJavascript("window.__onUpdateProgress && window.__onUpdateProgress(100)", null) }
                 require(apkFile.length() > 0L) { "ডাউনলোড করা APK ফাঁকা" }
                 activity.runOnUiThread {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !activity.packageManager.canRequestPackageInstalls()) {

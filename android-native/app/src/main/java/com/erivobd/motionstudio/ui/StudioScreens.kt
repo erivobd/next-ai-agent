@@ -214,7 +214,10 @@ fun LiveRenderScreen(isRendering:Boolean,progress:Int,stage:String,filename:Stri
      val running=error==null && video==null && index==active && isRendering
      Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
       Icon(if(completed)Icons.Rounded.CheckCircle else if(failed)Icons.Rounded.Cancel else if(running)Icons.Rounded.Sync else Icons.Rounded.RadioButtonUnchecked,null,tint=if(failed)Color(0xFFFF4D4D) else if(completed||running)NeonLime else MutedMint)
-      Text(label,Modifier.weight(1f).padding(start=9.dp),color=if(failed)Color(0xFFFF4D4D) else if(completed||running)Color.White else MutedMint,fontSize=13.sp)
+      Column(Modifier.weight(1f).padding(start=9.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
+      Text(label,color=if(failed)Color(0xFFFF4D4D) else if(completed||running)Color.White else MutedMint,fontSize=12.sp,maxLines=2)
+      LinearProgressIndicator(progress={when{completed->1f;running->p/100f;else->0f}},modifier=Modifier.fillMaxWidth().height(3.dp),color=if(failed)CrimsonAccent else MaterialTheme.colorScheme.primary,trackColor=MaterialTheme.colorScheme.surfaceContainerHigh)
+     }
      }
     }
     if(isRendering){OutlinedButton(onClick=onCancel,modifier=Modifier.fillMaxWidth(),border=BorderStroke(1.dp,CrimsonAccent),colors=ButtonDefaults.outlinedButtonColors(contentColor=CrimsonAccent)){Text("× Cancel Render Job",fontWeight=FontWeight.Bold)}}

@@ -2,6 +2,9 @@ package com.erivobd.motionstudio.data
 
 import android.app.DownloadManager
 import android.content.Context
+import android.content.ContentValues
+import android.os.Build
+import android.provider.MediaStore
 import android.net.Uri
 import android.os.Environment
 import android.util.Base64
@@ -576,17 +579,64 @@ object CloudRenderer {
     }
 
     fun downloadMp4ToDevice(context: Context, url: String, fileName: String): Boolean = try {
-        val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
-        val request = DownloadManager.Request(Uri.parse(url)).apply {
-            setTitle(fileName)
-            setDescription("MotionStudio MP4")
-            setMimeType("video/mp4")
-            setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-            setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, "MotionStudio/$fileName")
-            setAllowedOverMetered(true)
-            setAllowedOverRoaming(true)
+        val safeBase = fileName.substringAfterLast('/').substringBeforeLast('.', fileName)
+            .replace(Regex("[^A-Za-z0-9._-]+"), "-").trim('-', '.', '_').ifBlank { "MotionStudio" }
+        val safeName = safeBase + ".mp4"
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val values = ContentValues().apply {
+                put(MediaStore.MediaColumns.DISPLAY_NAME, safeName)
+                put(MediaStore.MediaColumns.MIME_TYPE, "video/mp4")
+                put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_MOVIES + "/MotionStudio")
+                put(MediaStore.MediaColumns.IS_PENDING, 1)
+            }
+            val resolver = context.contentResolver
+            val itemUri = resolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values) ?: return false
+            Thread {
+                var connection: HttpURLConnection? = null
+                try {
+                    connection = URL(url).openConnection() as HttpURLConnection
+                    connection.connectTimeout = 30000
+                    connection.readTimeout = 120000
+                    connection.instanceFollowRedirects = true
+                    connection.connect()
+                    if (connection.responseCode !in 200..299) throw IOException("MP4 download HTTP " + connection.responseCode)
+                    BufferedInputStream(connection.inputStream).use { input ->
+                        resolver.openOutputStream(itemUri, "w")?.use { output ->
+                            val buffer = ByteArray(64 * 1024)
+                            while (true) {
+                                val count = input.read(buffer)
+                                if (count < 0) break
+                                output.write(buffer, 0, count)
+                            }
+                            output.flush()
+                        } ?: throw IOException("Could not open MediaStore output")
+                    }
+                    val ready = ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }
+                    resolver.update(itemUri, ready, null, null)
+                    lastGalleryError = null
+                } catch (error: Exception) {
+                    resolver.delete(itemUri, null, null)
+                    lastGalleryError = error.localizedMessage ?: "MediaStore save failed"
+                } finally {
+                    connection?.disconnect()
+                }
+            }.apply { name = "MotionStudio-MediaStore-Save"; isDaemon = true }.start()
+        } else {
+            val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+            val request = DownloadManager.Request(Uri.parse(url)).apply {
+                setTitle(safeName)
+                setDescription("MotionStudio MP4")
+                setMimeType("video/mp4")
+                setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                setDestinationInExternalPublicDir(Environment.DIRECTORY_MOVIES, "MotionStudio/$safeName")
+                setAllowedOverMetered(true)
+                setAllowedOverRoaming(true)
+            }
+            manager.enqueue(request)
         }
-        manager.enqueue(request)
         true
-    } catch (_: Exception) { false }
+    } catch (error: Exception) {
+        lastGalleryError = error.localizedMessage
+        false
+    }
 }

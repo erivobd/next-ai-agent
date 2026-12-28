@@ -214,7 +214,7 @@ class Mp4Exporter(private val context: Context) {
                         }
                     }
                 }
-                frame = try { retriever.getFrameAtTime((localSec * 1_000_000).toLong(), MediaMetadataRetriever.OPTION_CLOSEST_SYNC) } catch (_: Exception) { img }
+                frame = try { retriever.getFrameAtTime((localSec * 1_000_000).toLong(), MediaMetadataRetriever.OPTION_CLOSEST) } catch (_: Exception) { img }
             }
             if (frame != null) {
                 val zoom = clip.optDouble("zoom", 100.0).coerceIn(100.0, 200.0).toFloat() / 100f

@@ -45,3 +45,17 @@ export async function callGemini({apiKey,messages,vision=false,log=()=>{}}) {
  }
  throw last||new Error('All discovered Gemini models failed');
 }
+
+export async function callGeminiVisionOnce({apiKey,messages,log=()=>{}}) {
+ const key=cleanKey(apiKey);if(!key)throw new Error('GEMINI_API_KEY missing');
+ const models=await discoverGeminiModels(key,log);
+ const model=models[0];if(!model)throw new Error('No discovered Gemini Flash/Flash-Lite model available');
+ const contents=toContents(messages);
+ const url='https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':generateContent?key='+encodeURIComponent(key);
+ const response=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({contents,generationConfig:{temperature:0,maxOutputTokens:7000}}),signal:AbortSignal.timeout(45000)});
+ log('[auto-director] Gemini vision QC single call model='+model+' HTTP '+response.status);
+ if(!response.ok)throw new Error('Gemini vision QC HTTP '+response.status+' '+(await response.text()).slice(0,240));
+ const data=await response.json(),text=(data.candidates?.[0]?.content?.parts||[]).map(p=>p.text||'').join('').trim();
+ if(!text)throw new Error('Gemini vision QC returned empty content');
+ return {text,model};
+}

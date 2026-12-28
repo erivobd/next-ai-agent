@@ -174,10 +174,6 @@ jobs:
         env:
           JOB_ID: ${{ inputs.job_id }}
         run: node scripts/preflight-check.mjs "jobs/$JOB_ID" prepared-project
-      - name: Auto-Director pre-flight gate
-        env:
-          JOB_ID: ${{ inputs.job_id }}
-        run: node scripts/preflight-check.mjs "jobs/$JOB_ID" prepared-project
       - name: Upload prepared project
         uses: actions/upload-artifact@v4
         with:

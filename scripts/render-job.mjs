@@ -209,7 +209,7 @@ function prepareProject() {
   const normalizedScenes=normalizeScenes(durationSec);
   fs.rmSync(preparedDir,{recursive:true,force:true});
   fs.mkdirSync(path.join(preparedDir,'media'),{recursive:true});
-  if (renderMode === 'crimson_investigative') generateCrimsonSfx();
+  generateCrimsonSfx();
   const mediaDir=path.join(projectRoot,'media');
   const mediaFiles=walkFiles(mediaDir);
   const mediaManifest={};

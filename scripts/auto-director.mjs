@@ -460,7 +460,7 @@ async function renderCrimsonMode({scenes,transcript,dur,aspectRatio,images}){
  for(const scene of footageScenes){
   const collected=[];
   for(const query of scene.queries.slice(0,1)){
-   try{collected.push(...await collectPublicDomainMedia(query,4));}
+   try{collected.push(...await collectPublicDomainMedia(query,4,currentVideoContext));}
    catch(error){log('Crimson archive collector error',scene.id,query,error.message);}
   }
   const unique=[...new Map(collected.filter(metadataQc).map(c=>[c.url,c])).values()];

@@ -227,7 +227,8 @@ function prepareProject() {
     if(!source.startsWith(path.resolve(mediaDir)+path.sep)||!fs.existsSync(source)||fs.statSync(source).size<=15*1024) { if(renderMode==='documentary') throw new Error('Documentary scene '+scene.id+' footage/photo is missing or invalid: '+source); console.warn('Skipping missing/tiny scene media:',scene.id,source); continue; }
     const relative=path.relative(mediaDir,source).split(path.sep).join('/');
     const ext=path.extname(source).toLowerCase();
-    mediaManifest[scene.id]={type:['.mp4','.webm','.ogv','.mov'].includes(ext)?'video':'image',file:'job-media/'+relative};
+    const isVideo=['.mp4','.webm','.ogv','.mov'].includes(ext),sceneDuration=Math.max(0,Number(scene.end)-Number(scene.start)),sourceDuration=isVideo?probeDuration(source):0;
+    mediaManifest[scene.id]={type:isVideo?'video':'image',file:'job-media/'+relative,startFrom:isVideo&&sourceDuration>=sceneDuration+1?Math.round(0.5*fps):0};
   }
   for(const source of mediaFiles) {
     const ext=path.extname(source).toLowerCase();

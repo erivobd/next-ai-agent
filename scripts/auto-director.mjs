@@ -147,7 +147,7 @@ function scenesFromSrt(cues,dur){
   const text=cue.lines.join(' ').replace(/\\s+/g,' ').trim();
   if(!text)throw new Error('SRT cue '+(cueIndex+1)+' has no narration text');
   const splitAt=start+Math.round((end-start)*500)/1000;
-  const parts=end-start>8.5?[{start,end:splitAt},{start:splitAt,end}]:[{start,end}];
+  const parts=cue.end-cue.start>8.5?[{start,end:splitAt},{start:splitAt,end}]:[{start,end}];
   for(const part of parts){
    scenes.push({id:'S'+String(scenes.length+1).padStart(2,'0'),start:Number(part.start.toFixed(3)),end:Number(part.end.toFixed(3)),transcript:text,srtCueIndex:cueIndex+1});
   }

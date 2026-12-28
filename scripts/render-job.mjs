@@ -197,15 +197,14 @@ function normalizeScenes(durationSec) {
   scenes.sort((a,b)=>a.start-b.start);
   const metaScenes=Array.isArray(metaConfig.scenes)?metaConfig.scenes:Object.entries(metaConfig.scenes||{}).map(([id,value])=>({id,...(value&&typeof value==='object'?value:{})}));
   const metaById=new Map(metaScenes.map(scene=>[String(scene.id||scene.sceneId||''),scene]));
-  return scenes.map((scene,index)=>{const meta=metaById.get(String(scene.id))||{};const sourceData=meta.data&&typeof meta.data==='object'?meta.data:{};const transition=String(meta.transition||sourceData.transition||((index-1)%3));const sfx=String(meta.sfx||sourceData.sfx||'');const data={...sourceData,transition,sfx};return {...scene,templateId:String(meta.template||meta.templateId||scene.templateId||''),title:String(meta.title||data.headline||data.title||''),data,transition,sfx,end:index<scenes.length-1?scenes[index+1].start:durationSec};});
+  return scenes.map((scene,index)=>{const meta=metaById.get(String(scene.id))||{};const sourceData=meta.data&&typeof meta.data==='object'?meta.data:{};const transition=String(meta.transition||sourceData.transition||((index-1)%3));const sfx=String(meta.sfx||sourceData.sfx||'');const data={...sourceData,transition,sfx};const lockedEnd=Number(meta.end??scene.end);return {...scene,templateId:String(meta.template||meta.templateId||scene.templateId||''),title:String(meta.title||data.headline||data.title||''),data,transition,sfx,end:metaConfig.srtCueLocked&&Number.isFinite(lockedEnd)?lockedEnd:(index<scenes.length-1?scenes[index+1].start:durationSec)};});
 }
 function prepareProject() {
   const audioFile=findNamedFile(projectRoot,name=>/^audio\./i.test(name));
   const bgmFile=findNamedFile(projectRoot,name=>/^bgm\./i.test(name));
   let durationSec=audioFile?probeDuration(audioFile):0;
   if(!Number.isFinite(durationSec)||durationSec<=0) durationSec=maxSceneEndSec;
-  const srtLockedAutoDirector=Boolean(metaConfig.autoDirector)&&walkFiles(projectRoot).some(file=>/\.srt$/i.test(file));
-  if(srtLockedAutoDirector)durationSec+=0.40;
+  const srtLockedAutoDirector=Boolean(metaConfig.autoDirector&&metaConfig.srtCueLocked)&&walkFiles(projectRoot).some(file=>/\.srt$/i.test(file));
   if(!Number.isFinite(durationSec)||durationSec<=0) durationSec=5;
   const totalFrames=Math.max(1,Math.ceil(durationSec*fps));
   const normalizedScenes=normalizeScenes(durationSec);
@@ -256,7 +255,7 @@ function prepareProject() {
   }
   if(nextExpectedFrame!==totalFrames) throw new Error('Worker matrix covers '+nextExpectedFrame+' frames, expected '+totalFrames);
   const props={
-    rawLoom,styleId,audioSrc,bgmSrc,mediaManifest,enableSfx,showCaptions,renderMode,
+    rawLoom,styleId,audioSrc,bgmSrc,mediaManifest,enableSfx,showCaptions,renderMode,srtCueLocked:Boolean(metaConfig.srtCueLocked),
     totalDurationSec:durationSec,aspectRatio:aspect,compositionId:aspect==='16:9'?'Main-16x9':'Main-9x16',
     fps,totalFrames,durationSec,normalizedScenes,totalChunks,chunkRanges,outputName:safeOutputName+'.mp4',
   };
@@ -303,7 +302,7 @@ async function renderFrames(props,startFrame,endFrame,outputLocation,muted) {
   const inputProps={
     rawLoom:props.rawLoom,styleId:props.styleId,audioSrc:props.audioSrc,bgmSrc:props.bgmSrc,fps:props.fps,
     mediaManifest:props.mediaManifest||{},enableSfx:props.enableSfx!==false,
-    showCaptions:props.showCaptions!==false,renderMode:props.renderMode||'standard',totalDurationSec:props.totalDurationSec,
+    showCaptions:props.showCaptions!==false,renderMode:props.renderMode||'standard',totalDurationSec:props.totalDurationSec,srtCueLocked:Boolean(props.srtCueLocked),
   };
   const serveUrl=await bundle({entryPoint:path.resolve('src/remotion/index.ts')});
   const selected=await selectComposition({serveUrl,id:props.compositionId,inputProps});

@@ -1,5 +1,7 @@
 name: Render Motion Video (MP4)
 
+run-name: MotionStudio render ${{ inputs.job_id }}
+
 on:
   workflow_dispatch:
     inputs:

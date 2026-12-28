@@ -3,7 +3,7 @@ export function sanitizeBengaliHeadline(value) {
   return String(value ?? '')
     .normalize('NFC')
     .replace(/\uFFFD/g, '')
-    .replace(/[^\p{L}\p{M}\p{N}\s.,!?''।:;\u200C\u200D-]/gu, ' ')
+    .replace(/[^\p{L}\p{M}\p{N}\s.,!?'।:;\u200C\u200D-]/gu, ' ')
     .replace(/\s+/gu, ' ')
     .trim();
 }

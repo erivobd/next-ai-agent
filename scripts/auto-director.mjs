@@ -23,11 +23,12 @@ const BLOCKED_MEDIA=/\b(logo|icon|watermark|promo|commercial|interview|talk[\s-]
 const OPENROUTER_BASE_URL='https://openrouter.ai/api/v1';
 
 let currentVideoContext='';
-const PANORAMA_ASSET=/\b(?:360|equirectangular|panorama|pano|vr|spherical|projection|zweiter\s+weltkrieg|wwii|world\s+war)\b/i;
-const WWII_VIDEO=/(?:world\s+war\s*(?:ii|2|two)|wwii|দ্বিতীয়\s+বিশ্বযুদ্ধ|দ্বিতীয়\s+বিশ্বযুদ্ধ|বিশ্বযুদ্ধ)/i;
+const PANORAMA_ASSET=/\b(?:360|equirectangular|panorama|pano|vr|spherical|projection)\b/i;
+const WAR_ASSET=/\b(?:zweiter\s+weltkrieg|wwii|world\s+war)\b/i;
+const WWII_VIDEO=/(?:world\s+war\s*(?:ii|2|two)|wwii|দ্বিতীয়\s+বিশ্বযুদ্ধ|দ্বিতীয়\s+বিশ্বযুদ্ধ)/i;
 function metadataQc(candidate){
  const title=String(candidate.title||''),tags=Array.isArray(candidate.tags)?candidate.tags.join(' '):String(candidate.tags||''),descriptor=[title,candidate.description||'',candidate.url||'',tags].join(' ');
- if(BLOCKED_MEDIA.test(title)||BLOCKED_MEDIA.test(tags)||(PANORAMA_ASSET.test(descriptor)||/(?:zweiter\s+weltkrieg|wwii|world\s+war)/i.test(descriptor))&&!WWII_VIDEO.test(currentVideoContext)||/\.svg(?:$|\?)/i.test(candidate.url||''))return false;
+ if(BLOCKED_MEDIA.test(title)||BLOCKED_MEDIA.test(tags)||PANORAMA_ASSET.test(descriptor)||(WAR_ASSET.test(descriptor)&&!WWII_VIDEO.test(currentVideoContext))||/\.svg(?:$|\?)/i.test(candidate.url||''))return false;
  const width=Number(candidate.width||0),height=Number(candidate.height||0),ratio=width/Math.max(1,height);
  if(width<640||height<360||ratio>2.3||ratio<0.45)return false;
  if(candidate.kind==='image'&&!/\.(?:jpe?g|png|webp)(?:$|\?)/i.test(candidate.url||''))return false;

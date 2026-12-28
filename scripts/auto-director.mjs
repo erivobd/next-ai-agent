@@ -500,7 +500,7 @@ const prompt='Create a high-retention crimson investigative documentary edit pla
   if(template==='crimson-newspaper-clipping')data.body=phrases.slice(1,4).join(' • ');
   if(template==='crimson-chapter-card')data.chapterNumber=['১','২','৩','৪','৫','৬','৭','৮','৯','১০'][Math.floor(index/2)%10];
   if(template==='crimson-alert-popup')data.cta='বিস্তারিত দেখুন';
-  return {...scene,layout,template,headline,title:data.title||headline,mediaPreference:row.mediaPreference==='stock_video'?'stock_video':'ai_image',stockQuery:stockQuery(row.stockQuery||row.stockVideoQuery,scene),aiImagePrompt:sceneImagePrompt,imagePrompt:sceneImagePrompt,queries:[],userImage:null,cardData:data,data,transition:'glitch-bar',sfx:CRIMSON_SFX[template]||'pop'};
+  return {...scene,layout,template,headline,title:data.title||headline,mediaPreference:resolveMediaPreference(row.mediaPreference,scene),stockQuery:stockQuery(row.stockQuery||row.stockVideoQuery,scene),aiImagePrompt:sceneImagePrompt,imagePrompt:sceneImagePrompt,queries:[],userImage:null,cardData:data,data,transition:'glitch-bar',sfx:CRIMSON_SFX[template]||'pop'};
  });
 }
 async function renderCrimsonMode({scenes,transcript,dur,aspectRatio,images}){

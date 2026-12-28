@@ -21,6 +21,7 @@ const geminiKey=String(process.env.GEMINI_API_KEY||'').replace(/[\\r\\n]/g,'').t
 const log=(...v)=>console.log('[auto-director]',...v);
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const BLOCKED_MEDIA=/\b(logo|icon|watermark|promo|commercial|interview|talk[\s-]?show|talking[\s-]?head|face[\s-]?cam|selfie|vlog|presenter|title[\s-]?card)\b/i;
+const MUSIC_STUDIO_NEGATIVE=/\b(?:music|midi|piano|synth|synthesizer|audio\s+mixer|recording\s+studio|producer|dj|guitar|microphone|concert|podcast|headphones)\b/i;
 const OPENROUTER_BASE_URL='https://openrouter.ai/api/v1';
 
 let currentVideoContext='';

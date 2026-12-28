@@ -30,12 +30,13 @@ const WWII_VIDEO=/(?:world\s+war\s*(?:ii|2|two)|wwii|দ্বিতীয়\s+ব
 function metadataQc(candidate){
  const title=String(candidate.title||''),tags=Array.isArray(candidate.tags)?candidate.tags.join(' '):String(candidate.tags||''),descriptor=[title,candidate.description||'',candidate.alt_description||'',candidate.url||'',tags].join(' ');
  const context=String(candidate.sceneTranscript||'')+' '+String(candidate.stockQuery||'');
+ const explicitlyRequestedMusic=MUSIC_STUDIO_NEGATIVE.test(context);
  const explicitMedical=/(?:\b(?:biology|medical|hospital|doctor|blood|dna|microscope|petri|pipette|beaker|flask|chemistry)\b|জীববিজ্ঞান|চিকিৎসা|হাসপাতাল|ডাক্তার|রক্ত|ডিএনএ|মাইক্রোস্কোপ|অণুবীক্ষণ|পেট্রি|পিপেট)/i.test(context);
  const explicitLifestyle=/(?:\b(?:smiling|smile|happy|laughing|coffee|cafe|portrait|selfie|flower|nature)\b|কফি|ক্যাফে|প্রতিকৃতি|সেলফি|ফুল|প্রকৃতি|হাসি|খুশি)/i.test(context);
  const medicalStock=/\b(?:microscope|petri|pipette|beaker|flask|chemistry|biology|medical|hospital|doctor|blood|dna)\b/i;
  const lifestyleStock=/\b(?:smiling|smile|happy|laughing|coffee|cafe|portrait|selfie|flower|nature)\b/i;
  const alwaysNegative=/\b(?:abstract\s+particles|matrix|binary)\b/i;
- if((!explicitMedical&&medicalStock.test(descriptor))||(!explicitLifestyle&&lifestyleStock.test(descriptor))||alwaysNegative.test(descriptor)||BLOCKED_MEDIA.test(title)||BLOCKED_MEDIA.test(tags)||PANORAMA_ASSET.test(descriptor)||(WAR_ASSET.test(descriptor)&&!WWII_VIDEO.test(currentVideoContext))||/\.svg(?:$|\?)/i.test(candidate.url||''))return false;
+ if((!explicitlyRequestedMusic&&MUSIC_STUDIO_NEGATIVE.test(descriptor))||(!explicitMedical&&medicalStock.test(descriptor))||(!explicitLifestyle&&lifestyleStock.test(descriptor))||alwaysNegative.test(descriptor)||BLOCKED_MEDIA.test(title)||BLOCKED_MEDIA.test(tags)||PANORAMA_ASSET.test(descriptor)||(WAR_ASSET.test(descriptor)&&!WWII_VIDEO.test(currentVideoContext))||/\.svg(?:$|\?)/i.test(candidate.url||''))return false;
  const width=Number(candidate.width||0),height=Number(candidate.height||0),ratio=width/Math.max(1,height);
  if(width<640||height<360||ratio>2.3||ratio<0.45)return false;
  if(candidate.kind==='image'&&!/\.(?:jpe?g|png|webp)(?:$|\?)/i.test(candidate.url||''))return false;
@@ -408,15 +409,33 @@ async function preview(c,file,id){
  run('ffmpeg',['-hide_banner','-loglevel','error','-y','-i',file,'-filter_complex','[0:v]scale=480:270:force_original_aspect_ratio=increase,crop=480:270,split=3[a][b][c];[a][b][c]hstack=inputs=3','-frames:v','1',f]);return f;
 }
 
-async function qcBatch(items,index){
- const dir=path.join(root,'.qc'),list=path.join(dir,'list-'+index+'.txt'),sheet=path.join(dir,'sheet-'+index+'.jpg');
- await fs.writeFile(list,items.map(x=>"file '"+path.resolve(x.preview).replace(/'/g,"'\\''")+"'").join('\n')+'\n');
- run('ffmpeg',['-hide_banner','-loglevel','error','-y','-f','concat','-safe','0','-i',list,'-vf','scale=420:260:force_original_aspect_ratio=decrease,pad=420:260:(ow-iw)/2:(oh-ih)/2,tile=3x3:padding=8:margin=8:color=white,drawtext=text=1:x=12:y=12:fontsize=34:fontcolor=yellow:box=1:boxcolor=black@0.8,drawtext=text=2:x=436:y=12:fontsize=34:fontcolor=yellow:box=1:boxcolor=black@0.8,drawtext=text=3:x=860:y=12:fontsize=34:fontcolor=yellow:box=1:boxcolor=black@0.8,drawtext=text=4:x=12:y=280:fontsize=34:fontcolor=yellow:box=1:boxcolor=black@0.8,drawtext=text=5:x=436:y=280:fontsize=34:fontcolor=yellow:box=1:boxcolor=black@0.8,drawtext=text=6:x=860:y=280:fontsize=34:fontcolor=yellow:box=1:boxcolor=black@0.8,drawtext=text=7:x=12:y=548:fontsize=34:fontcolor=yellow:box=1:boxcolor=black@0.8,drawtext=text=8:x=436:y=548:fontsize=34:fontcolor=yellow:box=1:boxcolor=black@0.8','-frames:v','1',sheet]);
- const image=(await fs.readFile(sheet)).toString('base64');
- const mapping=items.map((x,i)=>({id:x.id,slot:i+1,title:x.candidate.title,source:x.candidate.source,scene:x.sceneId}));
- const prompt='Inspect every numbered candidate using its visible three-frame video strip or full image. Return ONLY strict JSON array of { "id": string, "hasLogoOrText": boolean, "relevanceScore": 0-10, "qualityScore": 0-10, "reason": string }. PASS only when hasLogoOrText=false AND relevanceScore>=7 AND qualityScore>=7. Any logo, watermark, readable overlay/text, facecam, selfie, talking-head, presenter-to-camera, interview, mismatch, blur, compression damage or missing view is FAIL. Score each candidate independently. '+JSON.stringify(mapping);
- const answer=parseJson(await router([{role:'user',content:[{type:'text',text:prompt},{type:'image_url',image_url:{url:'data:image/jpeg;base64,'+image,detail:'high'}}]}],true,'vision-qc'));
- return Array.isArray(answer)?answer:(answer.candidates||[]);
+async function stockMidpointPreview(item){
+ const dir=path.join(root,'.qc');await fs.mkdir(dir,{recursive:true});
+ const output=path.join(dir,item.id+'-midpoint.jpg');
+ const d=item.candidate.kind==='video'?duration(item.file):0;
+ run('ffmpeg',['-hide_banner','-loglevel','error','-y',...(item.candidate.kind==='video'?['-ss',String(Math.max(0.1,d/2))]:[]),'-i',item.file,'-frames:v','1','-vf','scale=640:360:force_original_aspect_ratio=decrease,pad=640:360:(ow-iw)/2:(oh-ih)/2',output]);
+ return output;
+}
+async function stockVisionQcBatch(items){
+ const seenScenes=new Set();
+ const stockItems=items.filter(item=>{if(item.candidate.source==='user'||seenScenes.has(item.sceneId))return false;seenScenes.add(item.sceneId);return true;});
+ if(!stockItems.length)return [];
+ if(!geminiKey){log('[vision-qc] GEMINI_API_KEY unavailable; fail-open for negative-tag-filtered stock assets');return null;}
+ const parts=[{type:'text',text:'You are a strict documentary stock-media visual quality inspector. Inspect each attached thumbnail independently. FAIL if the visible subject or setting does not match the expected visual description and narration. Examples of FAIL: music studio/instruments for a nuclear control room, biology/microscope lab for a cyber weapon, smiling office portrait for espionage, abstract wallpaper/particles, watermarks, logos, distracting unrelated text, or unrelated stock imagery. PASS only when clearly relevant and free of watermarks/logos/distracting text. Return ONLY strict JSON array: [{ "index": number, "verdict": "PASS" | "FAIL", "reason": string }]. No markdown or extra keys.'}];
+ for(let i=0;i<stockItems.length;i++){
+  const item=stockItems[i],previewPath=await stockMidpointPreview(item),bytes=await fs.readFile(previewPath);
+  parts.push({type:'text',text:JSON.stringify({index:i,sceneId:item.sceneId,bengaliNarration:String(item.candidate.sceneTranscript||''),stockQuery:String(item.candidate.stockQuery||''),expectedVisualDescription:String(item.expectedVisualDescription||'').slice(0,900),candidateTitle:String(item.candidate.title||''),source:String(item.candidate.source||'')})});
+  parts.push({type:'image_url',image_url:{url:'data:image/jpeg;base64,'+bytes.toString('base64'),detail:'high'}});
+ }
+ try{
+  const response=await callGeminiVisionOnce({apiKey:geminiKey,messages:[{role:'user',content:parts}],log});
+  const parsed=parseJson(response.text),rows=Array.isArray(parsed)?parsed:[];
+  return stockItems.map((item,index)=>{
+   const row=rows.find(x=>Number(x.index)===index),pass=row?.verdict==='PASS';
+   log('[vision-qc] scene '+item.sceneId+' '+(pass?'PASS':'FAIL')+' ('+String(row?.reason||'missing/invalid Gemini verdict').slice(0,120)+')');
+   return {item,pass,reason:String(row?.reason||'missing/invalid Gemini verdict')};
+  });
+ }catch(error){log('[vision-qc] Gemini single-call batch failed; fail-open for negative-tag-filtered stock assets:',error.message);return null;}
 }
 
 function officialArchiveAsset(candidate){

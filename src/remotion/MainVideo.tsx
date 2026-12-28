@@ -56,12 +56,12 @@ const SceneCamera: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   return <AbsoluteFill style={{ transform: 'scale(' + (1.035 - 0.035 * progress) + ') translateX(' + ((progress - 0.5) * 0.5) + '%)', transformOrigin: 'center center' }}>{children}</AbsoluteFill>;
 };
 
-const DocumentaryFootageScene: React.FC<{src?:string;type?:'video'|'image';headline:string}> = ({src,type,headline}) => {
+const DocumentaryFootageScene: React.FC<{src?:string;type?:'video'|'image';headline:string;startFrom?:number}> = ({src,type,headline,startFrom=0}) => {
   const frame=useCurrentFrame();
   const {fps}=useVideoConfig();
   const zoom=1.025+0.075*interpolate(frame,[0,fps*5],[0,1],{extrapolateRight:'clamp',easing:Easing.bezier(0.22,1,0.36,1)});
   return <AbsoluteFill style={{background:'#17211c'}}>
-    {src && type==='video' ? <OffthreadVideo src={staticFile(src)} muted style={{width:'100%',height:'100%',objectFit:'cover'}} /> : src ? <Img src={staticFile(src)} style={{width:'100%',height:'100%',objectFit:'cover',transform:'scale('+zoom+')'}} /> : <AbsoluteFill style={{background:'linear-gradient(135deg,#263b31,#101b16)'}}/>}
+    {src && type==='video' ? <OffthreadVideo src={staticFile(src)} startFrom={startFrom} muted style={{width:'100%',height:'100%',objectFit:'cover'}} /> : src ? <Img src={staticFile(src)} style={{width:'100%',height:'100%',objectFit:'cover',transform:'scale('+zoom+')'}} /> : <AbsoluteFill style={{background:'linear-gradient(135deg,#263b31,#101b16)'}}/>}
     <AbsoluteFill style={{background:'linear-gradient(180deg,rgba(0,0,0,.04) 35%,rgba(0,0,0,.82) 100%)'}} />
     <div style={{position:'absolute',left:'6%',right:'6%',bottom:'8%',color:'#fff',fontFamily:'"Hind Siliguri","Noto Sans Bengali",sans-serif',fontSize:'clamp(28px,5.2vw,78px)',lineHeight:1.18,fontWeight:900,textShadow:'0 3px 18px #000',maxWidth:'90%'}}>{headline}</div>
   </AbsoluteFill>;
@@ -74,7 +74,7 @@ export interface MainVideoProps {
   audioSrc?: string;
   enableSfx?: boolean;
   bgmSrc?: string;
-  mediaManifest?: Record<string, { type: 'video' | 'image'; file: string }>;
+  mediaManifest?: Record<string, { type: 'video' | 'image'; file: string; startFrom?: number }>;
   showCaptions?: boolean;
   renderMode?: 'documentary' | 'motion-explainer' | 'crimson_investigative' | 'standard';
   totalDurationSec?: number;
@@ -180,9 +180,9 @@ export const MainVideo: React.FC<MainVideoProps> = ({
         const transitionKind: number | 'glitch-bar' | 'whip-zoom' | 'crossfade' = renderMode === 'documentary' ? 'crossfade' : String(sceneData.transition || '') === 'glitch-bar' ? 'glitch-bar' : String(sceneData.transition || '') === 'whip-zoom' ? 'whip-zoom' : (index - 1) % 3;
         const isEditorialMedia = renderMode === 'documentary' || isCrimsonFootage || isProCinema || ['bizgist-editorial','documentary-pro','editorial-vox','vox-editorial','lemmino-noir','magnates-cinema','kurz-motion','fern-investigative','second-look-classic'].includes(styleId);
         const renderedScene = renderMode === 'documentary'
-          ? <DocumentaryFootageScene src={mediaSrc} type={mediaManifest[scene.id]?.type} headline={String(sceneData.headline || sceneData.title || '')} />
+          ? <DocumentaryFootageScene src={mediaSrc} type={mediaManifest[scene.id]?.type} startFrom={mediaManifest[scene.id]?.startFrom} headline={String(sceneData.headline || sceneData.title || '')} />
           : renderMode === 'crimson_investigative'
-            ? <CrimsonInvestigativeScene templateId={sceneTemplateId} data={sceneData} mediaSrc={mediaSrc} mediaType={mediaManifest[scene.id]?.type} />
+            ? <CrimsonInvestigativeScene templateId={sceneTemplateId} data={sceneData} mediaSrc={mediaSrc} mediaType={mediaManifest[scene.id]?.type} mediaStartFrom={mediaManifest[scene.id]?.startFrom} />
             : isMotionExplainer
               ? <MotionExplainerScene templateId={sceneTemplateId} data={sceneData} />
               : isProCinema
@@ -197,7 +197,7 @@ export const MainVideo: React.FC<MainVideoProps> = ({
               {!isEditorialMedia && mediaManifest[scene.id] && (
                 <AbsoluteFill style={{ opacity: 0.58 }}>
                   {mediaManifest[scene.id].type === 'video'
-                    ? <OffthreadVideo src={staticFile(mediaManifest[scene.id].file)} muted style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                    ? <OffthreadVideo src={staticFile(mediaManifest[scene.id].file)} startFrom={mediaManifest[scene.id]?.startFrom||0} muted style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                     : <Img src={staticFile(mediaManifest[scene.id].file)} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />}
                 </AbsoluteFill>
               )}

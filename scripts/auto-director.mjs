@@ -171,7 +171,7 @@ function parseScript(raw,dur){
  const text=String(raw||'').replace(/^\uFEFF/,'').replace(/\uFFFD/g,'').replace(/\r\n?/g,'\n').replace(/\s+/g,' ').trim();
  if(!text)throw new Error('script.txt is empty');
  const sentences=text.split(/(?<=[।.!?])\s+/u).map(x=>x.trim()).filter(Boolean);
- const tokens=sentences.flatMap(sentence=>sentence.match(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)*/gu)||[]);
+ const tokens=sentences.flatMap(sentence=>sentence.match(/[\p{L}\p{M}\p{N}\u200C\u200D]+(?:['’][\p{L}\p{M}\p{N}\u200C\u200D]+)*/gu)||[]);
  if(!tokens.length)throw new Error('script.txt contains no Bengali/Unicode words');
  let count=Math.min(Math.max(1,Math.ceil(dur/5.5)),tokens.length);
  while(count>1&&dur/count<3.5)count--;
@@ -276,7 +276,7 @@ function offlinePlan(scenes,images){return scenes.map((s,i)=>{
  return {...s,headline:makeHeadline(s.transcript),kicker:'তথ্যচিত্র',tone:tones[i%3],template,queries:[],userImage:null,data};
 });}
 function makeHeadline(transcript){
- const words=sanitizeBengaliHeadline(transcript).match(/[\u0980-\u09FF]+/gu)||[];
+ const words=sanitizeBengaliHeadline(transcript).match(/[\u0980-\u09FF\u200C\u200D]+/gu)||[];
  for(const count of [4,3,2]){
   if(words.length<count)continue;
   const candidate=words.slice(0,count).join(' ');

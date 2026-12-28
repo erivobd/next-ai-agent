@@ -8,12 +8,12 @@ import { ProCinemaScene, PRO_CINEMA_TEMPLATE_IDS } from './templates/ProCinemaMo
 import { MotionExplainerScene, MOTION_EXPLAINER_TEMPLATE_IDS } from './MotionExplainerModules';
 import { CrimsonInvestigativeScene } from '../components/CrimsonInvestigativeScene';
 
-const SCENE_TRANSITION_FRAMES = 12;
-const SceneTransition: React.FC<{ kind: number | 'glitch-bar' | 'whip-zoom'; children: React.ReactNode }> = ({ kind, children }) => {
+const SCENE_TRANSITION_FRAMES = 7;
+const SceneTransition: React.FC<{ kind: number | 'glitch-bar' | 'whip-zoom' | 'crossfade'; children: React.ReactNode }> = ({ kind, children }) => {
   const frame = useCurrentFrame();
   const glitch = kind === 'glitch-bar';
-  const whipCut = kind === 'whip-zoom' || kind === 0;
-  const transitionFrames = glitch ? 6 : SCENE_TRANSITION_FRAMES;
+  const whipCut = kind === 'whip-zoom';
+  const transitionFrames = glitch ? 5 : SCENE_TRANSITION_FRAMES;
   const progress = interpolate(frame, [0, transitionFrames], [0, 1], {
     extrapolateLeft: 'clamp', extrapolateRight: 'clamp', easing: Easing.bezier(0.22, 1, 0.36, 1),
   });
@@ -61,7 +61,7 @@ const DocumentaryFootageScene: React.FC<{src?:string;type?:'video'|'image';headl
   const {fps}=useVideoConfig();
   const zoom=1.025+0.075*interpolate(frame,[0,fps*5],[0,1],{extrapolateRight:'clamp',easing:Easing.bezier(0.22,1,0.36,1)});
   return <AbsoluteFill style={{background:'#17211c'}}>
-    {src && type==='video' ? <OffthreadVideo src={staticFile(src)} muted style={{width:'100%',height:'100%',objectFit:'cover'}} /> : src ? <Img src={staticFile(src)} style={{width:'100%',height:'100%',objectFit:'cover',transform:'scale('+zoom+')'}} /> : <AbsoluteFill style={{background:'linear-gradient(135deg,#263b31,#101b16)'}}/>}
+    {src && type==='video' ? <OffthreadVideo src={staticFile(src)} muted loop style={{width:'100%',height:'100%',objectFit:'cover'}} /> : src ? <Img src={staticFile(src)} style={{width:'100%',height:'100%',objectFit:'cover',transform:'scale('+zoom+')'}} /> : <AbsoluteFill style={{background:'linear-gradient(135deg,#263b31,#101b16)'}}/>}
     <AbsoluteFill style={{background:'linear-gradient(180deg,rgba(0,0,0,.04) 35%,rgba(0,0,0,.82) 100%)'}} />
     <div style={{position:'absolute',left:'6%',right:'6%',bottom:'8%',color:'#fff',fontFamily:'"Hind Siliguri","Noto Sans Bengali",sans-serif',fontSize:'clamp(28px,5.2vw,78px)',lineHeight:1.18,fontWeight:900,textShadow:'0 3px 18px #000',maxWidth:'90%'}}>{headline}</div>
   </AbsoluteFill>;
@@ -109,9 +109,9 @@ export const MainVideo: React.FC<MainVideoProps> = ({
   }, [directProject, rawLoom]);
 
   const totalSec = Math.max(totalDurationSec ?? project.durationSec, project.durationSec);
-  const normalizedScenes = [...project.scenes].sort((a, b) => a.startSec - b.startSec).map((scene, index, all) => ({
+  const normalizedScenes = [...project.scenes].sort((a, b) => a.startSec - b.startSec).map((scene) => ({
     ...scene,
-    endSec: index < all.length - 1 ? all[index + 1].startSec : totalSec,
+    endSec: Math.min(totalSec, Math.max(scene.startSec + 1 / fps, Number(scene.endSec || totalSec))),
   }));
 
   const style = getStyleById(styleId);
@@ -175,7 +175,7 @@ export const MainVideo: React.FC<MainVideoProps> = ({
         const mappedMedia = mediaManifest[scene.id]?.file;
         const mediaSrc = mappedMedia;
         const isCrimsonFootage = renderMode === 'crimson_investigative' && sceneTemplateId.toLowerCase() === 'crimson-footage-hook';
-        const transitionKind: number | 'glitch-bar' | 'whip-zoom' = String(sceneData.transition || '') === 'glitch-bar' ? 'glitch-bar' : String(sceneData.transition || '') === 'whip-zoom' ? 'whip-zoom' : (index - 1) % 3;
+        const transitionKind: number | 'glitch-bar' | 'whip-zoom' | 'crossfade' = renderMode === 'documentary' ? 'crossfade' : String(sceneData.transition || '') === 'glitch-bar' ? 'glitch-bar' : String(sceneData.transition || '') === 'whip-zoom' ? 'whip-zoom' : (index - 1) % 3;
         const isEditorialMedia = renderMode === 'documentary' || isCrimsonFootage || isProCinema || ['bizgist-editorial','documentary-pro','editorial-vox','vox-editorial','lemmino-noir','magnates-cinema','kurz-motion','fern-investigative','second-look-classic'].includes(styleId);
         const renderedScene = renderMode === 'documentary'
           ? <DocumentaryFootageScene src={mediaSrc} type={mediaManifest[scene.id]?.type} headline={String(sceneData.headline || sceneData.title || '')} />
@@ -195,7 +195,7 @@ export const MainVideo: React.FC<MainVideoProps> = ({
               {!isEditorialMedia && mediaManifest[scene.id] && (
                 <AbsoluteFill style={{ opacity: 0.58 }}>
                   {mediaManifest[scene.id].type === 'video'
-                    ? <OffthreadVideo src={staticFile(mediaManifest[scene.id].file)} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                    ? <OffthreadVideo src={staticFile(mediaManifest[scene.id].file)} muted loop style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                     : <Img src={staticFile(mediaManifest[scene.id].file)} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />}
                 </AbsoluteFill>
               )}

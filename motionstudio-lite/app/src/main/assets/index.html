@@ -566,10 +566,17 @@
       nextId: 7
     };
 
-    // API secrets are stored only in Android private SharedPreferences.
+    // Migrate any Phase-1 browser-stored keys once, then keep secrets in Android private storage only.
+    let legacyKeys = {};
+    try { legacyKeys = JSON.parse(localStorage.getItem('ms_dark_m3_keys') || '{}'); } catch (_) {}
     state.apiKeys.forEach(k => {
-      try { k.val = window.MotionLiteNative ? window.MotionLiteNative.getKey(k.id) : ''; } catch (_) { k.val = ''; }
+      try {
+        const saved = window.MotionLiteNative ? window.MotionLiteNative.getKey(k.id) : '';
+        k.val = saved || String(legacyKeys[k.id] || '');
+        if (!saved && k.val && window.MotionLiteNative) window.MotionLiteNative.saveKey(k.id, k.val);
+      } catch (_) { k.val = ''; }
     });
+    try { localStorage.removeItem('ms_dark_m3_keys'); } catch (_) {}
     const saveKeys = () => {
       state.apiKeys.forEach(k => {
         try { if (window.MotionLiteNative) window.MotionLiteNative.saveKey(k.id, k.val.trim()); } catch (_) {}

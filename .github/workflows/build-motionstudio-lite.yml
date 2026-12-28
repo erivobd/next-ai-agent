@@ -67,17 +67,17 @@ jobs:
           cp "$APK" motionstudio-lite-release.apk
           cat > version.json <<'JSON'
           {
-            "versionCode": 3,
-            "versionName": "2.1.0",
+            "versionCode": 4,
+            "versionName": "2.1.1",
             "apkUrl": "https://github.com/erivobd/next-ai-agent/releases/download/lite-latest/motionstudio-lite-release.apk",
-            "notes": "Firebase অ্যাকাউন্ট লগইন ও API Key ক্লাউড সিঙ্ক + ইন-অ্যাপ অটো আপডেট + ফিউচার-প্রুফ Gemini মডেল সাপোর্ট।"
+            "notes": "নতুন কাস্টম অ্যাপ আইকন যুক্ত করা হয়েছে।"
           }
           JSON
 
       - name: Upload signed APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: motionstudio-lite-v2.1.0
+          name: motionstudio-lite-v2.1.1
           path: |
             motionstudio-lite-release.apk
             version.json
@@ -92,6 +92,6 @@ jobs:
             gh release upload lite-latest motionstudio-lite-release.apk version.json --clobber
           else
             gh release create lite-latest motionstudio-lite-release.apk version.json \
-              --title "MotionStudio Lite 2.1.0" \
-              --notes "Signed MotionStudio Lite 2.1.0. Firebase email login, cloud BYOK vault, and zero-token in-app updater."
+              --title "MotionStudio Lite 2.1.1" \
+              --notes "MotionStudio Lite 2.1.1. Custom adaptive launcher icon and live in-app updater version test."
           fi

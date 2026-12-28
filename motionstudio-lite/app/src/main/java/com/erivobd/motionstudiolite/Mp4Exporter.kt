@@ -73,20 +73,20 @@ class Mp4Exporter(private val context: Context) {
                 bitmap.recycle()
                 var inputIndex = codec.dequeueInputBuffer(timeoutUs)
                 while (inputIndex < 0) {
-                    drain(codec, muxer, info) { newTrack, started -> if (!started) { track = newTrack; muxer!!.start(); muxerStarted = true } }
+                    drain(codec, muxer!!, info) { newTrack, started -> if (!started) { track = newTrack; muxer!!.start(); muxerStarted = true } }
                     inputIndex = codec.dequeueInputBuffer(timeoutUs)
                 }
                 val input = codec.getInputBuffer(inputIndex) ?: error("Encoder input buffer unavailable")
                 input.clear(); input.put(yuv)
                 codec.queueInputBuffer(inputIndex, 0, yuv.size, frameIndex * 1_000_000L / fps, 0)
-                drain(codec, muxer, info) { newTrack, started -> if (!started) { track = newTrack; muxer!!.start(); muxerStarted = true } }
+                drain(codec, muxer!!, info) { newTrack, started -> if (!started) { track = newTrack; muxer!!.start(); muxerStarted = true } }
                 frameIndex++
                 if (frameIndex % max(1, fps) == 0 || frameIndex == totalFrames) {
                     progress(JSONObject().put("percent", (frameIndex * 92 / totalFrames)).put("stage", "এনকোডিং").put("done", false).put("error", "").put("savedName", "").toString())
                 }
             }
             var inputIndex = codec.dequeueInputBuffer(timeoutUs)
-            while (inputIndex < 0) { drain(codec, muxer, info) { newTrack, started -> if (!started) { track = newTrack; muxer!!.start(); muxerStarted = true } }; inputIndex = codec.dequeueInputBuffer(timeoutUs) }
+            while (inputIndex < 0) { drain(codec, muxer!!, info) { newTrack, started -> if (!started) { track = newTrack; muxer!!.start(); muxerStarted = true } }; inputIndex = codec.dequeueInputBuffer(timeoutUs) }
             codec.queueInputBuffer(inputIndex, 0, 0, totalFrames * 1_000_000L / fps, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
             var eos = false
             while (!eos) {
@@ -94,7 +94,7 @@ class Mp4Exporter(private val context: Context) {
                 when {
                     outIndex == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
                         check(!muxerStarted) { "Encoder format changed twice" }
-                        track = muxer.addTrack(codec.outputFormat); muxer.start(); muxerStarted = true
+                        track = muxer!!.addTrack(codec.outputFormat); muxer!!.start(); muxerStarted = true
                     }
                     outIndex >= 0 -> {
                         val out = codec.getOutputBuffer(outIndex)
@@ -106,8 +106,8 @@ class Mp4Exporter(private val context: Context) {
                     }
                 }
             }
-            if (muxerStarted) muxer.stop()
-            muxer.release(); muxer = null
+            if (muxerStarted) muxer!!.stop()
+            muxer!!.release(); muxer = null
             codec.stop(); codec.release()
             retrievers.values.forEach { try { it.release() } catch (_: Exception) {} }
             retrievers.keys.forEach { File(context.cacheDir, "motion-video-$it.mp4").delete() }

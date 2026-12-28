@@ -49,16 +49,18 @@ import com.erivobd.motionstudio.ui.theme.*
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
-    var darkTheme by mutableStateOf(true)
+    var darkTheme by mutableStateOf(false)
+    var useSystemTheme by mutableStateOf(true)
     var englishUi by mutableStateOf(false)
     override fun onCreate(savedInstanceState: Bundle?) {
         installCrashScreenHandler()
         try {
             super.onCreate(savedInstanceState)
             val prefs = getSharedPreferences("motionstudio_settings", MODE_PRIVATE)
-            darkTheme = runCatching { prefs.getBoolean("dark_theme", true) }.getOrDefault(true)
+            useSystemTheme = !prefs.contains("dark_theme")
+            darkTheme = runCatching { prefs.getBoolean("dark_theme", false) }.getOrDefault(false)
             englishUi = runCatching { prefs.getBoolean("english_ui", false) }.getOrDefault(false)
-            setContent { MotionStudioTheme(darkTheme = darkTheme) { MotionStudioApp(this@MainActivity) } }
+            setContent { MotionStudioTheme(darkTheme = if (useSystemTheme) androidx.compose.foundation.isSystemInDarkTheme() else darkTheme) { MotionStudioApp(this@MainActivity) } }
         } catch (throwable: Throwable) {
             openCrashScreen(throwable)
             android.os.Process.killProcess(android.os.Process.myPid())
@@ -476,7 +478,8 @@ fun MotionStudioApp(activity: MainActivity) {
                             Icon(Icons.Rounded.Refresh, contentDescription = "Reset")
                         }
                     }
-                }                colors = TopAppBarDefaults.topAppBarColors(containerColor = ForestBg, titleContentColor = Color.White)
+                },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface, titleContentColor = MaterialTheme.colorScheme.onSurface)
             )
         },
         bottomBar = {
@@ -687,7 +690,7 @@ fun MotionStudioApp(activity: MainActivity) {
                         onAspectRatioChange = { ratio = it },
                         onCaptionsChange = { showCaptions = it },
                         darkTheme = activity.darkTheme, englishUi = activity.englishUi,
-                        onDarkThemeChange = { activity.darkTheme = it; runCatching { settingsPrefs?.edit()?.putBoolean("dark_theme", it)?.apply() } },
+                        onDarkThemeChange = { activity.darkTheme = it; activity.useSystemTheme = false; runCatching { settingsPrefs?.edit()?.putBoolean("dark_theme", it)?.apply() } },
                         onEnglishUiChange = { activity.englishUi = it; runCatching { settingsPrefs?.edit()?.putBoolean("english_ui", it)?.apply() } },
                         onCheckUpdates = { checkForUpdates(force = true, showToast = true) },
                         updateStatus = updateStatus,

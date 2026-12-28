@@ -311,7 +311,7 @@ async function planExplainerScenes(scenes){
    const data=safeSceneData(row.data&&typeof row.data==='object'?row.data:{},scene.transcript);
    const sub=safeSceneData(String(row.sub||''),scene.transcript)||scene.transcript.slice(0,130);
    const kicker=safeSceneData(String(row.kicker||''),scene.transcript)||headline;
-   return {...scene,template,headline,kicker,subtitle:sub,queries:[],userImage:null,data:{...data,headline,sub,kicker}};
+   return {...scene,template,headline,kicker,subtitle:sub,queries:[],userImage:null,cardData:data,data:{...data,headline,sub,kicker}};
   });
  }catch(error){
   log('Motion explainer AI planning fallback:',error.message);
@@ -421,10 +421,10 @@ const prompt='Create a high-retention crimson investigative edit plan. The ENTIR
   const phrases=crimsonPhrases(scene.transcript);
   if(footage){
    const archiveQuery=sanitizeArchiveQuery(row.archiveQuery||'');
-   const imagePrompt=String(row.imagePrompt||'').trim();
+   const imagePrompt=String(row.aiImagePrompt||row.imagePrompt||'').trim();
    const queries=archiveQuery?[archiveQuery]:[];
    const userImage=images.includes(row.userImage)?row.userImage:(images.length?images[Math.floor(index/2)%images.length]:null);
-   return {...scene,layout,template:'crimson-footage-hook',headline,title:headline,archiveQuery,imagePrompt,videoContext,queries,userImage,data:{headline},transition:index%2?'whip-zoom':'glitch-bar',sfx:'pop'};
+   return {...scene,layout,template:'crimson-footage-hook',headline,title:headline,archiveQuery,imagePrompt,aiImagePrompt:imagePrompt,videoContext,queries,userImage,data:{headline},transition:index%2?'whip-zoom':'glitch-bar',sfx:'pop'};
   }
   let template=CRIMSON_CARD_TEMPLATES.includes(row.template)?row.template:crimsonFallbackTemplate(scene.transcript);
   const raw=row.data&&typeof row.data==='object'?safeSceneData(row.data,scene.transcript):{};
@@ -449,7 +449,7 @@ const prompt='Create a high-retention crimson investigative edit plan. The ENTIR
   if(template==='crimson-newspaper-clipping')data.body=phrases.slice(1,4).join(' • ');
   if(template==='crimson-chapter-card')data.chapterNumber=['১','২','৩','৪','৫','৬','৭','৮','৯','১০'][Math.floor(index/2)%10];
   if(template==='crimson-alert-popup')data.cta='বিস্তারিত দেখুন';
-  return {...scene,layout,template,headline,title:data.title,queries:[],userImage:null,data,transition:index%2?'whip-zoom':'glitch-bar',sfx:CRIMSON_SFX[template]||'pop'};
+  return {...scene,layout,template,headline,title:data.title,queries:[],userImage:null,cardData:data,data,transition:index%2?'whip-zoom':'glitch-bar',sfx:CRIMSON_SFX[template]||'pop'};
  });
 }
 async function renderCrimsonMode({scenes,transcript,dur,aspectRatio,images}){
@@ -592,7 +592,7 @@ const prompt='You are a strict documentary footage editor. The ENTIRE VIDEO TRAN
    const subtitle=safeSceneData(subtitleCandidate,s.transcript)||s.transcript;
    const kickerCandidate=String(r.kicker||'').replace(/[A-Za-z][A-Za-z0-9 .'-]*/g,' ').trim();
    const kicker=safeSceneData(kickerCandidate,s.transcript)||'তথ্যচিত্র';
-   return{...s,headline:validHeadline?headline:'',archiveQuery,imagePrompt:String(r.imagePrompt||'').trim(),videoContext,subtitle:/[\u0980-\u09FF]/.test(subtitle)?subtitle:s.transcript,kicker:/[\u0980-\u09FF]/.test(kicker)?kicker:'তথ্যচিত্র',tone:'white',template,queries:queries.map(q=>q.split(/\s+/).slice(0,3).join(' ')).filter(q=>q.split(/\s+/).length>=2),userImage:images.includes(r.userImage)?r.userImage:null,data};
+   return{...s,headline:validHeadline?headline:'',archiveQuery,imagePrompt:String(r.aiImagePrompt||r.imagePrompt||'').trim(),aiImagePrompt:String(r.aiImagePrompt||r.imagePrompt||'').trim(),videoContext,subtitle:/[\u0980-\u09FF]/.test(subtitle)?subtitle:s.transcript,kicker:/[\u0980-\u09FF]/.test(kicker)?kicker:'তথ্যচিত্র',tone:'white',template,queries:queries.map(q=>q.split(/\s+/).slice(0,3).join(' ')).filter(q=>q.split(/\s+/).length>=2),userImage:images.includes(r.userImage)?r.userImage:null,data};
   });
  }catch(e){log('Text director offline fallback:',e.message);plan=offlinePlan(scenes,images).map((s,i)=>({...s,template:'documentary-footage',userImage:images[i%Math.max(1,images.length)]||null,data:{headline:s.headline}}));}
 
@@ -603,7 +603,7 @@ const prompt='You are a strict documentary footage editor. The ENTIRE VIDEO TRAN
   if(sceneIndex>=targetMediaScenes)continue;
   const collected=[];
   for(const query of s.queries.slice(0,1)){
-   try{const found=await collectPublicDomainMedia(query,4);collected.push(...found);}
+   try{const found=await collectPublicDomainMedia(query,4,currentVideoContext);collected.push(...found);}
    catch(e){log('Collector error',s.id,query,e.message);}
   }
   const perSource={nasa:0,wikimedia:0,archive:0,loc:0};

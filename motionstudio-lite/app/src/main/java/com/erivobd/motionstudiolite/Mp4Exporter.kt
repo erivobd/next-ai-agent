@@ -57,7 +57,7 @@ class Mp4Exporter(private val context: Context) {
         var clipIndex = 0
         var clipStart = 0.0
         val retrievers = HashMap<Int, MediaMetadataRetriever>()
-        val imageCache = HashMap<Int, Bitmap?>()\n        val videoFiles = HashMap<Int, File>()
+        val imageCache = HashMap<Int, Bitmap?>()
         try {
             codec.configure(mediaFormat, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
             codec.start()
@@ -130,6 +130,7 @@ class Mp4Exporter(private val context: Context) {
             try { codec.stop() } catch (_: Exception) {}; try { codec.release() } catch (_: Exception) {}
             try { muxer?.release() } catch (_: Exception) {}; temp.delete()
             retrievers.values.forEach { try { it.release() } catch (_: Exception) {} }
+            retrievers.keys.forEach { File(context.cacheDir, "motion-video-$it.mp4").delete() }
             imageCache.values.forEach { it?.recycle() }
             throw e
         }

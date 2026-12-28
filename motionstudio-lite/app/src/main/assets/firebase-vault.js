@@ -93,9 +93,9 @@
     session = {
       email: email || data.email || session?.email || "",
       uid: data.localId || data.user_id || session?.uid || "",
-      idToken: data.idToken || session?.idToken || "",
-      refreshToken: data.refreshToken || session?.refreshToken || "",
-      expiresAt: Date.now() + Math.max(60, Number(data.expiresIn || 3600)) * 1000
+      idToken: data.idToken || data.id_token || session?.idToken || "",
+      refreshToken: data.refreshToken || data.refresh_token || session?.refreshToken || "",
+      expiresAt: Date.now() + Math.max(60, Number(data.expiresIn || data.expires_in || 3600)) * 1000
     };
     saveSession();
   }

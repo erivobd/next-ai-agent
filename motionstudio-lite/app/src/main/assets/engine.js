@@ -223,20 +223,94 @@
     return cues;
   }
 
+  let workingGeminiModel = "";
+  const GEMINI_MODEL_EXCLUSIONS = /(?:embedding|imagen|veo|tts|audio|robotics|aqa|bisheng)/i;
+
+  function geminiModelName(model) { return String(model?.name || "").replace(/^models\//, ""); }
+  function geminiVersion(name) {
+    const match = name.match(/^gemini-(\d+(?:\.\d+)*)(?:-|$)/i);
+    return match ? match[1].split(".").map(Number) : [];
+  }
+  function compareGeminiVersions(a, b) {
+    const av = geminiVersion(a), bv = geminiVersion(b);
+    for (let i = 0; i < Math.max(av.length, bv.length); i++) {
+      const diff = (bv[i] || 0) - (av[i] || 0); if (diff) return diff;
+    }
+    return 0;
+  }
+  function geminiModelTier(name) {
+    if (/-flash-lite(?:-|$)/i.test(name)) return 0;
+    if (/-flash(?:-|$)/i.test(name)) return 1;
+    if (/-pro(?:-|$)/i.test(name)) return 2;
+    return 3;
+  }
+  function geminiStability(name) {
+    return /(?:^|[-_.])(?:exp|experimental|preview|pre-release)(?:[-_.]|$)/i.test(name) ? 1 : 0;
+  }
+  function rankGeminiModels(models) {
+    const unique = [...new Set(models.filter(m => Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.includes("generateContent"))
+      .map(geminiModelName).filter(n => /^gemini-/i.test(n) && !GEMINI_MODEL_EXCLUSIONS.test(n)))];
+    const aliases = ["gemini-flash-lite-latest", "gemini-flash-latest"];
+    const preferred = aliases.filter(n => unique.includes(n));
+    const rest = unique.filter(n => !preferred.includes(n));
+    const flash = rest.filter(n => /-flash/i.test(n));
+    const other = rest.filter(n => !/-flash/i.test(n));
+    const tier = (a,b) => geminiModelTier(a) - geminiModelTier(b);
+    flash.sort((a,b) => compareGeminiVersions(a,b) || tier(a,b) || geminiStability(a)-geminiStability(b) || a.localeCompare(b));
+    other.sort((a,b) => compareGeminiVersions(a,b) || geminiStability(a)-geminiStability(b) || a.localeCompare(b));
+    return [...preferred, ...flash, ...other];
+  }
+  function geminiApiError(r) {
+    const body = String(r?.body || "");
+    return r?.status === 401 || r?.status === 403 || /API_KEY_INVALID|invalid api key|api key not valid|unauthorized/i.test(body);
+  }
+  function reportGeminiKeyError(status, body) {
+    const reason = status === 403 ? "এই Gemini API key-এর permission নেই অথবা API access বন্ধ। key ও account permission পরীক্ষা করো।" : "Gemini API key সঠিক নয় অথবা বাতিল হয়েছে। নতুন key দিয়ে আপডেট করো।";
+    reportApiError("gemini", status === 403 ? 403 : "invalid", body || reason);
+  }
+  async function discoverGeminiModels(key) {
+    const url = "https://generativelanguage.googleapis.com/v1beta/models?key=" + encodeURIComponent(key);
+    const r = await request(url, "GET", {});
+    if (geminiApiError(r)) { reportGeminiKeyError(r.status, r.body); throw new Error("Gemini API key invalid বা unauthorized"); }
+    if (r.status < 200 || r.status >= 300) throw new Error("Gemini model discovery ব্যর্থ (HTTP " + r.status + ")");
+    const models = JSON.parse(r.body || "{}").models || [];
+    const ranked = rankGeminiModels(models);
+    if (!ranked.length) throw new Error("এই API key-এর জন্য generateContent সমর্থিত কোনো Gemini model পাওয়া যায়নি");
+    return ranked;
+  }
+  async function generateWithGeminiModel(model, key, prompt) {
+    const url = "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(model) + ":generateContent?key=" + encodeURIComponent(key);
+    return request(url, "POST", { "Content-Type": "application/json" }, JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseMimeType: "application/json", temperature: 0.35 } }));
+  }
   async function geminiScenes(cues) {
     const key = getKey("gemini");
-    if (!key) { reportApiError("gemini", "invalid", "Gemini API key সেভ করা নেই।"); throw new Error("Gemini API key প্রয়োজন"); }
-    const prompt = "You are a documentary video editor. Return ONLY valid JSON with {scenes:[{startSec:number,endSec:number,headlineBn:string,mediaPreference:'stock_video'|'stock_photo'|'ai_image',stockQuery:string,imagePrompt:string}]}. Preserve every input cue's exact startSec and endSec, one scene per cue, no merged or changed timestamps. Use natural concise Bengali headlines. Queries must describe cinematic real-world documentary footage. Never request biology, microscope, medical lab, music studio, recording studio or audio equipment visuals. For each cue: " + JSON.stringify(cues);
-    const url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=" + encodeURIComponent(key);
-    const r = await checked("gemini", url, "POST", { "Content-Type": "application/json" }, JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseMimeType: "application/json", temperature: 0.35 } }));
-    const data = JSON.parse(r.body);
-    const raw = data.candidates?.[0]?.content?.parts?.map(p => p.text || "").join("") || "";
-    const parsed = JSON.parse(raw.replace(/^\s*```json/i, "").replace(/```\s*$/, "").trim());
-    const scenes = parsed.scenes || parsed;
-    if (!Array.isArray(scenes) || !scenes.length) throw new Error("Gemini scene JSON পাওয়া যায়নি");
-    return scenes;
+    if (!key) { reportGeminiKeyError("invalid", "Gemini API key সেভ করা নেই।"); throw new Error("Gemini API key প্রয়োজন"); }
+    const prompt = "You are a documentary video editor. Return ONLY valid JSON with {scenes:[{startSec:number,endSec:number,headlineBn:string,mediaPreference:'stock_video'|'stock_photo'|'ai_image',stockQuery:string,imagePrompt:string}]}. Preserve every input cue exact startSec and endSec, one scene per cue, no merged or changed timestamps. Use natural concise Bengali headlines. Queries must describe cinematic real-world documentary footage. Never request biology, microscope, medical lab, music studio, recording studio or audio equipment visuals. For each cue: " + JSON.stringify(cues);
+    let candidates = workingGeminiModel ? [workingGeminiModel] : await discoverGeminiModels(key);
+    let lastFailure = null;
+    while (candidates.length) {
+      const model = candidates.shift();
+      let r;
+      try { r = await generateWithGeminiModel(model, key, prompt); } catch (e) { lastFailure = e; continue; }
+      if (geminiApiError(r)) { reportGeminiKeyError(r.status, r.body); throw new Error("Gemini API key invalid বা unauthorized"); }
+      if (r.status >= 200 && r.status < 300) {
+        workingGeminiModel = model;
+        try {
+          const data = JSON.parse(r.body || "{}");
+          const raw = data.candidates?.[0]?.content?.parts?.map(p => p.text || "").join("") || "";
+          const parsed = JSON.parse(raw.replace(/^\s*```json/i, "").replace(/```\s*$/, "").trim());
+          const scenes = parsed.scenes || parsed;
+          if (!Array.isArray(scenes) || !scenes.length) throw new Error("Gemini scene JSON পাওয়া যায়নি");
+          return scenes;
+        } catch (e) { workingGeminiModel = ""; throw e; }
+      }
+      lastFailure = new Error("Gemini model " + model + " returned HTTP " + r.status);
+      // Model-specific 400/404/429 responses fall through to the next candidate.
+    }
+    workingGeminiModel = "";
+    reportApiError("gemini", "invalid", "সব আবিষ্কৃত Gemini model ব্যর্থ হয়েছে। সর্বশেষ সমস্যা: " + (lastFailure?.message || "কোনো উপলভ্য model কাজ করেনি।"));
+    throw new Error("সব উপলভ্য Gemini model ব্যর্থ হয়েছে। API key, quota এবং internet connection পরীক্ষা করো।");
   }
-
   async function makeFlux(prompt) {
     const acc = getKey("cf_acc"), token = getKey("cf_tok");
     if (!acc) { reportApiError("cf_acc", "invalid", "Cloudflare Account ID সেভ করা নেই।"); throw new Error("Cloudflare Account ID প্রয়োজন"); }
@@ -418,7 +492,17 @@
     }, true);
   }
 
+  function styleToast() {
+    const el = document.getElementById("toast");
+    if (!el) return;
+    el.style.whiteSpace = "normal";
+    el.style.maxWidth = "90%";
+    el.style.textAlign = "center";
+    el.style.borderRadius = "16px";
+  }
+
   function init() {
+    styleToast();
     patchKeyPersistence();
     patchProjectRestore();
     bindStock();

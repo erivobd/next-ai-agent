@@ -33,9 +33,14 @@ try{
  let srtCues=[];
  if(srtLocked){
   const walk=dir=>fs.existsSync(dir)?fs.readdirSync(dir,{withFileTypes:true}).flatMap(e=>e.isDirectory()?walk(path.join(dir,e.name)):[path.join(dir,e.name)]):[];
-  const srtPath=walk(jobDir).find(file=>/\.srt$/i.test(file));
-  if(!srtPath)throw Error('srtCueLocked is true but the source SRT file is missing');
-  const raw=fs.readFileSync(srtPath,'utf8').replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n');
+  const files=walk(jobDir);
+  const srtPath=files.find(file=>/\.srt$/i.test(file));
+  const scriptPath=files.find(file=>path.basename(file).toLowerCase()==='script.txt');
+  const scriptRaw=scriptPath?fs.readFileSync(scriptPath,'utf8').replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n'):'';
+  const hasSrtTimestamps=/\d{2}:\d{2}:\d{2}[,.]\d{3}\s*-->\s*\d{2}:\d{2}:\d{2}[,.]\d{3}/.test(scriptRaw);
+  const sourcePath=srtPath||(hasSrtTimestamps?scriptPath:null);
+  if(!sourcePath)throw Error('srtCueLocked is true but neither a source *.srt file nor a script.txt with SRT timestamp blocks exists');
+  const raw=srtPath?fs.readFileSync(srtPath,'utf8').replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n'):scriptRaw;
   const timestamp=value=>{const m=value.match(/^(\d{2,}):(\d{2}):(\d{2})[,.](\d{3})$/);if(!m)throw Error('Invalid SRT timestamp '+value);return Number(m[1])*3600+Number(m[2])*60+Number(m[3])+Number(m[4])/1000;};
   for(const block of raw.split(/\n\s*\n+/)){const m=block.match(/(\d{2,}:\d{2}:\d{2}[,.]\d{3})\s*-->\s*(\d{2,}:\d{2}:\d{2}[,.]\d{3})/);if(!m)continue;const text=block.slice(block.indexOf(m[0])+m[0].length).replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim();if(text)srtCues.push({start:timestamp(m[1]),end:timestamp(m[2]),text});}
   if(!srtCues.length)throw Error('Source SRT has no valid cues');

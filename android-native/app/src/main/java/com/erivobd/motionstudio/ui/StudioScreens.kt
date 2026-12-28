@@ -354,17 +354,27 @@ fun LibraryScreen(refreshKey: Int, onVideoCountChange: (Int) -> Unit = {}, isRen
                             Text("COMPLETED", color = NeonLime, fontWeight = FontWeight.Black, fontSize = 9.sp)
                             Text(video.name, color = Color.White, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis, fontSize = 13.sp)
                             Text(String.format(Locale.US, "%.2f MB • %s", video.sizeMb, video.updatedAt.replace("T", " ").substringBefore(".")), color = MutedMint, fontSize = 11.sp)
+                            val libraryMeta = context.getSharedPreferences("motionstudio_library_meta", android.content.Context.MODE_PRIVATE)
+                            val savedMode = libraryMeta.getString("mode:" + video.name, null)
+                            val savedRatio = libraryMeta.getString("ratio:" + video.name, null)
+                            val savedDuration = libraryMeta.getLong("duration:" + video.name, 0L)
+                            val durationBadge = if (savedDuration > 0L) String.format(Locale.US, "%02d:%02d", savedDuration / 60, savedDuration % 60) else "MP4"
+                            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                AssistChip(onClick = {}, enabled = false, label = { Text(durationBadge, fontSize = 10.sp) })
+                                AssistChip(onClick = {}, enabled = false, label = { Text(when (savedMode) { "crimson_investigative" -> "ক্রিমসন ডার্ক"; "motion_explainer" -> "মোশন এক্সপ্লেইনার"; "documentary" -> "ডকুমেন্টারি"; else -> "ভিডিও" }, fontSize = 10.sp) })
+                                savedRatio?.let { AssistChip(onClick = {}, enabled = false, label = { Text(it, fontSize = 10.sp) }) }
+                            }
                         }
                         IconButton(onClick = { pendingDelete = video }, enabled = !deleting) { Icon(Icons.Rounded.Delete, "মুছুন", tint = Color(0xFFFF7777)) }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
-                        OutlinedButton(onClick={onPreviewVideo(video)},modifier=Modifier.weight(1f),contentPadding=PaddingValues(horizontal=8.dp,vertical=8.dp)){Icon(Icons.Rounded.PlayCircle,null,tint=NeonLime,modifier=Modifier.size(16.dp));Spacer(Modifier.width(4.dp));Text("প্রিভিউ",fontSize=11.sp)}
+                        OutlinedButton(onClick={onPreviewVideo(video)},modifier=Modifier.weight(1f),contentPadding=PaddingValues(horizontal=8.dp,vertical=8.dp)){Icon(Icons.Rounded.PlayCircle,null,tint=NeonLime,modifier=Modifier.size(16.dp));Spacer(Modifier.width(4.dp));Text("প্লে",fontSize=11.sp)}
                         Button(onClick = {
                             val ok = CloudRenderer.downloadMp4ToDevice(context, video.downloadUrl, video.name)
                             Toast.makeText(context, if (ok) "ডাউনলোড শুরু হয়েছে" else "ডাউনলোড শুরু করা যায়নি", Toast.LENGTH_LONG).show()
                         }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = NeonLime, contentColor = ForestBg)) {
-                            Icon(Icons.Rounded.Download, null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text("ডাউনলোড", fontSize = 11.sp)
+                            Icon(Icons.Rounded.Download, null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(4.dp)); Text("গ্যালারিতে সেভ", fontSize = 10.sp)
                         }
                         if (localFileExists) {
                             OutlinedButton(onClick = {

@@ -12,7 +12,7 @@ function eligible(c,globalTopic=activeGlobalTopic){
  const text=[c.title,c.description,c.url,(c.tags||[]).join(' ')].join(' ');
  const warTopic=/(?:world\s+war\s*(?:ii|2|two)|wwii|দ্বিতীয়\s+বিশ্বযুদ্ধ|দ্বিতীয়\s+বিশ্বযুদ্ধ)/i.test(globalTopic);
  const width=Number(c.width||0),height=Number(c.height||0),ratio=width/Math.max(1,height);
- return !BLOCKED.test(cleanTitle(c.title))&&!BLOCKED.test((c.tags||[]).join(' '))&&!PANORAMA.test(text)&&!(WAR_TERMS.test(text)&&!warTopic)&&width>=640&&height>=360&&ratio<=2.3&&ratio>=0.45&&!/\.svg(?:$|\?)/i.test(c.url||'')&&/^https:\/\//i.test(c.url||'')&&(c.kind!=='image'||/\.(?:jpe?g|png|webp)(?:$|\?)/i.test(c.url||''));
+ return (explicitMusic||!MUSIC_STUDIO_NEGATIVE.test(text))&&!BLOCKED.test(cleanTitle(c.title))&&!BLOCKED.test((c.tags||[]).join(' '))&&!PANORAMA.test(text)&&!(WAR_TERMS.test(text)&&!warTopic)&&width>=640&&height>=360&&ratio<=2.3&&ratio>=0.45&&!/\.svg(?:$|\?)/i.test(c.url||'')&&/^https:\/\//i.test(c.url||'')&&(c.kind!=='image'||/\.(?:jpe?g|png|webp)(?:$|\?)/i.test(c.url||''));
 }
 const FLUFF=new Set(['archival','archive','archives','footage','historic','historical','public','domain','documentary','photographs','photograph','photos','photo','film','films','video','videos','clip','clips','nasa','images','image','collection','free','hd']);
 export function sanitizeArchiveQuery(v){const words=String(v||'').normalize('NFKC').replace(/[^A-Za-z0-9' -]/g,' ').split(/\s+/).map(x=>x.trim()).filter(Boolean).filter(x=>!FLUFF.has(x.toLowerCase())),out=[];for(const w of words)if(!out.some(x=>x.toLowerCase()===w.toLowerCase()))out.push(w);return out.length>=2?out.slice(0,3).join(' '):'';}

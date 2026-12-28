@@ -29,7 +29,7 @@ class MainActivity : AppCompatActivity() {
             val uris = mutableListOf<Uri>()
             val clipData = data.clipData
             if (clipData != null) {
-                for (i in 0 until clipData.itemCount) clipData.itemAt(i).uri?.let { uris.add(it) }
+                for (i in 0 until clipData.itemCount) clipData.getItemAt(i).uri?.let { uris.add(it) }
             } else data.data?.let { uris.add(it) }
             callback.onReceiveValue(uris.toTypedArray())
         } else callback.onReceiveValue(null)

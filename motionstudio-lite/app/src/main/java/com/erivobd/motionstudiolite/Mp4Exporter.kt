@@ -63,13 +63,15 @@ class Mp4Exporter(private val context: Context) {
             Clip(j, start, max(start + 0.1, end), j.optString("transition", "fade"), j.optDouble("transitionDuration", 0.45).coerceIn(0.0, 2.0))
         }
         val duration = job.optDouble("durationSec", clips.maxOf { it.end }).coerceIn(0.1, 3600.0)
-        val frames = max(1, (duration * fps).toInt())
+        val frames = max(1, kotlin.math.ceil(duration * fps).toInt())
         scrimShader = LinearGradient(0f, height * 0.5f, 0f, height.toFloat(), Color.TRANSPARENT, 0xE8050711.toInt(), Shader.TileMode.CLAMP)
         burnShader = LinearGradient(0f, 0f, width.toFloat(), height.toFloat(), intArrayOf(0x00F59E0B, 0xCCFFF3C4.toInt(), 0x00F59E0B), null, Shader.TileMode.CLAMP)
         clips.forEach { it.textBlock = createTextBlock(it, width) }
         val temp = File(context.cacheDir, "mslite-" + System.currentTimeMillis() + ".mp4")
         val audioTemp = File(context.cacheDir, "mslite-audio-" + System.currentTimeMillis())
         val cache = LinkedHashMap<String, Bitmap>()
+        val motionCache = LinkedHashMap<String, List<Bitmap>>()
+        val tempAudioAac = File(context.cacheDir, "mslite-audio-" + System.currentTimeMillis() + ".m4a")
         var codec: MediaCodec? = null
         var input: Surface? = null
         var muxer: MediaMuxer? = null
@@ -79,7 +81,16 @@ class Mp4Exporter(private val context: Context) {
             val sources = clips.map { it.json.optString("mediaUrl", it.json.optString("imageDataUrlOrPath", "")) }.filter { it.isNotBlank() }.distinct()
             sources.forEachIndexed { index, source ->
                 checkCancel()
-                cache[source] = try { loadBitmap(source, width, height) } catch (_: Exception) { fallback(width, height) }
+                val clip = clips.firstOrNull { it.json.optString("mediaUrl", it.json.optString("imageDataUrlOrPath", "")) == source }
+                val isVideo = clip?.json?.optString("mediaType") == "video" || Regex("\\.(mp4|webm|mov)(?:[?#]|$)", RegexOption.IGNORE_CASE).containsMatchIn(source)
+                if (isVideo) {
+                    val extracted = try { loadVideoFrames(source, width, height, index) } catch (_: Exception) { emptyList() }
+                    if (extracted.isNotEmpty()) motionCache[source] = extracted
+                }
+                val thumb = clip?.json?.optString("thumbUrl").orEmpty().ifBlank { source }
+                cache[source] = try { if (motionCache[source].isNullOrEmpty()) loadBitmap(thumb, width, height) else motionCache[source]!!.first() } catch (_: Exception) {
+                    try { loadBitmap(thumb, width, height) } catch (_: Exception) { fallback(width, height) }
+                }
                 progress(5 + (index + 1) * 15 / max(1, sources.size), "মিডিয়া প্রস্তুত হচ্ছে")
             }
             if (sources.isEmpty()) progress(20, "দৃশ্য প্রস্তুত হচ্ছে")
@@ -98,6 +109,7 @@ class Mp4Exporter(private val context: Context) {
             val mediaMuxer = MediaMuxer(temp.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
             muxer = mediaMuxer
             val info = MediaCodec.BufferInfo()
+            val outputVideoFrameIndex = longArrayOf(0L)
             var eos = false
             for (i in 0 until frames) {
                 checkCancel()
@@ -105,16 +117,21 @@ class Mp4Exporter(private val context: Context) {
                 val clipIndex = clips.indexOfLast { sec >= it.start && sec < it.end }.let { if (it < 0) clips.lastIndex else it }
                 val clip = clips[clipIndex]
                 val src = clip.json.optString("mediaUrl", clip.json.optString("imageDataUrlOrPath", ""))
-                val bitmap = cache[src] ?: fallback(width, height).also { cache[src] = it }
+                val clipFrames = motionCache[src]
+                val currentMotion = if (!clipFrames.isNullOrEmpty()) {
+                    val fraction = ((sec - clip.start) / (clip.end - clip.start).coerceAtLeast(0.1)).coerceIn(0.0, 0.999)
+                    clipFrames[(fraction * clipFrames.size).toInt().coerceIn(0, clipFrames.lastIndex)]
+                } else null
+                val bitmap = currentMotion ?: cache[src] ?: fallback(width, height).also { cache[src] = it }
                 val previousBitmap = if (clipIndex > 0) {
                     val prev = clips[clipIndex - 1]
                     val prevSrc = prev.json.optString("mediaUrl", prev.json.optString("imageDataUrlOrPath", ""))
-                    cache[prevSrc] ?: fallback(width, height).also { cache[prevSrc] = it }
+                    motionCache[prevSrc]?.lastOrNull() ?: cache[prevSrc] ?: fallback(width, height).also { cache[prevSrc] = it }
                 } else null
                 val canvas = try { inputSurface.lockHardwareCanvas() } catch (_: Exception) { inputSurface.lockCanvas(null) }
                 try { drawScene(canvas, bitmap, previousBitmap, width, height, clip, (sec - clip.start).coerceAtLeast(0.0), clip.end - clip.start) }
                 finally { inputSurface.unlockCanvasAndPost(canvas) }
-                drain(encoder, mediaMuxer, info) { track ->
+                drain(encoder, mediaMuxer, info, fps, outputVideoFrameIndex) { track ->
                     if (!muxStarted) { videoTrack = track; mediaMuxer.start(); muxStarted = true }
                 }
                 if (i % 15 == 0 || i == frames - 1) progress(20 + (i + 1) * 72 / frames, "হার্ডওয়্যার এনকোডিং")
@@ -131,7 +148,10 @@ class Mp4Exporter(private val context: Context) {
                     else -> if (index >= 0) {
                         val out = encoder.getOutputBuffer(index)
                         if (out != null && info.size > 0 && muxStarted && info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG == 0) {
-                            out.position(info.offset); out.limit(info.offset + info.size); mediaMuxer.writeSampleData(videoTrack, out, info)
+                            out.position(info.offset); out.limit(info.offset + info.size)
+                            info.presentationTimeUs = (outputVideoFrameIndex[0] * 1_000_000L) / fps
+                            outputVideoFrameIndex[0]++
+                            mediaMuxer.writeSampleData(videoTrack, out, info)
                         }
                         eos = info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0
                         encoder.releaseOutputBuffer(index, false)
@@ -143,16 +163,16 @@ class Mp4Exporter(private val context: Context) {
             encoder.stop(); encoder.release(); codec = null
             inputSurface.release(); input = null
             progress(94, "অডিও ও ফাইল প্রস্তুত হচ্ছে")
-            val audio = if (job.optString("audioUri").isNotBlank()) job.optString("audioUri") else job.optString("audioBase64")
             val audioPath = when {
-                audio.startsWith("content://") -> audio
-                audio.isNotBlank() -> {
-                    val b64 = audio.substringAfter("base64,", audio)
-                    audioTemp.writeBytes(Base64.getDecoder().decode(b64)); audioTemp.absolutePath
+                job.optString("audioFilePath").isNotBlank() -> job.optString("audioFilePath")
+                job.optString("audioUri").startsWith("content://") -> job.optString("audioUri")
+                job.optString("audioBase64").isNotBlank() -> {
+                    val encoded = job.optString("audioBase64")
+                    audioTemp.writeBytes(Base64.getDecoder().decode(encoded.substringAfter("base64,", encoded))); audioTemp.absolutePath
                 }
                 else -> ""
             }
-            val finalVideo = if (audioPath.isNotBlank()) muxAacAudio(temp, audioPath) ?: temp else temp
+            val finalVideo = if (audioPath.isNotBlank()) muxAacAudio(temp, audioPath, duration, tempAudioAac) else temp
             checkCancel()
             progress(97, "গ্যালারিতে সেভ হচ্ছে")
             val title = job.optString("title", "MotionStudio-Lite").replace(Regex("[^\\p{L}\\p{N} _-]"), "").trim().ifBlank { "MotionStudio-Lite" }.take(70)
@@ -178,12 +198,14 @@ class Mp4Exporter(private val context: Context) {
             try { codec?.stop() } catch (_: Exception) {}
             try { codec?.release() } catch (_: Exception) {}
             try { input?.release() } catch (_: Exception) {}
-            cache.values.forEach { if (!it.isRecycled) it.recycle() }
-            temp.delete(); audioTemp.delete()
+            cache.values.distinct().forEach { if (!it.isRecycled) it.recycle() }
+            motionCache.values.flatten().distinct().forEach { if (!it.isRecycled) it.recycle() }
+            temp.delete(); audioTemp.delete(); tempAudioAac.delete()
+            File(context.cacheDir, "export_voiceover.bin").delete()
         }
     }
 
-    private fun drain(codec: MediaCodec, muxer: MediaMuxer, info: MediaCodec.BufferInfo, onFormat: (Int) -> Unit) {
+    private fun drain(codec: MediaCodec, muxer: MediaMuxer, info: MediaCodec.BufferInfo, fps: Int, frameIndex: LongArray, onFormat: (Int) -> Unit) {
         while (true) {
             when (val index = codec.dequeueOutputBuffer(info, 0)) {
                 MediaCodec.INFO_TRY_AGAIN_LATER -> return
@@ -192,6 +214,8 @@ class Mp4Exporter(private val context: Context) {
                     val buffer = codec.getOutputBuffer(index)
                     if (buffer != null && info.size > 0 && info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG == 0) {
                         buffer.position(info.offset); buffer.limit(info.offset + info.size)
+                        info.presentationTimeUs = (frameIndex[0] * 1_000_000L) / fps
+                        frameIndex[0]++
                         try { muxer.writeSampleData(0, buffer, info) } catch (_: Exception) {}
                     }
                     codec.releaseOutputBuffer(index, false)
@@ -208,7 +232,7 @@ class Mp4Exporter(private val context: Context) {
             source.startsWith("/") -> File(source).readBytes()
             source.startsWith("http://") || source.startsWith("https://") -> {
                 val c = URL(source).openConnection() as HttpURLConnection
-                try { c.connectTimeout = 15000; c.readTimeout = 30000; c.instanceFollowRedirects = true; c.inputStream.use { it.readBytes() } } finally { c.disconnect() }
+                try { c.connectTimeout = 15000; c.readTimeout = 30000; c.instanceFollowRedirects = true; c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/124.0 Mobile Safari/537.36"); c.inputStream.use { it.readBytes() } } finally { c.disconnect() }
             }
             else -> error("ছবির ঠিকানা সঠিক নয়")
         }
@@ -223,6 +247,34 @@ class Mp4Exporter(private val context: Context) {
         Canvas(result).drawBitmap(decoded, null, RectF((width - dw) / 2f, (height - dh) / 2f, (width + dw) / 2f, (height + dh) / 2f), Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
         decoded.recycle()
         return result
+    }
+
+    private fun loadVideoFrames(source: String, width: Int, height: Int, index: Int): List<Bitmap> {
+        val file = File(context.cacheDir, "export_clip_" + index + ".mp4")
+        if (source.startsWith("http://") || source.startsWith("https://")) {
+            val c = URL(source).openConnection() as HttpURLConnection
+            try {
+                c.connectTimeout = 20000; c.readTimeout = 60000; c.instanceFollowRedirects = true
+                c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/124.0 Mobile Safari/537.36")
+                c.inputStream.use { input -> file.outputStream().use { input.copyTo(it) } }
+            } finally { c.disconnect() }
+        } else if (source.startsWith("content://")) context.contentResolver.openInputStream(Uri.parse(source))!!.use { input -> file.outputStream().use { input.copyTo(it) } }
+        else if (source.startsWith("file://")) File(Uri.parse(source).path!!).copyTo(file, true) else File(source).copyTo(file, true)
+        val retriever = MediaMetadataRetriever(); val frames = ArrayList<Bitmap>()
+        try {
+            retriever.setDataSource(file.absolutePath)
+            val durationMs = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+            if (durationMs <= 0L) return emptyList()
+            for (i in 0 until 10) {
+                val raw = retriever.getFrameAtTime(durationMs * 1000L * i / 10L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC) ?: continue
+                val scaled = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+                val scale = max(width.toFloat() / raw.width, height.toFloat() / raw.height)
+                val dw = raw.width * scale; val dh = raw.height * scale
+                Canvas(scaled).drawBitmap(raw, null, RectF((width - dw) / 2f, (height - dh) / 2f, (width + dw) / 2f, (height + dh) / 2f), Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+                raw.recycle(); frames.add(scaled)
+            }
+        } finally { retriever.release(); file.delete() }
+        return frames
     }
 
     private fun fallback(width: Int, height: Int): Bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also { bitmap ->
@@ -281,8 +333,13 @@ class Mp4Exporter(private val context: Context) {
         scrimPaint.alpha = if (transitioning) (p * 255).toInt().coerceAtLeast(100) else 255
         canvas.drawRect(0f, h * 0.48f, w.toFloat(), h.toFloat(), scrimPaint)
         val block = clip.textBlock ?: return
-        block.headlinePaint.alpha = if (transitioning) (p * 255).toInt() else 255
-        block.sublinePaint.alpha = if (transitioning) (p * 255).toInt() else 255
+        val textAlpha = if (transitioning) p else 1f
+        block.headlinePaint.color = Color.WHITE
+        block.headlinePaint.colorFilter = null
+        block.headlinePaint.alpha = (textAlpha * 255).toInt().coerceIn(0, 255)
+        block.sublinePaint.color = Color.WHITE
+        block.sublinePaint.colorFilter = null
+        block.sublinePaint.alpha = (textAlpha * 255).toInt().coerceIn(0, 255)
         val total = block.headline.height + (block.subline?.height ?: 0)
         val maxWidth = (w * 0.88f).toInt()
         canvas.save(); canvas.translate((w - maxWidth) / 2f, h * 0.76f - total / 2f)
@@ -308,35 +365,87 @@ class Mp4Exporter(private val context: Context) {
         return TextBlock(headlineLayout, subLayout, headlinePaint, subPaint)
     }
 
-    private fun muxAacAudio(video: File, audioPath: String): File? {
-        val extractor = MediaExtractor()
-        val output = File(context.cacheDir, "mslite-audio-mux-" + System.currentTimeMillis() + ".mp4")
+    private fun muxAacAudio(video: File, audioPath: String, durationSec: Double, aacTemp: File): File {
+        val source = MediaExtractor(); val finalFile = File(context.cacheDir, "mslite-final-" + System.currentTimeMillis() + ".mp4")
         try {
-            if (audioPath.startsWith("content://")) extractor.setDataSource(context, Uri.parse(audioPath), null) else extractor.setDataSource(audioPath)
-            val aTrack = (0 until extractor.trackCount).firstOrNull { extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME) == MediaFormat.MIMETYPE_AUDIO_AAC } ?: return null
-            val videoExtractor = MediaExtractor()
-            val muxer = MediaMuxer(output.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+            if (audioPath.startsWith("content://")) source.setDataSource(context, Uri.parse(audioPath), null) else source.setDataSource(audioPath)
+            val st = (0 until source.trackCount).firstOrNull { source.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true } ?: error("অডিও ট্র্যাক নেই")
+            val mime = source.getTrackFormat(st).getString(MediaFormat.KEY_MIME) ?: error("অডিও MIME নেই"); source.release()
+            if (mime == MediaFormat.MIMETYPE_AUDIO_AAC) {
+                if (audioPath.startsWith("content://")) context.contentResolver.openInputStream(Uri.parse(audioPath))!!.use { input -> aacTemp.outputStream().use { input.copyTo(it) } }
+                else File(audioPath).copyTo(aacTemp, overwrite = true)
+            } else transcodeAudioToAac(audioPath, aacTemp, durationSec)
+            val ve = MediaExtractor(); val ae = MediaExtractor(); val mux = MediaMuxer(finalFile.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
             try {
-                videoExtractor.setDataSource(video.absolutePath)
-                val vTrack = (0 until videoExtractor.trackCount).first { videoExtractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("video/") == true }
-                val outV = muxer.addTrack(videoExtractor.getTrackFormat(vTrack))
-                val outA = muxer.addTrack(extractor.getTrackFormat(aTrack))
-                muxer.start()
-                copySamples(videoExtractor, vTrack, muxer, outV)
-                copySamples(extractor, aTrack, muxer, outA)
-                muxer.stop()
-                return output
-            } finally { try { muxer.release() } catch (_: Exception) {}; videoExtractor.release() }
-        } catch (_: Exception) { output.delete(); return null }
-        finally { extractor.release() }
+                ve.setDataSource(video.absolutePath); ae.setDataSource(aacTemp.absolutePath)
+                val vt = (0 until ve.trackCount).first { ve.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("video/") == true }
+                val at = (0 until ae.trackCount).first { ae.getTrackFormat(it).getString(MediaFormat.KEY_MIME) == MediaFormat.MIMETYPE_AUDIO_AAC }
+                val ov = mux.addTrack(ve.getTrackFormat(vt)); val oa = mux.addTrack(ae.getTrackFormat(at))
+                mux.start(); copySamples(ve, vt, mux, ov, durationSec); copySamples(ae, at, mux, oa, durationSec); mux.stop()
+            } finally { try { mux.release() } catch (_: Exception) {}; ve.release(); ae.release() }
+            return finalFile
+        } catch (e: Exception) { finalFile.delete(); throw IllegalStateException("ভয়েসওভার AAC মাক্স ব্যর্থ: " + (e.message ?: "অজানা সমস্যা"), e) }
     }
 
-    private fun copySamples(extractor: MediaExtractor, track: Int, muxer: MediaMuxer, outTrack: Int) {
+    private fun transcodeAudioToAac(inputPath: String, output: File, durationSec: Double) {
+        val extractor = MediaExtractor(); val pcm = File(context.cacheDir, "mslite-pcm-" + System.currentTimeMillis() + ".raw")
+        var decoder: MediaCodec? = null; var encoder: MediaCodec? = null; var muxer: MediaMuxer? = null
+        try {
+            if (inputPath.startsWith("content://")) extractor.setDataSource(context, Uri.parse(inputPath), null) else extractor.setDataSource(inputPath)
+            val track = (0 until extractor.trackCount).firstOrNull { extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true } ?: error("অডিও ট্র্যাক নেই")
+            val inf = extractor.getTrackFormat(track); val mime = inf.getString(MediaFormat.KEY_MIME) ?: error("MIME নেই")
+            val rate = inf.getInteger(MediaFormat.KEY_SAMPLE_RATE); val channels = inf.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
+            val dec = MediaCodec.createDecoderByType(mime); decoder = dec; dec.configure(inf, null, null, 0); dec.start(); extractor.selectTrack(track)
+            val di = MediaCodec.BufferInfo(); var inEos = false; var outEos = false
+            pcm.outputStream().buffered().use { stream ->
+                while (!outEos) {
+                    checkCancel()
+                    if (!inEos) { val ix = dec.dequeueInputBuffer(10000); if (ix >= 0) {
+                        val input = dec.getInputBuffer(ix)!!; input.clear(); val n = extractor.readSampleData(input, 0)
+                        if (n < 0 || extractor.sampleTime >= (durationSec * 1000000.0).toLong()) { dec.queueInputBuffer(ix, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM); inEos = true }
+                        else { dec.queueInputBuffer(ix, 0, n, extractor.sampleTime, extractor.sampleFlags); extractor.advance() }
+                    } }
+                    val ix = dec.dequeueOutputBuffer(di, 10000)
+                    if (ix >= 0) { val data = dec.getOutputBuffer(ix); if (data != null && di.size > 0) { data.position(di.offset); data.limit(di.offset + di.size); val bytes = ByteArray(di.size); data.get(bytes); stream.write(bytes) }; outEos = di.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0; dec.releaseOutputBuffer(ix, false) }
+                }
+            }
+            dec.stop(); dec.release(); decoder = null; extractor.release(); require(pcm.length() > 0) { "PCM খালি" }
+            val outf = MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_AAC, rate, channels).apply { setInteger(MediaFormat.KEY_BIT_RATE, 128000); setInteger(MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecProfileLevel.AACObjectLC) }
+            val enc = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_AUDIO_AAC); encoder = enc; enc.configure(outf, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE); enc.start()
+            val outMux = MediaMuxer(output.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4); muxer = outMux
+            val info = MediaCodec.BufferInfo(); val bps = rate.toLong() * channels * 2L
+            var consumed = 0L; var feedEos = false; var done = false; var trackOut = -1; var started = false
+            pcm.inputStream().buffered().use { stream ->
+                val chunk = ByteArray(16384)
+                while (!done) {
+                    checkCancel()
+                    if (!feedEos) { val ix = enc.dequeueInputBuffer(10000); if (ix >= 0) {
+                        val input = enc.getInputBuffer(ix)!!; input.clear(); val n = stream.read(chunk, 0, minOf(chunk.size, input.remaining()))
+                        if (n <= 0) { enc.queueInputBuffer(ix, 0, 0, consumed * 1000000L / bps, MediaCodec.BUFFER_FLAG_END_OF_STREAM); feedEos = true }
+                        else { input.put(chunk, 0, n); enc.queueInputBuffer(ix, 0, n, consumed * 1000000L / bps, 0); consumed += n }
+                    } }
+                    val ix = enc.dequeueOutputBuffer(info, 10000)
+                    when {
+                        ix == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> { trackOut = outMux.addTrack(enc.outputFormat); outMux.start(); started = true }
+                        ix >= 0 -> { val data = enc.getOutputBuffer(ix); if (data != null && info.size > 0 && started && info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG == 0) { data.position(info.offset); data.limit(info.offset + info.size); outMux.writeSampleData(trackOut, data, info) }; done = info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0; enc.releaseOutputBuffer(ix, false) }
+                    }
+                }
+            }
+            require(started) { "AAC encoder track তৈরি করেনি" }; outMux.stop()
+        } finally {
+            try { decoder?.stop() } catch (_: Exception) {}; try { decoder?.release() } catch (_: Exception) {}
+            try { encoder?.stop() } catch (_: Exception) {}; try { encoder?.release() } catch (_: Exception) {}
+            try { muxer?.release() } catch (_: Exception) {}; extractor.release(); pcm.delete()
+        }
+    }
+
+    private fun copySamples(extractor: MediaExtractor, track: Int, muxer: MediaMuxer, outTrack: Int, durationSec: Double) {
         extractor.selectTrack(track)
         val buffer = java.nio.ByteBuffer.allocate(2 * 1024 * 1024)
         val info = MediaCodec.BufferInfo()
         while (true) {
             buffer.clear()
+            if (extractor.sampleTime < 0 || extractor.sampleTime >= (durationSec * 1000000.0).toLong()) break
             val size = extractor.readSampleData(buffer, 0)
             if (size < 0) break
             info.offset = 0; info.size = size; info.flags = extractor.sampleFlags; info.presentationTimeUs = extractor.sampleTime

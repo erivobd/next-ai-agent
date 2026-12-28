@@ -441,7 +441,7 @@
     } catch (_) {}
   };
 
-  function startExport() {
+  async function startExport() {
     if (!native() || typeof native().exportProjectNative !== "function") { toast("নতুন Native MP4 exporter পাওয়া যায়নি"); return; }
     const title = document.getElementById("editorTitle").textContent || "MotionStudio Lite";
     const width = state.aspect === "9:16" ? 720 : (state.res === "2K" ? 1920 : state.res === "720P" ? 1280 : 1920);
@@ -449,19 +449,33 @@
     let cursor = 0;
     const clips = state.clips.map(c => {
       const duration = Math.max(0.1, Number(c.duration) || 5);
-      const clip = {
-        startSec: cursor, endSec: cursor + duration, mediaUrl: c.mediaUrl || c.imageDataUrlOrPath || "",
-        headline: c.headline || "", subline: c.sub || c.subtitle || "",
-        style: c.style || c.filter || "documentary",
-        transition: c.transition || "fade", transitionDuration: Number(c.transitionDuration ?? 0.45),
-        headlineColor: c.color === "gold" ? "#FFD166" : "#FFFFFF"
-      };
-      cursor += duration;
-      return clip;
+      const startSec = Number.isFinite(Number(c.startSec)) ? Number(c.startSec) : cursor;
+      const endSec = Number.isFinite(Number(c.endSec)) && Number(c.endSec) > startSec ? Number(c.endSec) : startSec + duration;
+      const mediaUrl = c.mediaUrl || c.imageDataUrlOrPath || "";
+      const mediaType = c.mediaKind === "video" || /\.(mp4|webm|mov)(?:[?#]|$)/i.test(mediaUrl) ? "video" : "image";
+      const clip = { startSec, endSec, mediaUrl, thumbUrl: c.thumbUrl || c.thumb || c.posterUrl || (mediaType === "image" ? mediaUrl : ""), mediaType,
+        headline: c.headline || "", subline: c.sub || c.subtitle || "", style: c.style || c.filter || "documentary",
+        transition: c.transition || "fade", transitionDuration: Number(c.transitionDuration ?? 0.45), headlineColor: c.color === "gold" ? "#FFD166" : "#FFFFFF" };
+      cursor = Math.max(cursor, endSec); return clip;
     });
-    const manifest = { width, height, fps: 30, durationSec: cursor, title, clips };
-    if (window.__motionLiteAudioUri) manifest.audioUri = window.__motionLiteAudioUri;
-    if (window.__motionLiteAudioBase64) manifest.audioBase64 = window.__motionLiteAudioBase64;
+    const audioFile = document.getElementById("audioFileInput")?.files?.[0] || window.__motionLiteAudioFile || null;
+    let audioDuration = 0;
+    if (audioFile) audioDuration = await new Promise(resolve => {
+      const probe = new Audio(), url = URL.createObjectURL(audioFile);
+      probe.onloadedmetadata = () => { const d = Number(probe.duration) || 0; URL.revokeObjectURL(url); resolve(d); };
+      probe.onerror = () => { URL.revokeObjectURL(url); resolve(0); }; probe.src = url;
+    });
+    const manifest = { width, height, fps: 30, durationSec: Math.max(cursor, audioDuration), title, clips };
+    if (audioFile && native() && typeof native().saveTempAudioChunk === "function") {
+      const bytes = await audioFile.arrayBuffer(), chunkBytes = 256 * 1024; let path = "";
+      for (let offset = 0, chunkIndex = 0; offset < bytes.byteLength; offset += chunkBytes, chunkIndex++) {
+        const slice = new Uint8Array(bytes, offset, Math.min(chunkBytes, bytes.byteLength - offset)); let binary = "";
+        for (let i = 0; i < slice.length; i += 0x8000) binary += String.fromCharCode(...slice.subarray(i, Math.min(i + 0x8000, slice.length)));
+        path = native().saveTempAudioChunk(btoa(binary), chunkIndex === 0);
+      }
+      if (path) manifest.audioFilePath = path;
+    } else if (window.__motionLiteAudioUri) manifest.audioUri = window.__motionLiteAudioUri;
+    else if (window.__motionLiteAudioBase64) manifest.audioBase64 = window.__motionLiteAudioBase64;
     document.getElementById("expBarWrap").classList.remove("hidden");
     setExportProgress(0, "মিডিয়া প্রস্তুত হচ্ছে…");
     nativeExportActive = true;

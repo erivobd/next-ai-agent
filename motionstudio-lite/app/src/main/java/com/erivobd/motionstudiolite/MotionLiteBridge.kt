@@ -11,6 +11,7 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.Base64
+import java.io.FileOutputStream
 import java.util.concurrent.Executors
 
 class MotionLiteBridge(private val context: Context, private val webView: WebView) {
@@ -46,6 +47,14 @@ class MotionLiteBridge(private val context: Context, private val webView: WebVie
     @JavascriptInterface fun getAppVersionCode(): Int = try { if (Build.VERSION.SDK_INT >= 28) context.packageManager.getPackageInfo(context.packageName, 0).longVersionCode.toInt() else context.packageManager.getPackageInfo(context.packageName, 0).versionCode } catch (_: Exception) { 0 }
     @JavascriptInterface fun getAppVersionName(): String = try { context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "" } catch (_: Exception) { "" }
     @JavascriptInterface fun downloadAndInstallUpdate(apkUrl: String) { val activity = context as? Activity ?: return; UpdateInstaller.downloadAndInstall(activity, webView, apkUrl) }
+    @JavascriptInterface fun saveTempAudioChunk(base64Chunk: String, reset: Boolean): String {
+        val file = File(context.cacheDir, "export_voiceover.bin")
+        synchronized(file.absolutePath.intern()) {
+            if (reset) file.delete()
+            FileOutputStream(file, true).use { it.write(Base64.getDecoder().decode(base64Chunk)); it.fd.sync() }
+        }
+        return file.absolutePath
+    }
     @JavascriptInterface fun exportMp4(jobJson: String) { exportProjectNative(jobJson) }
     @JavascriptInterface fun exportProjectNative(manifestJson: String) { val activity = context as? Activity ?: return; exporter.exportProjectNative(activity, webView, manifestJson) }
     @JavascriptInterface fun cancelExport() { exporter.cancelExport() }

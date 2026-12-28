@@ -532,15 +532,17 @@ async function renderCrimsonMode({scenes,transcript,dur,aspectRatio,images}){
    try{all.push(...await stockMedia(query,true,scene.transcript));}catch(e){log('Stock video lookup',scene.id,e.message);}
    for(const q of scene.queries.slice(0,1)){try{const archive=await collectPublicDomainMedia(q,5,currentVideoContext);all.push(...archive.filter(x=>x.kind==='video'));}catch(e){log('Archive video lookup',scene.id,e.message);}}
    const unique=[...new Map(all.map(x=>[x.url,x])).values()].map(c=>({...c,sceneTranscript:scene.transcript,stockQuery:query})).filter(metadataQc);
-   for(const c of unique){if(!c.url||seenAssets.has(c.url))continue;seenAssets.add(c.url);const ext='.mp4';candidates.push({id:scene.id+'-'+c.source+'-'+candidates.length,sceneId:scene.id,candidate:c,file:path.join(root,'.qc','crimson-'+scene.id+'-'+candidates.length+ext)});}
+   for(const c of unique){if(!c.url||seenAssets.has(c.url))continue;seenAssets.add(c.url);const ext='.mp4';candidates.push({id:scene.id+'-'+c.source+'-'+candidates.length,sceneId:scene.id,expectedVisualDescription:scene.imagePrompt,candidate:c,file:path.join(root,'.qc','crimson-'+scene.id+'-'+candidates.length+ext)});}
 
    if(scene.userImage){const local=path.resolve(root,scene.userImage);if(local.startsWith(root+path.sep)&&fsSync.existsSync(local)&&!seenAssets.has(local)){seenAssets.add(local);const probe=JSON.parse(run('ffprobe',['-v','error','-select_streams','v:0','-show_entries','stream=width,height','-of','json',local])),v=probe.streams?.[0]||{},candidate={source:'user',kind:'image',title:'User supplied image',url:'https://user-upload.invalid/'+path.basename(local),width:Number(v.width||0),height:Number(v.height||0),localPath:local,credit:'User supplied image'};if(metadataQc(candidate))candidates.push({id:scene.id+'-USER',sceneId:scene.id,candidate,file:path.join(root,'.qc','crimson-'+scene.id+'-USER'+(path.extname(local)||'.jpg'))});}}}
   const downloaded=[];
  for(const item of candidates){try{await fs.mkdir(path.dirname(item.file),{recursive:true});if(item.candidate.localPath)fsSync.copyFileSync(item.candidate.localPath,item.file);else await downloadCandidate(item.candidate,item.file);item.preview=await preview(item.candidate,item.file,item.id);const p=JSON.parse(run('ffprobe',['-v','error','-select_streams','v:0','-show_entries','stream=width,height','-of','json',item.file])),v=p.streams?.[0]||{},w=Number(v.width||0),h=Number(v.height||0);if(w<640||h<360)throw Error('Below 640x360: '+w+'x'+h);downloaded.push(item);}catch(e){log('Crimson media rejected',item.id,e.message);}}
- const approved=new Set();
- for(let i=0,b=0;i<downloaded.length;i+=8,b++){const group=downloaded.slice(i,i+8);try{const results=await qcBatch(group,b);for(const item of group){const result=results.find(x=>x.id===item.id);if(result&&result.hasLogoOrText===false&&Number(result.relevanceScore)>=7&&Number(result.qualityScore)>=7)approved.add(item.id);else log('Crimson Vision QC rejected',item.id,result?.reason||'explicit QC rejection');}}catch(e){log('Crimson Vision QC failed; fail-open for verified archive assets:',e.message);for(const item of group)approved.add(item.id);}}
+ const approved=new Set(downloaded.filter(item=>item.candidate.source==='user').map(item=>item.id));
+ const visionResults=await stockVisionQcBatch(downloaded);
+ if(visionResults===null){for(const item of downloaded)approved.add(item.id);}
+ else for(const row of visionResults)if(row.pass)approved.add(row.item.id);
  const missing=footageScenes.filter(scene=>scene.mediaPreference==='ai_image'||!downloaded.some(item=>item.sceneId===scene.id&&approved.has(item.id)));
- if(missing.length){const generated=await generateCloudflareSceneImages(missing,'crimson_investigative',aspectRatio);for(const item of generated){downloaded.push(item);approved.add(item.id);}}else logCloudflareStats();
+ if(missing.length){for(const scene of missing)log('[vision-qc] scene '+scene.id+' has no PASS stock asset -> regenerating via Cloudflare AI');const generated=await generateCloudflareSceneImages(missing,'crimson_investigative',aspectRatio);for(const item of generated){downloaded.push(item);approved.add(item.id);}}else logCloudflareStats();
  const used=new Set(),output=[];
  for(const scene of plannedEntries){
   if(scene.layout!=='footage'){output.push(scene);continue;}
@@ -678,7 +680,7 @@ const prompt='You are a cinematic documentary storyboard and media-routing direc
    try{all.push(...await stockMedia(query,true,s.transcript));}catch(e){log('Stock video lookup',s.id,e.message);}
    for(const q of s.queries.slice(0,1)){try{const archive=await collectPublicDomainMedia(q,5,currentVideoContext);all.push(...archive.filter(x=>x.kind==='video'));}catch(e){log('Archive video lookup',s.id,e.message);}}
    const unique=[...new Map(all.map(x=>[x.url,x])).values()].map(c=>({...c,sceneTranscript:s.transcript,stockQuery:query})).filter(metadataQc);
-   let n=0;for(const c of unique){if(!c.url||seen.has(c.url))continue;seen.add(c.url);const ext='.mp4';candidates.push({id:s.id+'-C'+(++n),sceneId:s.id,candidate:c,file:path.join(root,'.qc',s.id+'-'+n+ext)});if(n>=4)break;}
+   let n=0;for(const c of unique){if(!c.url||seen.has(c.url))continue;seen.add(c.url);const ext='.mp4';candidates.push({id:s.id+'-C'+(++n),sceneId:s.id,expectedVisualDescription:s.imagePrompt,candidate:c,file:path.join(root,'.qc',s.id+'-'+n+ext)});if(n>=4)break;}
 
    if(s.userImage){const local=path.resolve(root,s.userImage);if(local.startsWith(root+path.sep)&&fsSync.existsSync(local)&&!seen.has(local)){seen.add(local);const probe=JSON.parse(run('ffprobe',['-v','error','-select_streams','v:0','-show_entries','stream=width,height','-of','json',local])),v=probe.streams?.[0]||{},candidate={source:'user',kind:'image',title:'User uploaded photo',url:'https://user-upload.invalid/'+path.basename(local),width:Number(v.width||0),height:Number(v.height||0),localPath:local,credit:'User supplied image'};if(metadataQc(candidate))candidates.push({id:s.id+'-USER',sceneId:s.id,candidate,file:path.join(root,'.qc',s.id+'-USER'+(path.extname(local)||'.jpg'))});}}}
   const downloaded=[];
@@ -696,12 +698,15 @@ const prompt='You are a cinematic documentary storyboard and media-routing direc
   }catch(e){log('Candidate download rejected',c.id,e.message);}
  }
 
- const approved=new Set(),rejected=new Set(),visionUnavailableIds=new Set();
- let visionPass=0,visionReject=0,visionUnavailable=false;
- if(downloaded.length&&(geminiKey||key)){for(let i=0,b=0;i<downloaded.length;i+=8,b++){const group=downloaded.slice(i,i+8);try{const results=await qcBatch(group,b);for(const item of group){const result=results.find(r=>r.id===item.id);if(result&&result.hasLogoOrText===false&&Number(result.relevanceScore)>=7&&Number(result.qualityScore)>=7){approved.add(item.id);visionPass++;}else{rejected.add(item.id);visionReject++;log('Hard reject',item.id,result?.reason||'explicit QC rejection');}}}catch(e){visionUnavailable=true;log('Vision QC failed; fail-open for verified archive assets:',e.message);for(const item of group){approved.add(item.id);visionUnavailableIds.add(item.id);}}}}else if(downloaded.length){visionUnavailable=true;log('Vision QC unavailable; fail-open for verified archive assets.');for(const item of downloaded){approved.add(item.id);visionUnavailableIds.add(item.id);}}
- log('Vision QC counts: pass='+visionPass,'reject='+visionReject,'fail-open='+visionUnavailableIds.size);
+ const approved=new Set(downloaded.filter(item=>item.candidate.source==='user').map(item=>item.id));
+ const visionResults=await stockVisionQcBatch(downloaded);
+ if(visionResults===null){for(const item of downloaded)approved.add(item.id);}
+ else for(const row of visionResults)if(row.pass)approved.add(row.item.id);
+ const visionPass=downloaded.filter(item=>approved.has(item.id)&&item.candidate.source!=='user').length;
+ const visionReject=downloaded.filter(item=>item.candidate.source!=='user'&&!approved.has(item.id)).length;
+ log('[vision-qc] totals: PASS='+visionPass+' FAIL='+visionReject+' fail-open='+(visionResults===null));
  const missing=plannedEntries.filter(scene=>scene.mediaPreference==='ai_image'||!downloaded.some(item=>item.sceneId===scene.id&&approved.has(item.id)));
- if(missing.length){const generated=await generateCloudflareSceneImages(missing,'documentary',aspectRatio);for(const item of generated){downloaded.push(item);approved.add(item.id);}}else logCloudflareStats();
+ if(missing.length){for(const scene of missing)log('[vision-qc] scene '+scene.id+' has no PASS stock asset -> regenerating via Cloudflare AI');const generated=await generateCloudflareSceneImages(missing,'documentary',aspectRatio);for(const item of generated){downloaded.push(item);approved.add(item.id);}}else logCloudflareStats();
 
  let output=[];
  for(let i=0;i<plannedEntries.length;i++){

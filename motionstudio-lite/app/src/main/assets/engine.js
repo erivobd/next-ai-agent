@@ -375,6 +375,7 @@
     if (typeof preview === "function") window.renderPreview = function () { preview(); scheduleProjectSave(); };
     const timeline = window.renderTimeline;
     if (typeof timeline === "function") window.renderTimeline = function () { timeline(); scheduleProjectSave(); };
+    document.getElementById("timelineScroll").addEventListener("pointerup", scheduleProjectSave);
     document.querySelectorAll(".op-btn").forEach(() => {});
   }
 

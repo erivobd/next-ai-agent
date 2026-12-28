@@ -309,7 +309,7 @@ fun MotionStudioApp(activity: MainActivity) {
         originalZipName = selectedAudioFilename
         projectBaseName = selectedAudioFilename.substringBeforeLast('.', selectedAudioFilename)
         runCatching {
-            getSharedPreferences("motionstudio_library_meta", MODE_PRIVATE).edit()
+            activity.getSharedPreferences("motionstudio_library_meta", android.content.Context.MODE_PRIVATE).edit()
                 .putString("mode:" + projectBaseName + ".mp4", safeRenderMode)
                 .putString("ratio:" + projectBaseName + ".mp4", ratio)
                 .putLong("duration:" + projectBaseName + ".mp4", duration.toLong())

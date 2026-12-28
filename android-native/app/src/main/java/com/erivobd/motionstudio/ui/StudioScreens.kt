@@ -201,7 +201,7 @@ fun LiveRenderScreen(isRendering:Boolean,progress:Int,stage:String,filename:Stri
    }
   }
  }
-
+}
 
 @Composable
 private fun QuickCard(modifier: Modifier, title: String, sub: String, icon: androidx.compose.ui.graphics.vector.ImageVector, click: () -> Unit) {

@@ -144,7 +144,7 @@ function scenesFromSrt(cues,dur){
   const start=cueIndex===0?0:Number(cue.start);
   const end=cueIndex===source.length-1?dur:Number(cue.end);
   if(!(end>start))throw new Error('SRT cue '+(cueIndex+1)+' has invalid adjusted scene range '+start+'..'+end);
-  const text=cue.lines.join(' ').replace(/\\s+/g,' ').trim();
+  const text=cue.lines.join(' ').replace(/\s+/g,' ').trim();
   if(!text)throw new Error('SRT cue '+(cueIndex+1)+' has no narration text');
   const splitAt=start+Math.round((end-start)*500)/1000;
   const parts=cue.end-cue.start>8.5?[{start,end:splitAt},{start:splitAt,end}]:[{start,end}];
@@ -266,7 +266,7 @@ function offlinePlan(scenes,images){return scenes.map((s,i)=>{
  return {...s,headline:makeHeadline(s.transcript),kicker:'তথ্যচিত্র',tone:tones[i%3],template,queries:[],userImage:null,data};
 });}
 function makeHeadline(transcript){
- const words=String(transcript||'').replace(/\\uFFFD/g,'').match(/[\\u0980-\\u09FF]+/gu)||[];
+ const words=String(transcript||'').replace(/\uFFFD/g,'').match(/[\u0980-\u09FF]+/gu)||[];
  for(const count of [4,3,2]){
   if(words.length<count)continue;
   const candidate=words.slice(0,count).join(' ');
@@ -275,7 +275,7 @@ function makeHeadline(transcript){
  return words.slice(0,Math.min(3,words.length)).join(' ')||'মূল ঘটনা';
 }
 function fallbackImagePrompt(scene,globalTopic=''){
- const narration=String(scene?.transcript||'').replace(/\\s+/g,' ').trim().slice(0,900);
+ const narration=String(scene?.transcript||'').replace(/\s+/g,' ').trim().slice(0,900);
  return 'Create a realistic, cinematic documentary visual for this exact spoken narration: '+narration+'. Overall story context: '+String(globalTopic||currentVideoContext||'').slice(0,500)+'. Depict only locations, objects and events grounded in this narration. No text, labels, logos or watermarks.';
 }
 

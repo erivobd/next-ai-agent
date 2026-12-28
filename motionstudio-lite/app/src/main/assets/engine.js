@@ -175,10 +175,24 @@
   let stockTimer;
   function bindStock() {
     const input = document.getElementById("stockQueryInput");
-    input.addEventListener("input", () => { clearTimeout(stockTimer); stockTimer = setTimeout(runStockSearch, 450); });
-    document.querySelectorAll(".stype-btn").forEach(b => b.addEventListener("click", () => { state.stockFilter = b.dataset.stype; if (input.value.trim()) runStockSearch(); }));
-    document.getElementById("optStockSearchBtn").addEventListener("click", () => setTimeout(() => { if (input.value.trim()) runStockSearch(); }, 50));
-    document.querySelectorAll(".h-tool[data-act='stock']").forEach(b => b.addEventListener("click", () => setTimeout(() => { if (input.value.trim()) runStockSearch(); }, 50)));
+    input.addEventListener("input", e => {
+      e.stopImmediatePropagation();
+      clearTimeout(stockTimer);
+      stockTimer = setTimeout(runStockSearch, 450);
+    }, true);
+    document.querySelectorAll(".stype-btn").forEach(b => b.addEventListener("click", e => {
+      e.stopImmediatePropagation();
+      state.stockFilter = b.dataset.stype;
+      runStockSearch();
+    }, true));
+    document.getElementById("optStockSearchBtn").addEventListener("click", () => setTimeout(() => {
+      if (input.value.trim()) runStockSearch();
+      else document.getElementById("stockResultsGrid").innerHTML = '<div class="col-span-2 text-center text-xs text-[#9ca3af] py-8">লাইভ সার্চের জন্য একটি বিষয় লিখো</div>';
+    }, 50));
+    document.querySelectorAll(".h-tool[data-act='stock']").forEach(b => b.addEventListener("click", () => setTimeout(() => {
+      if (input.value.trim()) runStockSearch();
+      else document.getElementById("stockResultsGrid").innerHTML = '<div class="col-span-2 text-center text-xs text-[#9ca3af] py-8">লাইভ সার্চের জন্য একটি বিষয় লিখো</div>';
+    }, 50)));
   }
 
   function parseSrt(text) {

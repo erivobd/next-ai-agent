@@ -372,23 +372,23 @@ class Mp4Exporter(private val context: Context) {
             when (clip.transition) {
                 "fade" -> {
                     drawBitmap(canvas, previous!!, w, h, 1f, alpha = 255, paint = previousPaint)
-                    drawBitmap(canvas, bitmap, w, h, 1f, alpha = (p * 255).toInt())
+                    drawBitmap(canvas,bitmap,w,h,ascale,dx=adx,alpha=(p*aalpha*255).toInt(),dy=ady,rotation=arot)
                 }
                 "zoom_in" -> {
                     drawBitmap(canvas, previous!!, w, h, 1.07f + 0.11f * p, alpha = ((1f - p) * 255).toInt(), paint = previousPaint)
-                    drawBitmap(canvas, bitmap, w, h, 1.12f - 0.12f * p, alpha = (p * 255).toInt())
+                    drawBitmap(canvas,bitmap,w,h,(1.12f-0.12f*p)*ascale,dx=adx,alpha=(p*aalpha*255).toInt(),dy=ady,rotation=arot)
                 }
                 "slide_left" -> {
                     drawBitmap(canvas, previous!!, w, h, 1f, dx = -w * 0.35f * p, alpha = (255 - p * 35).toInt(), paint = previousPaint)
-                    drawBitmap(canvas, bitmap, w, h, 1f, dx = w * (1f - p), alpha = 255)
+                    drawBitmap(canvas,bitmap,w,h,ascale,dx=w*(1f-p)+adx,alpha=(aalpha*255).toInt(),dy=ady,rotation=arot)
                 }
                 "dip_black" -> {
                     if (p < 0.5f) drawBitmap(canvas, previous!!, w, h, 1f, alpha = ((1f - 2f * p) * 255).toInt(), paint = previousPaint)
-                    else drawBitmap(canvas, bitmap, w, h, 1f, alpha = ((2f * p - 1f) * 255).toInt())
+                    else drawBitmap(canvas,bitmap,w,h,ascale,dx=adx,alpha=((2f*p-1f)*aalpha*255).toInt(),dy=ady,rotation=arot)
                 }
                 "flash_burn" -> {
                     drawBitmap(canvas, previous!!, w, h, 1f, alpha = ((1f - p) * 255).toInt(), paint = previousPaint)
-                    drawBitmap(canvas, bitmap, w, h, 1f, alpha = (p * 255).toInt())
+                    drawBitmap(canvas,bitmap,w,h,ascale,dx=adx,alpha=(p*aalpha*255).toInt(),dy=ady,rotation=arot)
                     burnPaint.alpha = (kotlin.math.sin(p * Math.PI).toFloat() * 170f).toInt()
                     burnPaint.shader = burnShader
                     canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), burnPaint)

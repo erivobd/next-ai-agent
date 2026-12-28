@@ -1,0 +1,384 @@
+(function () {
+  "use strict";
+  const pending = new Map();
+  let seq = 0;
+  const keyIds = ["gemini", "cf_acc", "cf_tok", "pixabay", "unsplash", "pexels"];
+  const native = () => window.MotionLiteNative;
+  const getKey = id => state.apiKeys.find(k => k.id === id)?.val?.trim() || "";
+  const setKey = (id, value) => {
+    const item = state.apiKeys.find(k => k.id === id);
+    if (item) item.val = value.trim();
+    if (native()) native().saveKey(id, value.trim());
+  };
+
+  window.__motionLiteHttpResult = raw => {
+    try {
+      const result = JSON.parse(raw);
+      const waiter = pending.get(result.reqId);
+      if (!waiter) return;
+      pending.delete(result.reqId);
+      waiter.resolve(result);
+    } catch (_) {}
+  };
+
+  function request(url, method = "GET", headers = {}, body = "") {
+    return new Promise((resolve, reject) => {
+      if (!native()) return reject(new Error("Native network bridge is unavailable"));
+      const reqId = "ml-" + (++seq) + "-" + Date.now();
+      pending.set(reqId, { resolve, reject });
+      native().httpRequest(reqId, url, method, JSON.stringify(headers), body);
+      setTimeout(() => {
+        if (pending.has(reqId)) { pending.delete(reqId); reject(new Error("API request timed out")); }
+      }, 70000);
+    });
+  }
+
+  function reportApiError(keyId, status, message) {
+    const reasons = {
+      401: "API Key সঠিক নয় অথবা বাতিল হয়েছে। নতুন key দিয়ে আপডেট করো।",
+      403: "এই API key-এর permission নেই অথবা API access বন্ধ। key ও account permission পরীক্ষা করো।",
+      429: "API rate limit শেষ হয়েছে। কিছুক্ষণ অপেক্ষা করে আবার চেষ্টা করো।",
+      invalid: "API key গ্রহণ করা হয়নি। key-টি আবার পরীক্ষা করে আপডেট করো।"
+    };
+    const reason = reasons[status] || (message || "API request ব্যর্থ হয়েছে। key ও internet connection পরীক্ষা করো।");
+    if (typeof showApiErrorPopup === "function") showApiErrorPopup(keyId, reason + " (HTTP " + status + ")");
+  }
+
+  async function checked(keyId, url, method = "GET", headers = {}, body = "") {
+    const result = await request(url, method, headers, body);
+    if (result.status < 200 || result.status >= 300) {
+      const msg = result.body || "";
+      if ([401, 403, 429].includes(result.status) || /invalid api key|api key not valid|unauthorized/i.test(msg)) {
+        reportApiError(keyId, [401, 403, 429].includes(result.status) ? result.status : "invalid", msg);
+      }
+      throw new Error("HTTP " + result.status + ": " + msg.slice(0, 240));
+    }
+    return result;
+  }
+
+  const negative = /biology|biological|microscope|microscopy|cell culture|petri dish|medical lab|music studio|recording studio|mixing console|audio workstation|dj booth|microphone close.?up/i;
+  const safeQuery = q => String(q || "").replace(/[<>]/g, " ").trim().slice(0, 140);
+
+  async function fetchImage(url, keyId) {
+    const r = await checked(keyId, url, "GET", {});
+    if (!r.isBase64) throw new Error("Image response was not binary");
+    return "data:image/png;base64," + r.body;
+  }
+
+  async function searchPixabay(q, kind) {
+    const key = getKey("pixabay"); if (!key) return [];
+    const results = [];
+    if (kind !== "video") {
+      const url = "https://pixabay.com/api/?key=" + encodeURIComponent(key) + "&q=" + encodeURIComponent(q) + "&image_type=photo&safesearch=true&per_page=12";
+      const r = await checked("pixabay", url);
+      const j = JSON.parse(r.body);
+      for (const x of (j.hits || [])) results.push({ id: "pb-i-" + x.id, title: x.tags || q, kind: "image", duration: 5, thumb: x.webformatURL, full: x.largeImageURL || x.webformatURL, source: "Pixabay", tags: x.tags || "" });
+    }
+    if (kind !== "image") {
+      const url = "https://pixabay.com/api/videos/?key=" + encodeURIComponent(key) + "&q=" + encodeURIComponent(q) + "&safesearch=true&per_page=12";
+      const r = await checked("pixabay", url);
+      const j = JSON.parse(r.body);
+      for (const x of (j.hits || [])) {
+        const v = x.videos?.medium || x.videos?.small || x.videos?.tiny;
+        if (v) results.push({ id: "pb-v-" + x.id, title: x.tags || q, kind: "video", duration: Number(x.duration || 5), thumb: x.videos?.tiny?.thumbnail || "", full: v.url, source: "Pixabay", tags: x.tags || "" });
+      }
+    }
+    return results;
+  }
+
+  async function searchPexels(q, kind) {
+    const key = getKey("pexels"); if (!key) return [];
+    const results = [];
+    if (kind !== "video") {
+      const r = await checked("pexels", "https://api.pexels.com/v1/search?query=" + encodeURIComponent(q) + "&per_page=12", "GET", { Authorization: key });
+      const j = JSON.parse(r.body);
+      for (const x of (j.photos || [])) results.push({ id: "px-i-" + x.id, title: x.alt || q, kind: "image", duration: 5, thumb: x.src?.medium, full: x.src?.large || x.src?.original, source: "Pexels", tags: x.alt || "" });
+    }
+    if (kind !== "image") {
+      const r = await checked("pexels", "https://api.pexels.com/videos/search?query=" + encodeURIComponent(q) + "&per_page=12", "GET", { Authorization: key });
+      const j = JSON.parse(r.body);
+      for (const x of (j.videos || [])) {
+        const f = (x.video_files || []).find(v => v.quality === "hd" && v.file_type === "video/mp4") || (x.video_files || [])[0];
+        if (f) results.push({ id: "px-v-" + x.id, title: x.user?.name || q, kind: "video", duration: Number(x.duration || 5), thumb: x.image, full: f.link, source: "Pexels", tags: "" });
+      }
+    }
+    return results;
+  }
+
+  async function searchUnsplash(q) {
+    const key = getKey("unsplash"); if (!key) return [];
+    const r = await checked("unsplash", "https://api.unsplash.com/search/photos?query=" + encodeURIComponent(q) + "&per_page=12", "GET", { Authorization: "Client-ID " + key });
+    const j = JSON.parse(r.body);
+    return (j.results || []).map(x => ({ id: "un-" + x.id, title: x.alt_description || q, kind: "image", duration: 5, thumb: x.urls?.small, full: x.urls?.regular || x.urls?.full, source: "Unsplash", tags: x.alt_description || "" }));
+  }
+
+  async function searchAll(q, kind = "all") {
+    const clean = safeQuery(q);
+    if (!clean) return [];
+    const calls = [];
+    if (getKey("pixabay")) calls.push(searchPixabay(clean, kind).catch(e => { console.warn(e); return []; }));
+    if (getKey("pexels")) calls.push(searchPexels(clean, kind).catch(e => { console.warn(e); return []; }));
+    if (kind !== "video" && getKey("unsplash")) calls.push(searchUnsplash(clean).catch(e => { console.warn(e); return []; }));
+    const groups = await Promise.all(calls);
+    return groups.flat().filter(x => !negative.test((x.title + " " + x.tags).toLowerCase()));
+  }
+
+  async function hydrateResult(item) {
+    if (item.kind === "image") {
+      const owner = item.source.toLowerCase();
+      const keyId = owner === "pixabay" ? "pixabay" : owner === "pexels" ? "pexels" : "unsplash";
+      item.mediaUrl = await fetchImage(item.full, keyId);
+    } else item.mediaUrl = item.full;
+    return item;
+  }
+
+  function stockCard(item, i) {
+    const thumb = item.thumb || (item.kind === "image" ? item.mediaUrl : "");
+    return '<button data-real-stock="' + i + '" class="real-stock-pick rounded-2xl overflow-hidden border border-[#32323d] bg-[#141418] text-left">' +
+      '<div class="h-24 bg-[#20202a] relative overflow-hidden">' + (thumb ? '<img src="' + thumb + '" class="w-full h-full object-cover" />' : '<div class="w-full h-full flex items-center justify-center text-white/50">Preview</div>') +
+      '<span class="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded-full bg-black/70 text-[9px] font-bold">' + (item.kind === "video" ? "VIDEO" : "IMG") + '</span>' +
+      (item.kind === "video" ? '<span class="absolute bottom-1 right-1 px-1.5 py-0.5 rounded bg-black/70 text-[9px]">' + Number(item.duration).toFixed(1) + 's</span>' : '') +
+      '</div><div class="p-2"><div class="text-[11px] font-bold text-white truncate">' + escapeHtml(item.title) + '</div><div class="text-[9.5px] text-[#9ca3af]">' + item.source + '</div></div></button>';
+  }
+  function escapeHtml(s) { return String(s || "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c])); }
+
+  let liveResults = [];
+  async function runStockSearch() {
+    const input = document.getElementById("stockQueryInput");
+    const q = input.value.trim();
+    const grid = document.getElementById("stockResultsGrid");
+    if (!q) { grid.innerHTML = '<div class="col-span-2 text-center text-xs text-[#9ca3af] py-8">সার্চ করতে একটি বিষয় লিখো</div>'; return; }
+    grid.innerHTML = '<div class="col-span-2 text-center text-xs text-[#a5b4fc] py-8">লাইভ স্টক সার্চ হচ্ছে…</div>';
+    try {
+      const type = state.stockFilter;
+      liveResults = await searchAll(q, type);
+      if (!liveResults.length) { grid.innerHTML = '<div class="col-span-2 text-center text-xs text-[#9ca3af] py-8">কোনো ফল পাওয়া যায়নি। API key যোগ করো বা অন্য query দাও।</div>'; return; }
+      grid.innerHTML = liveResults.map(stockCard).join("");
+      grid.querySelectorAll(".real-stock-pick").forEach(btn => btn.addEventListener("click", async () => {
+        const item = liveResults[Number(btn.dataset.realStock)];
+        try {
+          btn.disabled = true;
+          const hydrated = await hydrateResult({ ...item });
+          if (typeof pushHistory === "function") pushHistory();
+          const id = state.nextId++;
+          state.clips.push({ id, label: hydrated.title.slice(0, 12), headline: hydrated.title, sub: hydrated.source, color: "white", source: hydrated.source, duration: Math.max(1.5, Math.min(20, Number(hydrated.duration || 5))), zoom: 106, panX: 0, sfx: "none", filter: "normal", bg: "#10131a", icon: hydrated.kind === "video" ? "video" : "image", mediaUrl: hydrated.mediaUrl, mediaKind: hydrated.kind });
+          state.selectedClipId = id; state.toolbarMode = "clip";
+          document.getElementById("stockSearchModal").classList.add("hidden");
+          renderAllEditor(); persistProject();
+          toast("লাইভ " + hydrated.source + " মিডিয়া যোগ হয়েছে");
+        } catch (e) { toast("মিডিয়া লোড হয়নি: " + e.message); }
+      }));
+      if (window.lucide) lucide.createIcons();
+    } catch (e) { grid.innerHTML = '<div class="col-span-2 text-center text-xs text-rose-300 py-8">' + escapeHtml(e.message) + '</div>'; }
+  }
+
+  let stockTimer;
+  function bindStock() {
+    const input = document.getElementById("stockQueryInput");
+    input.addEventListener("input", () => { clearTimeout(stockTimer); stockTimer = setTimeout(runStockSearch, 450); });
+    document.querySelectorAll(".stype-btn").forEach(b => b.addEventListener("click", () => { state.stockFilter = b.dataset.stype; if (input.value.trim()) runStockSearch(); }));
+    document.getElementById("optStockSearchBtn").addEventListener("click", () => setTimeout(() => { if (input.value.trim()) runStockSearch(); }, 50));
+    document.querySelectorAll(".h-tool[data-act='stock']").forEach(b => b.addEventListener("click", () => setTimeout(() => { if (input.value.trim()) runStockSearch(); }, 50)));
+  }
+
+  function parseSrt(text) {
+    const normalized = text.replace(/\r/g, "").trim();
+    const regex = /(?:^|\n)\s*(?:\d+\s*\n)?(\d{2}):(\d{2}):(\d{2})[,.](\d{3})\s*-->\s*(\d{2}):(\d{2}):(\d{2})[,.](\d{3})\s*\n([\s\S]*?)(?=\n\s*\n|$)/g;
+    const cues = []; let m;
+    while ((m = regex.exec(normalized))) {
+      const start = +m[1] * 3600 + +m[2] * 60 + +m[3] + +m[4] / 1000;
+      const end = +m[5] * 3600 + +m[6] * 60 + +m[7] + +m[8] / 1000;
+      const text = m[9].replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim();
+      if (end > start && text) cues.push({ startSec: start, endSec: end, text });
+    }
+    return cues;
+  }
+
+  async function getScriptInput() {
+    if (state.inputMode === "text") {
+      const text = document.getElementById("directScriptInput").value.trim();
+      const cues = parseSrt(text);
+      if (cues.length) return cues;
+      return text.split(/\n+/).map(s => s.trim()).filter(Boolean).map((text, i) => ({ startSec: i * 5, endSec: (i + 1) * 5, text }));
+    }
+    const file = document.getElementById("srtFileInput").files?.[0];
+    if (!file) throw new Error("আগে SRT ফাইল বাছাই করো");
+    const text = await file.text();
+    const cues = parseSrt(text);
+    if (!cues.length) throw new Error("SRT থেকে বৈধ timestamp পাওয়া যায়নি");
+    return cues;
+  }
+
+  async function geminiScenes(cues) {
+    const key = getKey("gemini");
+    if (!key) { reportApiError("gemini", "invalid", "Gemini API key সেভ করা নেই।"); throw new Error("Gemini API key প্রয়োজন"); }
+    const prompt = "You are a documentary video editor. Return ONLY valid JSON with {scenes:[{startSec:number,endSec:number,headlineBn:string,mediaPreference:'stock_video'|'stock_photo'|'ai_image',stockQuery:string,imagePrompt:string}]}. Preserve every input cue's exact startSec and endSec, one scene per cue, no merged or changed timestamps. Use natural concise Bengali headlines. Queries must describe cinematic real-world documentary footage. Never request biology, microscope, medical lab, music studio, recording studio or audio equipment visuals. For each cue: " + JSON.stringify(cues);
+    const url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=" + encodeURIComponent(key);
+    const r = await checked("gemini", url, "POST", { "Content-Type": "application/json" }, JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseMimeType: "application/json", temperature: 0.35 } }));
+    const data = JSON.parse(r.body);
+    const raw = data.candidates?.[0]?.content?.parts?.map(p => p.text || "").join("") || "";
+    const parsed = JSON.parse(raw.replace(/^\s*```json/i, "").replace(/```\s*$/, "").trim());
+    const scenes = parsed.scenes || parsed;
+    if (!Array.isArray(scenes) || !scenes.length) throw new Error("Gemini scene JSON পাওয়া যায়নি");
+    return scenes;
+  }
+
+  async function makeFlux(prompt) {
+    const acc = getKey("cf_acc"), token = getKey("cf_tok");
+    if (!acc) { reportApiError("cf_acc", "invalid", "Cloudflare Account ID সেভ করা নেই।"); throw new Error("Cloudflare Account ID প্রয়োজন"); }
+    if (!token) { reportApiError("cf_tok", "invalid", "Cloudflare API Token সেভ করা নেই।"); throw new Error("Cloudflare API Token প্রয়োজন"); }
+    const url = "https://api.cloudflare.com/client/v4/accounts/" + encodeURIComponent(acc) + "/ai/run/@cf/black-forest-labs/flux-1-schnell";
+    const r = await checked("cf_tok", url, "POST", { Authorization: "Bearer " + token, "Content-Type": "application/json" }, JSON.stringify({ prompt: "Dark cinematic documentary still, photorealistic, no text, no logos, no watermark. " + prompt, num_steps: 4 }));
+    if (r.isBase64) return "data:image/png;base64," + r.body;
+    const data = JSON.parse(r.body);
+    const b64 = data.result?.image || data.result?.images?.[0];
+    if (!b64) throw new Error("Cloudflare FLUX image পাওয়া যায়নি");
+    return "data:image/png;base64," + b64;
+  }
+
+  async function assembleScenes(scenes) {
+    const clips = [];
+    for (let i = 0; i < scenes.length; i++) {
+      const s = scenes[i];
+      const start = Number(s.startSec ?? i * 5);
+      const end = Number(s.endSec ?? start + 5);
+      const duration = Math.max(1.5, Math.min(20, end - start));
+      const query = safeQuery(s.stockQuery || s.headlineBn || "documentary cinematic");
+      let media = null, kind = "image", source = "Cloudflare FLUX";
+      if (s.mediaPreference !== "ai_image") {
+        const wanted = s.mediaPreference === "stock_video" ? "video" : "image";
+        const found = await searchAll(query, wanted);
+        const candidate = found.find(x => !negative.test((x.title + " " + x.tags).toLowerCase()));
+        if (candidate) {
+          try { const ready = await hydrateResult({ ...candidate }); media = ready.mediaUrl; kind = ready.kind; source = ready.source; } catch (_) {}
+        }
+      }
+      if (!media) { media = await makeFlux(s.imagePrompt || s.headlineBn || query); kind = "image"; source = "Cloudflare FLUX"; }
+      const bg = i % 2 ? "#17202b" : "#211a27";
+      clips.push({ id: i + 1, label: String(s.headlineBn || "Scene").slice(0, 14), headline: s.headlineBn || "", headlineBn: s.headlineBn || "", sub: "", subtitle: "", color: "white", headlineColor: "#FFFFFF", source, duration, zoom: 108, panX: 0, sfx: "none", filter: "normal", bg, bgStartHex: bg, bgEndHex: "#090b12", icon: "image", mediaUrl: media, mediaKind: kind, imageDataUrlOrPath: media, startSec: start, endSec: end });
+    }
+    return clips;
+  }
+
+  function persistProject() {
+    try {
+      const title = document.getElementById("editorTitle")?.textContent || "নতুন প্রজেক্ট";
+      const id = "p-" + (Date.now());
+      const project = { id, title, mode: state.studioMode, aspect: state.aspect, dur: fmtSec(state.clips.reduce((n, c) => n + c.duration, 0)), bg: "#171722", icon: "clapperboard", clips: state.clips, nextId: state.nextId };
+      let all = JSON.parse(localStorage.getItem("ms_lite_projects") || "[]");
+      const existing = all.findIndex(p => p.title === title);
+      if (existing >= 0) all[existing] = { ...project, id: all[existing].id }; else all.unshift(project);
+      all = all.slice(0, 12);
+      localStorage.setItem("ms_lite_projects", JSON.stringify(all));
+      state.projects = all.map(({ clips: _clips, nextId: _nextId, ...p }) => p);
+      if (typeof renderHomeRecent === "function") renderHomeRecent();
+    } catch (e) { console.warn("Project save failed", e); }
+  }
+
+  function restoreProjects() {
+    try {
+      const all = JSON.parse(localStorage.getItem("ms_lite_projects") || "[]");
+      if (all.length) {
+        state.projects = all.map(({ clips: _clips, nextId: _nextId, ...p }) => p);
+        window.__motionLiteSavedProjects = all;
+        renderHomeRecent(); renderProjectsList();
+      }
+    } catch (_) {}
+  }
+
+  async function startAutoEdit() {
+    const btn = document.getElementById("startAutoEditBtn");
+    btn.disabled = true; btn.textContent = "AI দৃশ্য তৈরি হচ্ছে…";
+    try {
+      const cues = await getScriptInput();
+      if (!cues.length) throw new Error("স্ক্রিপ্ট খালি");
+      const scenes = await geminiScenes(cues);
+      const clips = await assembleScenes(scenes);
+      state.clips = clips; state.nextId = clips.length + 1; state.selectedClipId = clips[0].id;
+      state.history = []; state.redoStack = []; state.playheadSec = 0;
+      const title = "নতুন " + state.studioMode + " প্রজেক্ট";
+      document.getElementById("editorTitle").textContent = title;
+      persistProject();
+      openEditor(title);
+      persistProject();
+      toast("Gemini + লাইভ মিডিয়া দিয়ে Auto-Edit তৈরি হয়েছে");
+    } catch (e) { toast(e.message || "Auto-Edit ব্যর্থ হয়েছে"); }
+    finally { btn.disabled = false; btn.innerHTML = '<i data-lucide="sparkles" class="w-4 h-4"></i>অটো-এডিট তৈরি করো'; if (window.lucide) lucide.createIcons(); }
+  }
+
+  window.__motionLiteExportProgress = raw => {
+    const p = JSON.parse(raw);
+    document.getElementById("expBar").style.width = Math.max(0, Math.min(100, p.percent || 0)) + "%";
+    document.getElementById("expText").textContent = p.done ? (p.error ? "✕ " + p.error : "✓ Gallery-তে সেভ হয়েছে: " + p.savedName) : (p.stage || "Encoding") + " " + (p.percent || 0) + "%";
+    if (p.done && !p.error) toast("MP4 Gallery-তে সেভ হয়েছে");
+    if (p.error) toast("Export ব্যর্থ: " + p.error);
+  };
+
+  function startExport() {
+    if (!native()) { toast("Native MP4 exporter পাওয়া যায়নি"); return; }
+    const title = document.getElementById("editorTitle").textContent || "MotionStudio Lite";
+    const width = state.aspect === "9:16" ? 720 : (state.res === "2K" ? 1920 : state.res === "720P" ? 1280 : 1920);
+    const height = state.aspect === "9:16" ? 1280 : (state.res === "2K" ? 1080 : state.res === "720P" ? 720 : 1080);
+    const clips = state.clips.map(c => ({
+      duration: c.duration, headline: c.headline || "", headlineColor: c.color === "gold" ? "#FFD166" : c.color === "crimson" ? "#FFFFFF" : "#FFFFFF",
+      subtitle: c.sub || "", bgStartHex: "#111827", bgEndHex: "#28243b",
+      imageDataUrlOrPath: c.mediaUrl || "", mediaKind: c.mediaKind || "", zoom: c.zoom || 100, panX: c.panX || 0
+    }));
+    document.getElementById("expBarWrap").classList.remove("hidden");
+    document.getElementById("expBar").style.width = "0%";
+    document.getElementById("expText").textContent = "Native H.264 encoding শুরু হচ্ছে…";
+    native().exportMp4(JSON.stringify({ title, width, height, fps: 30, clips }));
+  }
+
+  function patchKeyPersistence() {
+    if (!native()) return;
+    keyIds.forEach(id => {
+      const stored = native().getKey(id);
+      if (stored) { const item = state.apiKeys.find(k => k.id === id); if (item) item.val = stored; }
+      else if (getKey(id)) native().saveKey(id, getKey(id));
+    });
+    const originalReset = document.getElementById("resetAllKeysBtn");
+    originalReset.addEventListener("click", () => native().deleteAllKeys());
+    renderSettingsApiKeys();
+  }
+
+  function patchProjectRestore() {
+    restoreProjects();
+    const original = window.renderAllEditor;
+    if (typeof original === "function") window.renderAllEditor = function () { original(); persistProject(); };
+    document.querySelectorAll(".op-btn").forEach(() => {});
+  }
+
+  function bindAutoEditAndExport() {
+    document.getElementById("startAutoEditBtn").addEventListener("click", e => { e.stopImmediatePropagation(); startAutoEdit(); }, true);
+    document.getElementById("startExportBtn").addEventListener("click", e => { e.stopImmediatePropagation(); startExport(); }, true);
+    document.querySelectorAll(".set-k-save").forEach(() => {});
+    const originalSave = window.saveKeys;
+  }
+
+  function bindSavedProjectOpen() {
+    document.getElementById("projectsListWrap").addEventListener("click", e => {
+      const button = e.target.closest(".op-btn");
+      if (!button) return;
+      const all = window.__motionLiteSavedProjects || [];
+      const title = button.dataset.pt || button.closest(".bg-\[\#141418\]")?.querySelector(".text-sm")?.textContent;
+      const project = all.find(p => p.title === title);
+      if (project?.clips?.length) {
+        state.clips = project.clips; state.nextId = project.nextId || state.clips.length + 1;
+        state.selectedClipId = state.clips[0].id; state.aspect = project.aspect || "16:9";
+        setTimeout(() => renderAllEditor(), 0);
+      }
+    }, true);
+  }
+
+  function init() {
+    patchKeyPersistence();
+    patchProjectRestore();
+    bindStock();
+    bindAutoEditAndExport();
+    bindSavedProjectOpen();
+    document.getElementById("resetAllKeysBtn").addEventListener("click", () => { localStorage.removeItem("ms_dark_m3_keys"); });
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
+  window.MotionLiteEngine = { request, searchAll, startAutoEdit, startExport, persistProject };
+})();

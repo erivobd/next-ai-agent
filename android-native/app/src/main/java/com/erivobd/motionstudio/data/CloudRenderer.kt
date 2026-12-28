@@ -387,7 +387,7 @@ object CloudRenderer {
                         asset.optLong("id") > 0L &&
                         asset.optString("browser_download_url").startsWith("https://")) {
                         return@withNetworkRetry RenderedVideo(
-                            asset.optLong("id"), name, asset.optLong("size"),
+                            asset.optLong("id"), expectedOutputName, asset.optLong("size"),
                             asset.optString("browser_download_url"), asset.optString("updated_at")
                         )
                     }

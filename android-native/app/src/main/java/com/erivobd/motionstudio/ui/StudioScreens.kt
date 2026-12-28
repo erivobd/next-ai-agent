@@ -110,215 +110,56 @@ fun HomeScreen(
     recentRefreshKey: Int,
     autoStartRequested: Boolean,
     onAutoStartConsumed: () -> Unit,
-    onWorkers: (List<WorkerRenderProgress>) -> Unit
+    onWorkers: (List<WorkerRenderProgress>) -> Unit,
+    studioStep: Int,
+    onStudioStepChange: (Int) -> Unit
 ) {
-    val context = LocalContext.current
-    var status by rememberSaveable { mutableStateOf("") }
-
-    fun startRender() {
-        onRenderStarted()
-        renderScope.launch {
-            onRenderErrorChange(null)
-            onCompletedVideoChange(null)
-            onActiveJobIdChange(null)
-            onIsRenderingChange(true)
-            onRenderProgressChange(0)
-            onUploadPercentChange(0)
-            onRenderStageChange("ZIP আপলোড হচ্ছে")
-            status = "প্রজেক্ট প্রস্তুত হচ্ছে..."
-            var zipUploaded = false
-            var dispatchCompleted = false
-            try {
-                val job = CloudRenderer.uploadAndTriggerRender(
-                    context, loomText, styleId, aspectRatio,
-                    runCatching { context.getSharedPreferences("motionstudio_settings", Context.MODE_PRIVATE).getBoolean("show_captions", true) }.getOrDefault(true),
-                    audioUri, sourceZipFile, bgmFile, mediaFiles, originalZipName,
-                    onStatus = { status = it },
-                    onUploadProgress = { sent, total ->
-                        val pct = ((sent * 100L) / total.coerceAtLeast(1L)).toInt().coerceIn(0, 100)
-                        onUploadPercentChange(pct)
-                        onRenderProgressChange(pct * 14 / 100)
-                        if (sent >= total && total > 0L) zipUploaded = true
-                    }
-                )
-                dispatchCompleted = true
-                onActiveJobIdChange(job.jobId)
-                onRenderProgressChange(15)
-                onRenderStageChange("GitHub কিউ")
-                val result = CloudRenderer.pollRenderJob(
-                    context, job.jobId,
-                    onStatus = { status = it },
-                    onProgress = { pct, label ->
-                        onRenderProgressChange(pct.coerceIn(0, 100))
-                        onRenderStageChange(label)
-                    },
-                    expectedOutputName = job.outputName,
-                    audioDurationSec = audioDurationSec,
-                    onWorkers = onWorkers
-                )
-                if (result != null) {
-                    onRenderProgressChange(100)
-                    onCompletedVideoChange(result)
-                    onActiveJobIdChange(null)
-                    onRenderStageChange("রেন্ডার সম্পন্ন")
-                    status = "MP4 লাইব্রেরিতে যোগ হয়েছে"
-                    onRenderFinished()
-                } else {
-                    onActiveJobIdChange(null)
-                    onRenderErrorChange(status.takeIf { it.isNotBlank() } ?: "রেন্ডার সম্পন্ন হয়নি। আবার চেষ্টা করো।")
-                    onRenderStageChange("রেন্ডার ব্যর্থ হয়েছে")
-                    status = "ক্লাউড রেন্ডার ব্যর্থ হয়েছে"
-                }
-            } catch (error: Exception) {
-                onActiveJobIdChange(null)
-                if (zipUploaded && !dispatchCompleted) {
-                    onRenderProgressChange(26)
-                    onRenderStageChange("GitHub কিউতে পাঠানো ব্যর্থ")
-                } else {
-                    onRenderStageChange("রেন্ডার ব্যর্থ হয়েছে")
-                }
-                onRenderErrorChange(CloudRenderer.redactSensitive(error.message ?: "ক্লাউড রেন্ডার ব্যর্থ হয়েছে"))
-                status = CloudRenderer.redactSensitive(error.message ?: "ক্লাউড রেন্ডার ব্যর্থ হয়েছে")
-            } finally {
-                onIsRenderingChange(false)
-            }
-        }
+{
+ val context=LocalContext.current
+ var inputMode by rememberSaveable { mutableStateOf(if(selectedSrtName.isNotBlank()) "srt" else "text") }
+ var mode by rememberSaveable { mutableStateOf("crimson_investigative") }
+ var stepNow by rememberSaveable { mutableIntStateOf(studioStep) }
+ LaunchedEffect(studioStep){stepNow=studioStep}
+ fun setStep(v:Int){stepNow=v;onStudioStepChange(v)}
+ val modes=listOf(Triple("documentary","ডকুমেন্টারি","স্টক ফুটেজ + Cloudflare AI ছবি ও হেডলাইন"),Triple("crimson_investigative","ক্রিমসন ডার্ক","ফুটেজ + ডার্ক গ্লাস UI কার্ড, গ্লিচ ও SFX"),Triple("motion_explainer","মোশন এক্সপ্লেইনার","পিওর ২ডি ভেক্টর গ্রাফিক্স ও চার্ট অ্যানিমেশন"))
+ Column(Modifier.fillMaxSize().padding(horizontal=14.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(9.dp)){
+  if(stepNow==1){
+   Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text("ফাইল ও স্ক্রিপ্ট যুক্ত করুন",Modifier.weight(1f),style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold);Surface(color=MaterialTheme.colorScheme.secondaryContainer,shape=CircleShape){Text("ধাপ ১/২",Modifier.padding(horizontal=12.dp,vertical=6.dp),style=MaterialTheme.typography.labelMedium)}}
+   Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(28.dp),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surfaceContainer)){
+    Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(7.dp)){
+     Row(verticalAlignment=Alignment.CenterVertically){Text("স্ক্রিপ্ট বা সাবটাইটেল",Modifier.weight(1f),fontWeight=FontWeight.SemiBold);SingleChoiceSegmentedButtonRow{
+      SegmentedButton(selected=inputMode=="srt",onClick={inputMode="srt";onSubtitleDraftChange("")},shape=SegmentedButtonDefaults.itemShape(0,2)){Text(".SRT ফাইল",fontSize=11.sp)}
+      SegmentedButton(selected=inputMode=="text",onClick={inputMode="text";onClearSrt()},shape=SegmentedButtonDefaults.itemShape(1,2)){Text("টেক্সট",fontSize=11.sp)}
+     }}
+     if(inputMode=="srt") Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh).clickable(enabled=!isRendering){onPickSrt()}.padding(10.dp),verticalAlignment=Alignment.CenterVertically){
+      Icon(Icons.Rounded.Subtitles,null,tint=MaterialTheme.colorScheme.primary);Spacer(Modifier.width(8.dp));Text(selectedSrtName.ifBlank{"SRT ফাইল নির্বাচন করো"},Modifier.weight(1f),maxLines=1,overflow=TextOverflow.Ellipsis,style=MaterialTheme.typography.bodySmall);AssistChip(onClick={if(selectedSrtName.isBlank())onPickSrt() else onClearSrt()},label={Text(if(selectedSrtName.isBlank())"ঐচ্ছিক" else "যুক্ত")})
+     } else OutlinedTextField(value=subtitleDraft,onValueChange=onSubtitleDraftChange,modifier=Modifier.fillMaxWidth(),enabled=!isRendering,minLines=3,maxLines=4,placeholder={Text("বাংলা স্ক্রিপ্ট পেস্ট বা লিখো…",fontSize=12.sp)},textStyle=MaterialTheme.typography.bodySmall,shape=RoundedCornerShape(16.dp))
     }
-
-    LaunchedEffect(autoStartRequested, hasProject, isRendering) {
-        if (autoStartRequested && hasProject && !isRendering) {
-            onAutoStartConsumed()
-            startRender()
-        }
+   }
+   Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(26.dp),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surfaceContainer)){
+    Row(Modifier.fillMaxWidth().clickable(enabled=!isRendering){onPickAudio()}.padding(13.dp),verticalAlignment=Alignment.CenterVertically){
+     Icon(Icons.Rounded.AudioFile,null,tint=MaterialTheme.colorScheme.primary,modifier=Modifier.size(25.dp));Spacer(Modifier.width(10.dp));Column(Modifier.weight(1f)){Text("ভয়েসওভার অডিও",fontWeight=FontWeight.SemiBold);Text(selectedAudioName.ifBlank{"MP3 / WAV / M4A নির্বাচন করো"},style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant,maxLines=1,overflow=TextOverflow.Ellipsis);if(selectedAudioName.isNotBlank())Text(String.format(Locale.US,"%.1f সেকেন্ড",audioDurationSec),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.primary)}
+     AssistChip(onClick={if(selectedAudioName.isBlank())onPickAudio() else onClearAudio()},label={Text(if(selectedAudioName.isBlank())"আবশ্যিক" else "যুক্ত")})
     }
-
-    var recentVideos by remember { mutableStateOf<List<RenderedVideo>>(emptyList()) }
-    LaunchedEffect(recentRefreshKey) { recentVideos = runCatching { CloudRenderer.fetchRenderedVideos().filter { it.assetId > 0L } }.getOrDefault(emptyList()) }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
-        Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = ForestSurface), border = BorderStroke(1.dp, NeonLime.copy(alpha = 0.35f)), shape = RoundedCornerShape(22.dp)) {
-            Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                Text("MOTIONSTUDIO • AUTO-DIRECTOR", color = MutedMint, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                Text("Auto-Director Studio", color = Color(0xFFF5F7F4), fontSize = 28.sp, lineHeight = 34.sp, fontWeight = FontWeight.Black)
-                Text("অডিও বেছে নিয়ে ডকুমেন্টারি, ক্রিমসন ইনভেস্টিগেটিভ বা 2D মোশন এক্সপ্লেইনার মোড নির্বাচন করো। চাইলে SRT ও নিজের ছবি যোগ করতে পারো।", color = MutedMint, fontSize = 13.sp, lineHeight = 20.sp)
-                Row(Modifier.fillMaxWidth().background(ForestBg, RoundedCornerShape(14.dp)).padding(10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("VIDEO FORMAT", color = MutedMint, fontSize = 10.sp, fontWeight = FontWeight.Black, modifier = Modifier.weight(1f))
-                    listOf("16:9", "9:16").forEach { format ->
-                        if (aspectRatio == format) Button(onClick = { onAspectRatioChange(format) }, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 7.dp), shape = RoundedCornerShape(10.dp), colors = ButtonDefaults.buttonColors(containerColor = NeonLime, contentColor = ForestBg)) { Text(format, fontWeight = FontWeight.Black, fontSize = 12.sp) }
-                        else OutlinedButton(onClick = { onAspectRatioChange(format) }, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 7.dp), shape = RoundedCornerShape(10.dp), border = BorderStroke(1.dp, ForestBorder), colors = ButtonDefaults.outlinedButtonColors(contentColor = MutedMint)) { Text(format, fontWeight = FontWeight.Bold, fontSize = 12.sp) }
-                    }
-                }
-                Column(Modifier.fillMaxWidth().background(ForestBg, RoundedCornerShape(15.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("01  •  REQUIRED AUDIO", color = NeonLime, fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 0.8.sp)
-                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(11.dp)).clickable(enabled = !isRendering) { onPickAudio() }.padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Rounded.AudioFile, null, tint = NeonLime, modifier = Modifier.size(23.dp))
-                        Text(if (selectedAudioName.isBlank()) "অডিও সিলেক্ট করো (.mp3 / .wav / .m4a)" else selectedAudioName, color = Color(0xFFF5F7F4), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        if (selectedAudioName.isNotBlank()) {
-                            Icon(Icons.Rounded.CheckCircle, null, tint = NeonLime, modifier = Modifier.size(19.dp))
-                            IconButton(onClick = onClearAudio, enabled = !isRendering) { Text("×", color = Color(0xFFF5F7F4), fontSize = 23.sp, fontWeight = FontWeight.Bold) }
-                        } else Icon(Icons.Rounded.ChevronRight, null, tint = MutedMint)
-                    }
-                }
-                Column(Modifier.fillMaxWidth().background(ForestBg, RoundedCornerShape(15.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("02  •  RECOMMENDED SUBTITLES", color = NeonLime, fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 0.8.sp)
-                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(11.dp)).clickable(enabled = !isRendering) { onPickSrt() }.padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Rounded.Subtitles, null, tint = NeonLime, modifier = Modifier.size(23.dp))
-                        Text(if (selectedSrtName.isBlank()) "SRT ফাইল যোগ করো (.srt)" else selectedSrtName, color = Color(0xFFF5F7F4), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        if (selectedSrtName.isNotBlank()) {
-                            Icon(Icons.Rounded.CheckCircle, null, tint = NeonLime, modifier = Modifier.size(19.dp))
-                            IconButton(onClick = onClearSrt, enabled = !isRendering) { Text("×", color = Color(0xFFF5F7F4), fontSize = 23.sp, fontWeight = FontWeight.Bold) }
-                        } else Icon(Icons.Rounded.ChevronRight, null, tint = MutedMint)
-                    }
-                    Text("অথবা নিচে SRT লিখে / পেস্ট করো", color = MutedMint, fontSize = 11.sp, fontWeight = FontWeight.Medium)
-                    OutlinedTextField(
-                        value = subtitleDraft,
-                        onValueChange = onSubtitleDraftChange,
-                        enabled = !isRendering,
-                        modifier = Modifier.fillMaxWidth(),
-                        minLines = 4,
-                        maxLines = 8,
-                        placeholder = { Text("1\n00:00:00,000 --> 00:00:04,500\nএখানে বাংলা সাবটাইটেল লিখো...\n\n2\n00:00:04,500 --> 00:00:08,000\nপরের লাইন...", color = MutedMint.copy(alpha = 0.75f), fontSize = 11.sp) },
-                        textStyle = androidx.compose.ui.text.TextStyle(color = Color(0xFFF5F7F4), fontSize = 12.sp, lineHeight = 18.sp),
-                        shape = RoundedCornerShape(12.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = NeonLime,
-                            unfocusedBorderColor = ForestBorder,
-                            cursorColor = NeonLime,
-                            focusedTextColor = Color(0xFFF5F7F4),
-                            unfocusedTextColor = Color(0xFFF5F7F4)
-                        )
-                    )
-                    Text("ফাইল ও এখানে লেখা দুটো থাকলে, এখানে লেখা SRT ব্যবহার হবে।", color = MutedMint, fontSize = 10.sp, lineHeight = 14.sp)
-                }
-                Column(Modifier.fillMaxWidth().background(ForestBg, RoundedCornerShape(15.dp)).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("03  •  OPTIONAL IMAGES", color = NeonLime, fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 0.8.sp)
-                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(11.dp)).clickable(enabled = !isRendering) { onPickImages() }.padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Rounded.AddPhotoAlternate, null, tint = NeonLime, modifier = Modifier.size(23.dp))
-                        Text(if (selectedImageCount == 0) "নিজের ছবি যোগ করো (অপশনাল)" else "${selectedImageCount}টি ছবি সিলেক্টেড", color = Color(0xFFF5F7F4), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                        if (selectedImageCount > 0) {
-                            Icon(Icons.Rounded.CheckCircle, null, tint = NeonLime, modifier = Modifier.size(19.dp))
-                            IconButton(onClick = onClearImages, enabled = !isRendering) { Text("×", color = Color(0xFFF5F7F4), fontSize = 23.sp, fontWeight = FontWeight.Bold) }
-                        } else Icon(Icons.Rounded.ChevronRight, null, tint = MutedMint)
-                    }
-                }
-                Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                    Text("04  •  CHOOSE RENDER MODE", color = NeonLime, fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 0.8.sp)
-                    Button(onClick = { onStartAutoDirector("documentary") }, enabled = selectedAudioName.isNotBlank() && !isRendering, modifier = Modifier.fillMaxWidth().height(54.dp), shape = CircleShape, colors = ButtonDefaults.buttonColors(containerColor = NeonLime, contentColor = Color(0xFF10150A), disabledContainerColor = ForestBorder, disabledContentColor = MutedMint)) {
-                        if (isRendering) CircularProgressIndicator(Modifier.size(18.dp), color = ForestBg, strokeWidth = 2.dp) else Icon(Icons.Rounded.Movie, null)
-                        Spacer(Modifier.width(8.dp))
-                        Text(if (isRendering) "রেন্ডার চলছে..." else "🎬 ডকুমেন্টারি (ফুটেজ + টেক্সট)", fontWeight = FontWeight.Black, fontSize = 13.sp)
-                    }
-                    OutlinedButton(onClick = { onStartAutoDirector("crimson_investigative") }, enabled = selectedAudioName.isNotBlank() && !isRendering, modifier = Modifier.fillMaxWidth().height(54.dp), shape = CircleShape, border = BorderStroke(1.dp, Color(0xFFDC2626)), colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFFF7777), disabledContentColor = MutedMint)) {
-                        Text("🔥 ক্রিমসন ডার্ক এডিট", fontWeight = FontWeight.Black, fontSize = 13.sp)
-                    }
-                    OutlinedButton(onClick = { onStartAutoDirector("motion-explainer") }, enabled = selectedAudioName.isNotBlank() && !isRendering, modifier = Modifier.fillMaxWidth().height(54.dp), shape = CircleShape, border = BorderStroke(1.dp, NeonLime), colors = ButtonDefaults.outlinedButtonColors(contentColor = NeonLime, disabledContentColor = MutedMint)) {
-                        Icon(Icons.Rounded.AutoAwesome, null)
-                        Spacer(Modifier.width(8.dp))
-                        Text("⚡ মোশন এক্সপ্লেইনার", fontWeight = FontWeight.Black, fontSize = 13.sp)
-                    }
-                }
-            }
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(Triple("VIDEOS", recentVideos.size.toString(), Icons.Rounded.VideoLibrary), Triple("10x CLOUD", "Active ●", Icons.Rounded.CloudQueue), Triple("STYLE", StudioCatalog.styleById(styleId).bnName, Icons.Rounded.Palette)).forEachIndexed { index, item ->
-                Card(Modifier.weight(1f).then(if (index == 2) Modifier.clickable { onGoPrompt() } else Modifier), colors = CardDefaults.cardColors(containerColor = ForestSurface), border = BorderStroke(1.dp, ForestBorder), shape = RoundedCornerShape(14.dp)) {
-                    Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Icon(item.third, null, tint = NeonLime, modifier = Modifier.size(18.dp))
-                        Text(item.second, color = Color(0xFFF5F7F4), fontWeight = FontWeight.Black, fontSize = if (index == 2) 11.sp else 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(item.first, color = MutedMint, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                    }
-                }
-            }
-        }
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text("RECENT RENDERS", Modifier.weight(1f), color = Color(0xFFF5F7F4), fontSize = 13.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
-            TextButton(onClick = onGoLibrary) { Text("সব দেখো", color = NeonLime) }
-        }
-        if (recentVideos.isEmpty()) {
-            Text("এখনো কোনো MP4 নেই। প্রথম Cloud Render শুরু করো।", color = MutedMint, fontSize = 12.sp)
-        } else recentVideos.take(3).forEach { video ->
-            Card(Modifier.fillMaxWidth().clickable { onPreview(video) }, colors = CardDefaults.cardColors(containerColor = ForestSurface), border = BorderStroke(1.dp, ForestBorder), shape = RoundedCornerShape(14.dp)) {
-                Row(Modifier.fillMaxWidth().padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(42.dp).clip(RoundedCornerShape(11.dp)).background(SecondaryPill), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.PlayArrow, null, tint = NeonLime) }
-                    Column(Modifier.weight(1f).padding(start = 11.dp)) {
-                        Text(video.name, color = Color(0xFFF5F7F4), fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 12.sp)
-                        Text(String.format(Locale.US, "%.2f MB • %s", video.sizeMb, video.updatedAt.take(10)), color = MutedMint, fontSize = 10.sp)
-                    }
-                    Icon(Icons.Rounded.ChevronRight, null, tint = MutedMint)
-                }
-            }
-        }
-        if (isRendering || renderError != null || completedVideo != null) {
-            Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = ForestSurface), border = BorderStroke(1.dp, if (renderError != null) CrimsonAccent else ForestBorder), shape = RoundedCornerShape(14.dp)) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(if (renderError != null) "RENDER FAILED" else if (completedVideo != null) "RENDER COMPLETED" else "RENDER IN PROGRESS", color = if (renderError != null) CrimsonAccent else NeonLime, fontWeight = FontWeight.Black, fontSize = 11.sp)
-                    Text(renderError ?: renderStageLabel, color = Color(0xFFF5F7F4), fontWeight = FontWeight.Bold)
-                    LinearProgressIndicator(progress = { renderProgress.coerceIn(0,100) / 100f }, modifier = Modifier.fillMaxWidth(), color = NeonLime, trackColor = ForestBorder)
-                }
-            }
-        }
+   }
+   Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(26.dp),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surfaceContainer)){
+    Row(Modifier.fillMaxWidth().clickable(enabled=!isRendering){onPickImages()}.padding(13.dp),verticalAlignment=Alignment.CenterVertically){
+     Icon(Icons.Rounded.AddPhotoAlternate,null,tint=MaterialTheme.colorScheme.primary,modifier=Modifier.size(24.dp));Spacer(Modifier.width(10.dp));Column(Modifier.weight(1f)){Text("নিজস্ব ছবি (ঐচ্ছিক)",fontWeight=FontWeight.SemiBold);Text("খালি রাখলে স্টক + Cloudflare AI নেবে",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}
+     AssistChip(onClick={if(selectedImageCount==0)onPickImages() else onClearImages()},label={Text("\${selectedImageCount}টি")})
     }
+   }
+   Spacer(Modifier.weight(1f))
+   Button(onClick={setStep(2)},enabled=selectedAudioName.isNotBlank()&&!isRendering,modifier=Modifier.fillMaxWidth().height(52.dp),shape=CircleShape){Text("পরবর্তী →",fontWeight=FontWeight.Bold)}
+  }else{
+   Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){FilledTonalButton(onClick={setStep(1)},contentPadding=PaddingValues(horizontal=12.dp,vertical=7.dp)){Icon(Icons.Rounded.ArrowBack,null,modifier=Modifier.size(16.dp));Spacer(Modifier.width(4.dp));Text("ফাইল পরিবর্তন")};Spacer(Modifier.weight(1f));Surface(color=MaterialTheme.colorScheme.surfaceContainerHigh,shape=CircleShape){Text(if(inputMode=="srt"&&selectedSrtName.isNotBlank())"অডিও • SRT" else "অডিও • টেক্সট",Modifier.padding(horizontal=12.dp,vertical=8.dp),style=MaterialTheme.typography.labelSmall)}}
+   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){listOf("16:9" to "১৬:৯ ইউটিউব","9:16" to "৯:১৬ শর্টস").forEach{(v,l)->FilterChip(selected=aspectRatio==v,onClick={onAspectRatioChange(v)},label={Text(l)},modifier=Modifier.weight(1f))}}
+   Text("সাইজ ও ভিডিওর ধরন বেছে নিন",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
+   modes.forEach{(id,label,desc)->val chosen=mode==id;Card(Modifier.fillMaxWidth().height(82.dp).clickable(enabled=!isRendering){mode=id},shape=RoundedCornerShape(22.dp),colors=CardDefaults.cardColors(containerColor=if(chosen)MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer)){Row(Modifier.fillMaxSize().padding(horizontal=13.dp),verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)){Text(label,fontWeight=FontWeight.Bold,color=if(chosen)MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface);if(id=="crimson_investigative")AssistChip(onClick={},label={Text("নতুন")},enabled=false)};Text(desc,style=MaterialTheme.typography.bodySmall,color=if(chosen)MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha=.82f) else MaterialTheme.colorScheme.onSurfaceVariant,maxLines=2)};RadioButton(selected=chosen,onClick={mode=id},enabled=!isRendering)}}}
+   Spacer(Modifier.weight(1f))
+   Button(onClick={if(!isRendering){onStartAutoDirector(mode);setStep(1)}},enabled=selectedAudioName.isNotBlank()&&!isRendering,modifier=Modifier.fillMaxWidth().height(52.dp),shape=CircleShape){if(isRendering)CircularProgressIndicator(Modifier.size(18.dp),strokeWidth=2.dp) else Text("\${modes.first{it.first==mode}.second} ভিডিও তৈরি করুন",fontWeight=FontWeight.Bold)}
+  }
+ }
 }
-
 
 @Composable
 fun LiveRenderScreen(isRendering:Boolean,progress:Int,stage:String,filename:String,error:String?,video:RenderedVideo?,workers:List<WorkerRenderProgress>,onRetry:()->Unit,onPickAnother:()->Unit,onNewProject:()->Unit,onPreview:(RenderedVideo)->Unit,onDownload:(RenderedVideo)->Unit,onCancel:()->Unit){

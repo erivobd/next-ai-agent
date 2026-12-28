@@ -93,6 +93,7 @@ fun MotionStudioApp(activity: MainActivity) {
     val renderScope = scope
     val tabStateHolder = rememberSaveableStateHolder()
     var tab by remember { mutableIntStateOf(0) }
+    var studioStep by rememberSaveable { mutableIntStateOf(1) }
     var galleryRefreshKey by remember { mutableIntStateOf(0) }
     var libraryVideoCount by remember { mutableIntStateOf(0) }
     var workerProgress by remember { mutableStateOf<List<WorkerRenderProgress>>(emptyList()) }
@@ -296,7 +297,7 @@ fun MotionStudioApp(activity: MainActivity) {
         val selectedAudioFilename = audioName.ifBlank { "audio.mp3" }
         val selectedDuration = duration
         val selectedAspectRatio = ratio
-        val safeRenderMode = when (renderMode) { "crimson_investigative" -> "crimson_investigative"; "motion-explainer", "motion_explainer" -> "motion-explainer"; else -> "documentary" }
+        val safeRenderMode = when (renderMode) { "crimson_investigative" -> "crimson_investigative"; "motion-explainer", "motion_explainer" -> "motion_explainer"; else -> "documentary" }
         isRendering = true
         renderProgress = 0
         uploadPercent = 0
@@ -330,7 +331,7 @@ fun MotionStudioApp(activity: MainActivity) {
                     zip.write(metaJson.toByteArray(Charsets.UTF_8))
                     zip.closeEntry()
                     if (subtitleTextForRender.isNotBlank()) {
-                        zip.putNextEntry(ZipEntry("subtitles.srt"))
+                        zip.putNextEntry(ZipEntry("script.txt"))
                         zip.write(subtitleTextForRender.toByteArray(Charsets.UTF_8))
                         zip.closeEntry()
                     } else {
@@ -448,7 +449,7 @@ fun MotionStudioApp(activity: MainActivity) {
 
     Box(Modifier.fillMaxSize()) {
     Scaffold(
-        containerColor = ForestBg,
+        containerColor = MaterialTheme.colorScheme.surface,
         topBar = {
             TopAppBar(
                 title = {
@@ -461,58 +462,30 @@ fun MotionStudioApp(activity: MainActivity) {
                             )
                         }
                         Column(Modifier.padding(start = 10.dp)) {
-                            Text("MotionStudio", fontWeight = FontWeight.Black, fontSize = 17.sp)
-                            Text("v${BuildConfig.VERSION_NAME} • ${selectedStyle.bnName}", color = MutedMint, fontSize = 10.sp)
+                            Text("MotionStudio", fontWeight = FontWeight.Bold, fontSize = 19.sp)
+                            Text("v${BuildConfig.VERSION_NAME}", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 10.sp)
                         }
                     }
                 },
                 actions = {
-                    Row(Modifier.padding(end = 5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Row(Modifier.clip(CircleShape).background(Color(0xFF1D2600)).border(1.dp, Color(0xFF5B7000), CircleShape).padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text("● ONLINE", color = NeonLime, fontSize = 9.sp, fontWeight = FontWeight.Black)
+                    if (tab == 0) {
+                        Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = CircleShape) {
+                            Text("ধাপ " + studioStep + "/২", Modifier.padding(horizontal = 10.dp, vertical = 6.dp), style = MaterialTheme.typography.labelSmall)
                         }
-                        Row(Modifier.background(ForestSurface, CircleShape).padding(3.dp)) {
-                            listOf("16:9", "9:16").forEach { value ->
-                                Text(value, Modifier.clip(CircleShape).background(if (ratio == value) NeonLime else Color.Transparent).clickable { ratio = value }.padding(horizontal = 7.dp, vertical = 5.dp),
-                                    color = if (ratio == value) Color(0xFF10150A) else MutedMint, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                            }
+                        IconButton(onClick = { selectedAudioUri = null; audioUri = null; audioName = ""; duration = 15.0; selectedSrtUri = null; selectedSrtName = ""; subtitleDraft = ""; selectedImageUris = emptyList(); studioStep = 1 }) {
+                            Icon(Icons.Rounded.Refresh, contentDescription = "Reset")
                         }
                     }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = ForestBg, titleContentColor = Color.White)
+                }                colors = TopAppBarDefaults.topAppBarColors(containerColor = ForestBg, titleContentColor = Color.White)
             )
         },
         bottomBar = {
-            Box(Modifier.fillMaxWidth().navigationBarsPadding().background(ForestBg).padding(horizontal = 20.dp, vertical = 9.dp), contentAlignment = Alignment.Center) {
-                Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(32.dp)).background(if (activity.darkTheme) Color(0xFF161816) else Color.White)
-                        .border(1.dp, ForestBorder, RoundedCornerShape(32.dp)).padding(5.dp),
-                    horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically
-                ) {
-                    val navItems = listOf(
-                        Triple("হোম", Icons.Rounded.Home, 0),
-                        Triple("লাইভ", Icons.Rounded.GraphicEq, 1),
-                        Triple("লাইব্রেরি", Icons.Rounded.VideoLibrary, 2),
-                        Triple("গাইড", Icons.Rounded.AutoAwesome, 3),
-                        Triple("সেটিংস", Icons.Rounded.Settings, 4)
-                    )
-                    navItems.forEach { (label, icon, index) ->
-                        val selected = tab == index
-                        Row(
-                            Modifier.weight(1f).clip(CircleShape)
-                                .background(if (selected) NeonLime else Color.Transparent)
-                                .clickable { tab = index; if (index == 2) galleryRefreshKey++ }
-                                .padding(vertical = 10.dp),
-                            horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(icon, contentDescription = label, tint = if (selected) ForestBg else MutedMint, modifier = Modifier.size(18.dp))
-                            if (index == 2 && libraryVideoCount > 0) Badge(containerColor = NeonLime, contentColor = ForestBg) { Text(libraryVideoCount.coerceAtMost(99).toString()) }
-                            if (selected) {
-                                Spacer(Modifier.width(5.dp))
-                                Text(label, color = ForestBg, fontSize = 10.sp, fontWeight = FontWeight.Black, maxLines = 1)
-                            }
-                        }
-                    }
+            NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
+                val navItems = listOf(Triple("স্টুডিও", Icons.Rounded.AutoAwesome, 0), Triple("চলমান", Icons.Rounded.GraphicEq, 1), Triple("লাইব্রেরি", Icons.Rounded.VideoLibrary, 2))
+                navItems.forEach { (label, icon, index) ->
+                    NavigationBarItem(selected = tab == index, onClick = { tab = index; if (index == 2) galleryRefreshKey++ },
+                        icon = { BadgedBox(badge = { if (index == 1 && isRendering) Badge { Text("●") }; if (index == 2 && libraryVideoCount > 0) Badge { Text(libraryVideoCount.coerceAtMost(99).toString()) } }) { Icon(icon, contentDescription = label) } },
+                        label = { Text(label) }, alwaysShowLabel = true)
                 }
             }
         }
@@ -564,7 +537,9 @@ fun MotionStudioApp(activity: MainActivity) {
                         recentRefreshKey = galleryRefreshKey,
                         autoStartRequested = autoStartRequested,
                         onAutoStartConsumed = { autoStartRequested = false },
-                        onWorkers = { workerProgress = it }
+                        onWorkers = { workerProgress = it },
+                        studioStep = studioStep,
+                        onStudioStepChange = { studioStep = it }
                     )
                     1 -> LiveRenderScreen(
                         isRendering, renderProgress, renderStageLabel,

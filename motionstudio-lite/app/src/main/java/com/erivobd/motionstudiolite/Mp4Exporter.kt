@@ -177,6 +177,7 @@ class Mp4Exporter(private val context: Context) {
         val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
         paint.shader = LinearGradient(0f, 0f, w.toFloat(), h.toFloat(), start, end, Shader.TileMode.CLAMP)
         canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), paint)
+        paint.shader = null
         val media = clip.optString("imageDataUrlOrPath", clip.optString("mediaUrl", ""))
         if (media.isNotBlank()) {
             val img = cache.getOrPut(index) {

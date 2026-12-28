@@ -145,7 +145,7 @@ fun HomeScreen(
    Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(26.dp),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surfaceContainer)){
     Row(Modifier.fillMaxWidth().clickable(enabled=!isRendering){onPickImages()}.padding(13.dp),verticalAlignment=Alignment.CenterVertically){
      Icon(Icons.Rounded.AddPhotoAlternate,null,tint=MaterialTheme.colorScheme.primary,modifier=Modifier.size(24.dp));Spacer(Modifier.width(10.dp));Column(Modifier.weight(1f)){Text("নিজস্ব ছবি (ঐচ্ছিক)",fontWeight=FontWeight.SemiBold);Text("খালি রাখলে স্টক + Cloudflare AI নেবে",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}
-     AssistChip(onClick={if(selectedImageCount==0)onPickImages() else onClearImages()},label={Text("\${selectedImageCount}টি")})
+     AssistChip(onClick={if(selectedImageCount==0)onPickImages() else onClearImages()},label={Text("${selectedImageCount}টি")})
     }
    }
    Spacer(Modifier.weight(1f))
@@ -156,7 +156,7 @@ fun HomeScreen(
    Text("সাইজ ও ভিডিওর ধরন বেছে নিন",style=MaterialTheme.typography.titleMedium,fontWeight=FontWeight.Bold)
    modes.forEach{(id,label,desc)->val chosen=mode==id;Card(Modifier.fillMaxWidth().height(82.dp).clickable(enabled=!isRendering){mode=id},shape=RoundedCornerShape(22.dp),colors=CardDefaults.cardColors(containerColor=if(chosen)MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer)){Row(Modifier.fillMaxSize().padding(horizontal=13.dp),verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)){Text(label,fontWeight=FontWeight.Bold,color=if(chosen)MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface);if(id=="crimson_investigative")AssistChip(onClick={},label={Text("নতুন")},enabled=false)};Text(desc,style=MaterialTheme.typography.bodySmall,color=if(chosen)MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha=.82f) else MaterialTheme.colorScheme.onSurfaceVariant,maxLines=2)};Icon(if(chosen)Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,null,tint=if(chosen)MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,modifier=Modifier.size(24.dp))}}}
    Spacer(Modifier.weight(1f))
-   Button(onClick={if(!isRendering){onStartAutoDirector(mode);setStep(1)}},enabled=selectedAudioName.isNotBlank()&&!isRendering,modifier=Modifier.fillMaxWidth().height(52.dp),shape=CircleShape){if(isRendering)CircularProgressIndicator(Modifier.size(18.dp),strokeWidth=2.dp) else Text("\${modes.first{it.first==mode}.second} ভিডিও তৈরি করুন",fontWeight=FontWeight.Bold)}
+   Button(onClick={if(!isRendering){onStartAutoDirector(mode);setStep(1)}},enabled=selectedAudioName.isNotBlank()&&!isRendering,modifier=Modifier.fillMaxWidth().height(52.dp),shape=CircleShape){if(isRendering)CircularProgressIndicator(Modifier.size(18.dp),strokeWidth=2.dp) else Text("${modes.first{it.first==mode}.second} ভিডিও তৈরি করুন",fontWeight=FontWeight.Bold)}
   }
  }
 }

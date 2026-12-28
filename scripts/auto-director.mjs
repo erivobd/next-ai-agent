@@ -29,7 +29,7 @@ const WAR_ASSET=/\b(?:zweiter\s+weltkrieg|wwii|world\s+war)\b/i;
 const WWII_VIDEO=/(?:world\s+war\s*(?:ii|2|two)|wwii|দ্বিতীয়\s+বিশ্বযুদ্ধ|দ্বিতীয়\s+বিশ্বযুদ্ধ)/i;
 function metadataQc(candidate){
  const title=String(candidate.title||''),tags=Array.isArray(candidate.tags)?candidate.tags.join(' '):String(candidate.tags||''),descriptor=[title,candidate.description||'',candidate.alt_description||'',candidate.url||'',tags].join(' ');
- const explicitBio=/\b(?:biology|medical|hospital|doctor|blood|dna|microscope|petri|pipette|beaker|flask|chemistry|smiling|smile|happy|laughing|coffee|cafe|portrait|selfie|flower|nature)\b/i.test(String(candidate.sceneTranscript||'')+' '+String(candidate.stockQuery||''));
+ const explicitBio=/(?:\b(?:biology|medical|hospital|doctor|blood|dna|microscope|petri|pipette|beaker|flask|chemistry|smiling|smile|happy|laughing|coffee|cafe|portrait|selfie|flower|nature)\b|জীববিজ্ঞান|চিকিৎসা|হাসপাতাল|ডাক্তার|রক্ত|ডিএনএ|মাইক্রোস্কোপ|অণুবীক্ষণ|পেট্রি|পিপেট|কফি|ক্যাফে|প্রতিকৃতি|সেলফি|ফুল|প্রকৃতি|হাসি|খুশি)/i.test(String(candidate.sceneTranscript||'')+' '+String(candidate.stockQuery||''));
  const negativeStock=/\b(?:microscope|petri|pipette|beaker|flask|chemistry|biology|medical|hospital|doctor|blood|dna|smiling|smile|happy|laughing|coffee|cafe|portrait|selfie|flower|nature|abstract\s+particles|matrix|binary)\b/i;
  if((!explicitBio&&negativeStock.test(descriptor))||BLOCKED_MEDIA.test(title)||BLOCKED_MEDIA.test(tags)||PANORAMA_ASSET.test(descriptor)||(WAR_ASSET.test(descriptor)&&!WWII_VIDEO.test(currentVideoContext))||/\.svg(?:$|\?)/i.test(candidate.url||''))return false;
  const width=Number(candidate.width||0),height=Number(candidate.height||0),ratio=width/Math.max(1,height);

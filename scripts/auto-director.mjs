@@ -523,9 +523,10 @@ const prompt='Create a high-retention crimson investigative documentary edit pla
 async function renderCrimsonMode({scenes,transcript,dur,aspectRatio,images}){
  currentVideoContext=String(transcript.transcript||scenes.map(s=>s.transcript).join(' '));
  const plan=await planCrimsonScenes(scenes,images);
- const footageScenes=plan.filter(s=>s.layout==='footage');
+ const plannedEntries=normalizePlannedEntries(plan,'Crimson scene planner');
+ const footageScenes=plannedEntries.filter(s=>s.layout==='footage');
  const candidates=[],seenAssets=new Set(),videoPreference=new Map();
-  for(const scene of footageScenes.entries().map(x=>x[1])){
+  for(const scene of footageScenes){
    const wantVideo=scene.mediaPreference==='stock_video';videoPreference.set(scene.id,wantVideo);
    if(!wantVideo){log('Crimson media route',scene.id,'ai_image: skip stock libraries');continue;}
    const query=stockQuery(scene.stockQuery||scene.stockVideoQuery,scene),all=[];
@@ -542,7 +543,7 @@ async function renderCrimsonMode({scenes,transcript,dur,aspectRatio,images}){
  const missing=footageScenes.filter(scene=>scene.mediaPreference==='ai_image'||!downloaded.some(item=>item.sceneId===scene.id&&approved.has(item.id)));
  if(missing.length){const generated=await generateCloudflareSceneImages(missing,'crimson_investigative',aspectRatio);for(const item of generated){downloaded.push(item);approved.add(item.id);}}else logCloudflareStats();
  const used=new Set(),output=[];
- for(const scene of plan){
+ for(const scene of plannedEntries){
   if(scene.layout!=='footage'){output.push(scene);continue;}
   const sceneCandidates=downloaded.filter(item=>item.sceneId===scene.id&&approved.has(item.id)&&!used.has(item.candidate.url||item.candidate.localPath));
   const selected=sceneCandidates.find(item=>item.candidate.kind===(videoPreference.get(scene.id)?'video':'image'))||sceneCandidates[0];

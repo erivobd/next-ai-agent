@@ -2,13 +2,13 @@ import React from 'react';
 import { AbsoluteFill, Easing, Img, OffthreadVideo, interpolate, spring, staticFile, useCurrentFrame, useVideoConfig } from 'remotion';
 
 type Data = Record<string, unknown>;
-type Props = { templateId: string; data: Data; mediaSrc?: string; mediaType?: 'video'|'image' };
+type Props = { templateId: string; data: Data; mediaSrc?: string; mediaType?: 'video'|'image'; mediaStartFrom?: number };
 const txt = (v: unknown, fallback = '') => String(v ?? fallback).replace(/\uFFFD/g, '').trim();
 const arr = (v: unknown, fallback: string[]) => Array.isArray(v) ? v.map(x => txt(x)).filter(Boolean) : fallback;
 const Grid: React.FC = () => <AbsoluteFill style={{ opacity: .28, pointerEvents: 'none', backgroundImage: 'linear-gradient(rgba(220,38,38,.2) 1px,transparent 1px),linear-gradient(90deg,rgba(220,38,38,.2) 1px,transparent 1px)', backgroundSize: '5% 5%', transform: 'perspective(720px) rotateX(58deg) scale(1.65)', transformOrigin: 'center 75%', maskImage: 'linear-gradient(to bottom,transparent,black 45%)' }} />;
 const Glass: React.FC<{children:React.ReactNode;style?:React.CSSProperties}> = ({children,style}) => <div style={{position:'relative',width:'100%',border:'1px solid rgba(255,90,90,.48)',borderRadius:28,background:'linear-gradient(145deg,rgba(46,15,18,.94),rgba(13,8,12,.96))',boxShadow:'0 28px 90px rgba(0,0,0,.58),inset 0 1px 0 rgba(255,255,255,.1),0 0 38px rgba(220,38,38,.12)',backdropFilter:'blur(22px)',padding:'5.5% 6%',overflow:'hidden',...style}}>{children}</div>;
 
-export const CrimsonInvestigativeScene: React.FC<Props> = ({templateId,data,mediaSrc,mediaType}) => {
+export const CrimsonInvestigativeScene: React.FC<Props> = ({templateId,data,mediaSrc,mediaType,mediaStartFrom=0}) => {
  const frame=useCurrentFrame(),{fps,width,height}=useVideoConfig(),portrait=height>width,unit=Math.min(width,height);
  const titleSize=unit*.073,bodySize=unit*.038,pad=portrait?'8%':'7%';
  const enter=spring({frame,fps,config:{damping:17,stiffness:115,mass:.72}});
@@ -28,7 +28,7 @@ export const CrimsonInvestigativeScene: React.FC<Props> = ({templateId,data,medi
  if(templateId==='crimson-footage-hook'){
   const zoom=1.02+.07*interpolate(frame,[0,fps*5],[0,1],{extrapolateRight:'clamp',easing:Easing.bezier(.22,1,.36,1)});
   return <AbsoluteFill style={{background:'#100607'}}>
-   {mediaSrc&&mediaType==='video'?<OffthreadVideo src={staticFile(mediaSrc)} muted style={{width:'100%',height:'100%',objectFit:'cover',transform:'scale('+zoom+')'}}/>:mediaSrc?<Img src={staticFile(mediaSrc)} style={{width:'100%',height:'100%',objectFit:'cover',transform:'scale('+zoom+')'}}/>:<AbsoluteFill style={{background:'linear-gradient(135deg,#341015,#080608)'}}/>}
+   {mediaSrc&&mediaType==='video'?<OffthreadVideo src={staticFile(mediaSrc)} startFrom={mediaStartFrom} muted style={{width:'100%',height:'100%',objectFit:'cover',transform:'scale('+zoom+')'}}/>:mediaSrc?<Img src={staticFile(mediaSrc)} style={{width:'100%',height:'100%',objectFit:'cover',transform:'scale('+zoom+')'}}/>:<AbsoluteFill style={{background:'linear-gradient(135deg,#341015,#080608)'}}/>}
    <AbsoluteFill style={{background:'rgba(10,4,4,.72)'}}/><AbsoluteFill style={{background:'linear-gradient(180deg,rgba(0,0,0,.12),rgba(8,0,0,.15) 35%,rgba(0,0,0,.72))'}}/>
    <div style={{position:'absolute',left:pad,right:pad,bottom:portrait?'15%':'12%',color:'white',fontSize:titleSize,lineHeight:1.16,fontWeight:950,textShadow:'0 5px 26px #000',display:'flex',flexWrap:'wrap',alignItems:'center',gap:'.16em'}}>
     {parts.map((word,i)=><span key={i}>{word}</span>)}

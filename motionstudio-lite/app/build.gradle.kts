@@ -1,3 +1,5 @@
+import java.util.Base64
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -9,11 +11,37 @@ android {
         applicationId = "com.erivobd.motionstudiolite"
         minSdk = 29
         targetSdk = 34
-        versionCode = 2
-        versionName = "2.0.1"
+        versionCode = 3
+        versionName = "2.1.0"
+    }
+    signingConfigs {
+        create("release") {
+            val configuredPath = System.getenv("KEYSTORE_PATH")
+            val encodedStore = System.getenv("ANDROID_KEYSTORE_BASE64")
+            val storeFilePath = when {
+                !configuredPath.isNullOrBlank() -> configuredPath
+                !encodedStore.isNullOrBlank() -> {
+                    val decoded = File(System.getProperty("java.io.tmpdir"), "motionstudio-lite-release.keystore")
+                    decoded.writeBytes(Base64.getDecoder().decode(encodedStore))
+                    decoded.absolutePath
+                }
+                else -> null
+            }
+            if (storeFilePath != null) {
+                storeFile = file(storeFilePath)
+                storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("ANDROID_KEY_ALIAS")
+                keyPassword = System.getenv("ANDROID_KEY_PASSWORD")
+            }
+        }
     }
     buildTypes {
-        release { isMinifyEnabled = false }
+        release {
+            isMinifyEnabled = false
+            val hasSigning = !System.getenv("KEYSTORE_PATH").isNullOrBlank() ||
+                !System.getenv("ANDROID_KEYSTORE_BASE64").isNullOrBlank()
+            if (hasSigning) signingConfig = signingConfigs.getByName("release")
+        }
         debug { isMinifyEnabled = false }
     }
     compileOptions {

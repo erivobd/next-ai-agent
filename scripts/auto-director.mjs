@@ -524,7 +524,7 @@ async function renderCrimsonMode({scenes,transcript,dur,aspectRatio,images}){
  await fs.writeFile(path.join(root,'meta.json'),JSON.stringify(meta,null,2)+'\n','utf8');
  const sv=output.filter(x=>x.kind==='video').length,sp=output.filter(x=>x.kind==='image'&&x.credit!=='AI-generated scene visual').length,ai=output.filter(x=>x.credit==='AI-generated scene visual').length;
  log('[media-summary] total_scenes='+output.length+' stock_videos='+sv+' stock_photos='+sp+' cf_ai_images='+ai+' ui_cards='+(output.length-footageScenes.length));
- log('Crimson investigative render plan:' log('Crimson investigative render plan:',output.length,'scenes; footage:',footageScenes.length,'cards:',output.length-footageScenes.length,'unique approved assets:',used.size);
+ log('Crimson investigative render plan:',output.length,'scenes; footage:',footageScenes.length,'cards:',output.length-footageScenes.length,'unique approved assets:',used.size);
 }
 
 async function main(){
@@ -674,7 +674,7 @@ const prompt='You are a strict documentary footage editor. The ENTIRE VIDEO TRAN
  const archival=output.filter(s=>s.media&&s.credit).length,graphics=output.filter(s=>!s.media).length;
  const sv=output.filter(x=>x.kind==='video').length,sp=output.filter(x=>x.kind==='image'&&x.credit!=='AI-generated scene visual').length,ai=output.filter(x=>x.credit==='AI-generated scene visual').length;
  log('[media-summary] total_scenes='+output.length+' stock_videos='+sv+' stock_photos='+sp+' cf_ai_images='+ai+' ui_cards=0');
- log('Documentary footage complete:' log('Documentary footage complete:',archival,'archive/user visuals; motion-graphics cards: 0; scenes:',output.length);
+ log('Documentary footage complete:',archival,'archive/user visuals; motion-graphics cards: 0; scenes:',output.length);
  log('Generated loom.txt + meta.json.');
 }
 main().catch(e=>{console.error('[auto-director] fatal:',e.stack||e.message);process.exitCode=1;});

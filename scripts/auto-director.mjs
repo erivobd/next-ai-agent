@@ -155,8 +155,9 @@ function parseSrt(raw,dur){
 }
 
 function scenesFromSrt(cues,dur){
- const source=(cues||[]).filter(c=>Number.isFinite(c.start)&&Number.isFinite(c.end)&&c.start>=0&&c.end>c.start&&c.end<=dur+0.001);
+ const input=Array.isArray(cues)?cues:[],source=input.filter(c=>Number.isFinite(c.start)&&Number.isFinite(c.end)&&c.start>=0&&c.end>c.start&&c.end<=dur+0.001);
  if(!source.length)throw Error('SRT has no valid cues');
+ if(source.length!==input.length)throw Error('SRT contains invalid/out-of-audio cues; refusing to drop cues and desynchronize the storyboard');
  const scenes=[];
  source.forEach((cue,i)=>{
   const start=Number(cue.start.toFixed(3)),end=Number(cue.end.toFixed(3));

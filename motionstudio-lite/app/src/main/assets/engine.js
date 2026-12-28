@@ -62,7 +62,7 @@
   async function fetchImage(url, keyId) {
     const r = await checked(keyId, url, "GET", {});
     if (!r.isBase64) throw new Error("Image response was not binary");
-    return "data:image/png;base64," + r.body;
+    return "data:" + (r.mimeType || "image/png") + ";base64," + r.body;
   }
 
   async function searchPixabay(q, kind) {

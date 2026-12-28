@@ -136,6 +136,27 @@ function parseSrt(raw,dur){
  return {words,transcript,source:'SRT',cues};
 }
 
+function scenesFromSrt(cues,dur){
+ const source=(cues||[]).filter(cue=>Number.isFinite(cue.start)&&Number.isFinite(cue.end)&&cue.end>cue.start);
+ if(!source.length)throw new Error('SRT scene planner received no valid cues');
+ const scenes=[];
+ source.forEach((cue,cueIndex)=>{
+  const start=cueIndex===0?0:Number(cue.start);
+  const end=cueIndex===source.length-1?dur:Number(cue.end);
+  if(!(end>start))throw new Error('SRT cue '+(cueIndex+1)+' has invalid adjusted scene range '+start+'..'+end);
+  const text=cue.lines.join(' ').replace(/\\s+/g,' ').trim();
+  if(!text)throw new Error('SRT cue '+(cueIndex+1)+' has no narration text');
+  const splitAt=start+Math.round((end-start)*500)/1000;
+  const parts=end-start>8.5?[{start,end:splitAt},{start:splitAt,end}]:[{start,end}];
+  for(const part of parts){
+   scenes.push({id:'S'+String(scenes.length+1).padStart(2,'0'),start:Number(part.start.toFixed(3)),end:Number(part.end.toFixed(3)),transcript:text,srtCueIndex:cueIndex+1});
+  }
+ });
+ if(Math.abs(scenes[0].start)>0.0005||Math.abs(scenes.at(-1).end-dur)>0.001)throw new Error('SRT scene boundaries do not cover 0.000s to audio duration');
+ log('SRT-locked scene plan:',source.length,'cues ->',scenes.length,'scenes; first=',scenes[0].start.toFixed(3),'last=',scenes.at(-1).end.toFixed(3));
+ return scenes;
+}
+
 function parseScript(raw,dur){
  const text=String(raw||'').replace(/^\uFEFF/,'').replace(/\uFFFD/g,'').replace(/\r\n?/g,'\n').replace(/\s+/g,' ').trim();
  if(!text)throw new Error('script.txt is empty');
@@ -242,9 +263,21 @@ function offlinePlan(scenes,images){return scenes.map((s,i)=>{
  if(template==='globe-map'&&locations.length<2)template='newspaper-highlight';
  const data=defaultData(template,s,i);
  if(template==='globe-map'){data.from=locations[0];data.to=locations[1];}
- return {...s,headline:makeHeadline(s.transcript,i),kicker:'তথ্যচিত্র',tone:tones[i%3],template,queries:[],userImage:null,data};
+ return {...s,headline:makeHeadline(s.transcript),kicker:'তথ্যচিত্র',tone:tones[i%3],template,queries:[],userImage:null,data};
 });}
-function makeHeadline(){return '';}
+function makeHeadline(transcript){
+ const words=String(transcript||'').replace(/\\uFFFD/g,'').match(/[\\u0980-\\u09FF]+/gu)||[];
+ for(const count of [4,3,2]){
+  if(words.length<count)continue;
+  const candidate=words.slice(0,count).join(' ');
+  if(validBengaliHeadline(candidate,2,4))return candidate;
+ }
+ return words.slice(0,Math.min(3,words.length)).join(' ')||'মূল ঘটনা';
+}
+function fallbackImagePrompt(scene,globalTopic=''){
+ const narration=String(scene?.transcript||'').replace(/\\s+/g,' ').trim().slice(0,900);
+ return 'Create a realistic, cinematic documentary visual for this exact spoken narration: '+narration+'. Overall story context: '+String(globalTopic||currentVideoContext||'').slice(0,500)+'. Depict only locations, objects and events grounded in this narration. No text, labels, logos or watermarks.';
+}
 
 const EXPLAINER_TEMPLATES=['explainer-hero','explainer-checklist','explainer-comparison-bars','explainer-hub-spoke','explainer-layers','explainer-gauge','explainer-reviews','explainer-versus','explainer-reject','explainer-trophy'];
 function explainerHeadline(value, transcript){const h=String(value||'').replace(/\uFFFD/g,'').replace(/\s+/g,' ').trim();return validBengaliHeadline(h,2,4)?h:'';}
@@ -309,12 +342,13 @@ async function planExplainerScenes(scenes){
    if(template==='explainer-trophy'&&!hasOutcomeContext)template='explainer-hero';
    if(template===previous)template=EXPLAINER_TEMPLATES.find(t=>t!==previous)||'explainer-hero';
    previous=template;
-   const headline=explainerHeadline(row.headline,scene.transcript);
+   const headline=explainerHeadline(row.headline,scene.transcript)||makeHeadline(scene.transcript);
+   const aiImagePrompt=String(row.aiImagePrompt||row.imagePrompt||'').trim()||fallbackImagePrompt(scene,answer?.globalTopic||'');
    const cardSource=row.cardData&&typeof row.cardData==='object'?row.cardData:row.data;
    const data=safeSceneData(cardSource&&typeof cardSource==='object'?cardSource:{},scene.transcript);
    const sub=safeSceneData(String(row.sub||''),scene.transcript)||scene.transcript.slice(0,130);
    const kicker=safeSceneData(String(row.kicker||''),scene.transcript)||headline;
-   return {...scene,template,headline,kicker,subtitle:sub,queries:[],userImage:null,cardData:data,data:{...data,headline,sub,kicker},transition:index%2?'whip-zoom':'glitch-bar',sfx:index%2?'pop':'whoosh'};
+   return {...scene,template,headline,aiImagePrompt,imagePrompt:aiImagePrompt,kicker,subtitle:sub,queries:[],userImage:null,cardData:data,data:{...data,headline,sub,kicker},transition:index%2?'whip-zoom':'glitch-bar',sfx:index%2?'pop':'whoosh'};
   });
  }catch(error){
   log('Motion explainer AI planning fallback:',error.message);
@@ -322,9 +356,10 @@ async function planExplainerScenes(scenes){
   return scenes.map((scene,index)=>{
    const template=offlineExplainerTemplate(scene.transcript,index,previous);
    previous=template;
-   const headline='';
+   const headline=makeHeadline(scene.transcript);
+   const aiImagePrompt=fallbackImagePrompt(scene,globalTranscript);
    const data=offlineExplainerData(scene.transcript,headline,template);
-   return {...scene,template,headline,kicker:headline,subtitle:scene.transcript,queries:[],userImage:null,cardData:data,data,transition:index%2?'whip-zoom':'glitch-bar',sfx:index%2?'pop':'whoosh'};
+   return {...scene,template,headline,aiImagePrompt,imagePrompt:aiImagePrompt,kicker:headline,subtitle:scene.transcript,queries:[],userImage:null,cardData:data,data,transition:index%2?'whip-zoom':'glitch-bar',sfx:index%2?'pop':'whoosh'};
   });
  }
 }
@@ -420,11 +455,12 @@ const prompt='Create a high-retention crimson investigative edit plan. The ENTIR
   const layout=footage?'footage':'card';
   if(layout===previousLayout)throw new Error('Crimson layout alternation invariant failed at '+scene.id);
   previousLayout=layout;
-  const headline=crimsonHook(row.headline);
+  const headline=crimsonHook(row.headline)||makeHeadline(scene.transcript);
+  const sceneImagePrompt=String(row.aiImagePrompt||row.imagePrompt||'').trim()||fallbackImagePrompt(scene,videoContext);
   const phrases=crimsonPhrases(scene.transcript);
   if(footage){
    const archiveQuery=sanitizeArchiveQuery(row.archiveQuery||'');
-   const imagePrompt=String(row.aiImagePrompt||row.imagePrompt||'').trim();
+   const imagePrompt=sceneImagePrompt;
    const queries=archiveQuery?[archiveQuery]:[];
    const userImage=images.includes(row.userImage)?row.userImage:(images.length?images[Math.floor(index/2)%images.length]:null);
    return {...scene,layout,template:'crimson-footage-hook',headline,title:headline,archiveQuery,imagePrompt,aiImagePrompt:imagePrompt,videoContext,queries,userImage,data:{headline},transition:index%2?'whip-zoom':'glitch-bar',sfx:'pop'};
@@ -453,7 +489,7 @@ const prompt='Create a high-retention crimson investigative edit plan. The ENTIR
   if(template==='crimson-newspaper-clipping')data.body=phrases.slice(1,4).join(' • ');
   if(template==='crimson-chapter-card')data.chapterNumber=['১','২','৩','৪','৫','৬','৭','৮','৯','১০'][Math.floor(index/2)%10];
   if(template==='crimson-alert-popup')data.cta='বিস্তারিত দেখুন';
-  return {...scene,layout,template,headline,title:data.title,queries:[],userImage:null,cardData:data,data,transition:index%2?'whip-zoom':'glitch-bar',sfx:CRIMSON_SFX[template]||'pop'};
+  return {...scene,layout,template,headline,title:data.title||headline,aiImagePrompt:sceneImagePrompt,imagePrompt:sceneImagePrompt,queries:[],userImage:null,cardData:data,data,transition:index%2?'whip-zoom':'glitch-bar',sfx:CRIMSON_SFX[template]||'pop'};
  });
 }
 async function renderCrimsonMode({scenes,transcript,dur,aspectRatio,images}){
@@ -547,8 +583,11 @@ async function main(){
  const renderMode=['documentary','motion-explainer','crimson_investigative'].includes(candidateMode)?candidateMode:'documentary';
  const aspectRatio=String(process.env.ASPECT_RATIO||zipMeta.aspectRatio||'16:9')==='9:16'?'9:16':'16:9';
  log('Selected render mode:',renderMode,'aspect:',aspectRatio,'ZIP metadata mode:',zipMode||'unset');
- const crimsonWords=transcript.source==='SRT'&&transcript.cues?crimsonWordsFromSrt(transcript.cues):transcript.words;
- const scenes=renderMode==='motion-explainer'?sceneGroups(transcript.words,dur,3.5,5.5):renderMode==='crimson_investigative'?sceneGroups(crimsonWords,dur,3,5,true):sceneGroups(transcript.words,dur,3.5,5.5);
+ const scenes=transcript.source==='SRT'&&Array.isArray(transcript.cues)
+  ?scenesFromSrt(transcript.cues,dur)
+  :renderMode==='motion-explainer'?sceneGroups(transcript.words,dur,3.5,5.5)
+  :renderMode==='crimson_investigative'?sceneGroups(transcript.words,dur,3,5,true)
+  :sceneGroups(transcript.words,dur,3.5,5.5);
  const images=walk(root).filter(f=>/\.(png|jpe?g|webp)$/i.test(f)&&!f.includes(path.sep+'.qc'+path.sep)).map(f=>path.relative(root,f));
  log('Words:',transcript.words.length,'scenes:',scenes.length,'user images:',images.length,'first scene:',scenes[0]?.start,'final scene end:',scenes.at(-1)?.end);
 
@@ -585,6 +624,8 @@ const prompt='You are a strict documentary footage editor. The ENTIRE VIDEO TRAN
    const r=rows.find(x=>x.id===s.id)||rows[i]||{};
    const headline=String(r.headline||'').replace(/\uFFFD/g,'').replace(/\s+/g,' ').trim();
    const validHeadline=validBengaliHeadline(headline,2,4);
+   const finalHeadline=validHeadline?headline:makeHeadline(s.transcript);
+   const imagePrompt=String(r.aiImagePrompt||r.imagePrompt||'').trim()||fallbackImagePrompt(s,answer?.globalTopic||'');
    let template='documentary-footage';
    const evidenceDigits=s.transcript.replace(/[০-৯]/g,d=>'০১২৩৪৫৬৭৮৯'.indexOf(d)).replace(/[,٬]/g,'');
    const modelQueries=(Array.isArray(r.queries)?r.queries:[r.query]).filter(q=>typeof q==='string'&&q.trim()&&/[A-Za-z]/.test(q)&&!/[\u0980-\u09FF]/.test(q)&&((q.match(/\d+/g)||[]).every(n=>evidenceDigits.includes(n)))).map(q=>q.trim());
@@ -597,7 +638,7 @@ const prompt='You are a strict documentary footage editor. The ENTIRE VIDEO TRAN
    const subtitle=safeSceneData(subtitleCandidate,s.transcript)||s.transcript;
    const kickerCandidate=String(r.kicker||'').replace(/[A-Za-z][A-Za-z0-9 .'-]*/g,' ').trim();
    const kicker=safeSceneData(kickerCandidate,s.transcript)||'তথ্যচিত্র';
-   return{...s,headline:validHeadline?headline:'',archiveQuery,imagePrompt:String(r.aiImagePrompt||r.imagePrompt||'').trim(),aiImagePrompt:String(r.aiImagePrompt||r.imagePrompt||'').trim(),videoContext,transition:i%2?'whip-zoom':'glitch-bar',sfx:i%2?'whoosh':'click',subtitle:/[\u0980-\u09FF]/.test(subtitle)?subtitle:s.transcript,kicker:/[\u0980-\u09FF]/.test(kicker)?kicker:'তথ্যচিত্র',tone:'white',template,queries:queries.map(q=>q.split(/\s+/).slice(0,3).join(' ')).filter(q=>q.split(/\s+/).length>=2),userImage:images.includes(r.userImage)?r.userImage:null,data};
+      return{...s,headline:finalHeadline,archiveQuery,imagePrompt,aiImagePrompt:imagePrompt,videoContext,transition:i%2?'whip-zoom':'glitch-bar',sfx:i%2?'whoosh':'click',subtitle:/[\\u0980-\\u09FF]/.test(subtitle)?subtitle:s.transcript,kicker:/[\\u0980-\\u09FF]/.test(kicker)?kicker:'তথ্যচিত্র',tone:'white',template,queries:queries.map(q=>q.split(/\\s+/).slice(0,3).join(' ')).filter(q=>q.split(/\\s+/).length>=2),userImage:images.includes(r.userImage)?r.userImage:null,data:{...data,headline:finalHeadline}};
   });
  }catch(e){log('Text director offline fallback:',e.message);plan=offlinePlan(scenes,images).map((s,i)=>({...s,template:'documentary-footage',userImage:images[i%Math.max(1,images.length)]||null,data:{headline:s.headline}}));}
 

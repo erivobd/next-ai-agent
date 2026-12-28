@@ -43,7 +43,7 @@ function metadataQc(candidate){
  return (candidate.kind==='image'||candidate.kind==='video')&&/^https:\/\//i.test(candidate.url||'');
 }
 function stockQuery(v,s){const words=String(v||'').replace(/[^A-Za-z0-9 -]/g,' ').trim().split(/\s+/).filter(Boolean),vague=new Set(['virus','science','nuclear','technology','tech','biology','medical','laboratory','lab']);if(words.length>=2&&!words.some(w=>vague.has(w.toLowerCase())))return words.slice(0,4).join(' ');const t=String(s?.transcript||'').toLowerCase();return /cyber|হ্যাক|কম্পিউটার|কোড/.test(t)?'dark hacker typing':/server|সার্ভার|ডেটা সেন্টার/.test(t)?'server room corridor':/radar|রাডার/.test(t)?'military radar screen':/city|শহর/.test(t)?'city skyline aerial':'control room monitors';}
-function resolveMediaPreference(value,scene){const t=String(scene?.transcript||'').toLowerCase(),specific=/(?:natanz|iran|centrifuge|uranium|nuclear|cyber[ -]?weapon|historical event|ancient|battle|war|পারমাণবিক|ইউরেনিয়াম|সেন্ট্রিফিউজ|ঐতিহাসিক|যুদ্ধ)/i.test(t);if(specific)return 'ai_image';if(value==='stock_video'||value==='ai_image')return value;return /(?:hacker|typing|keyboard|server room|data center|usb|computer|pc|control room|monitor|radar|city skyline|coding|code|screen|সার্ভার|কম্পিউটার|কিবোর্ড|ইউএসবি|মনিটর|রাডার|নিয়ন্ত্রণকক্ষ|শহরের আকাশ)/i.test(t)?'stock_video':'ai_image';}
+function resolveMediaPreference(value,scene){const t=String(scene?.transcript||'').toLowerCase(),specific=/(?:natanz|iran|centrifuge|uranium|nuclear|cyber[ -]?weapon|historical event|ancient|battle|war|পারমাণবিক|ইউরেনিয়াম|সেন্ট্রিফিউজ|ঐতিহাসিক|যুদ্ধ)/i.test(t);if(specific)return 'ai_image';if(value==='stock_video'||value==='stock_photo'||value==='ai_image')return value;return /(?:hacker|typing|keyboard|server room|data center|usb|computer|pc|control room|monitor|radar|city skyline|coding|code|screen|সার্ভার|কম্পিউটার|কিবোর্ড|ইউএসবি|মনিটর|রাডার|নিয়ন্ত্রণকক্ষ|শহরের আকাশ)/i.test(t)?'stock_video':'ai_image';}
 async function stockJson(url,label){const r=await fetch(url,{headers:{'User-Agent':UA},signal:AbortSignal.timeout(18000)});if(!r.ok)throw Error(label+' HTTP '+r.status);return r.json();}
 async function pixabayVideos(q){const k=String(process.env.PIXABAY_API_KEY||'').trim();if(!k)return[];const j=await stockJson('https://pixabay.com/api/videos/?key='+encodeURIComponent(k)+'&q='+encodeURIComponent(q)+'&safesearch=true&per_page=8','Pixabay Videos');return(j.hits||[]).map(h=>{const v=['large','medium'].map(n=>h.videos?.[n]).filter(x=>x?.url&&x.width>=720&&x.height>=405).sort((a,b)=>b.width*b.height-a.width*a.height)[0];return v?{source:'pixabay-video',kind:'video',title:h.tags||q,url:v.url,width:v.width,height:v.height,credit:'Pixabay'}:null;}).filter(Boolean);}
 async function coverrVideos(q){const k=String(process.env.COVERR_API_KEY||'').trim();if(!k)return[];const j=await stockJson('https://api.coverr.co/videos?query='+encodeURIComponent(q)+'&api_key='+encodeURIComponent(k),'Coverr');return(j.videos||[]).map(v=>{const u=v.urls?.mp4||v.video_url||v.url;return typeof u==='string'?{source:'coverr-video',kind:'video',title:v.title||q,url:u,width:Number(v.width||1920),height:Number(v.height||1080),credit:'Coverr'}:null;}).filter(Boolean);}
@@ -545,13 +545,13 @@ async function renderCrimsonMode({scenes,transcript,dur,aspectRatio,images}){
  const footageScenes=plannedEntries.filter(s=>s.layout==='footage');
  const candidates=[],seenAssets=new Set(),videoPreference=new Map();
   for(const scene of footageScenes){
-   const wantVideo=scene.mediaPreference==='stock_video';videoPreference.set(scene.id,wantVideo);
-   if(!wantVideo){log('Crimson media route',scene.id,'ai_image: skip stock libraries');continue;}
+   const wantVideo=scene.mediaPreference==='stock_video',wantStock=wantVideo||scene.mediaPreference==='stock_photo';videoPreference.set(scene.id,wantVideo);
+   if(!wantStock){log('Crimson media route',scene.id,'ai_image: skip stock libraries');continue;}
    const query=stockQuery(scene.stockQuery||scene.stockVideoQuery,scene),all=[];
-   try{all.push(...await stockMedia(query,true,scene.transcript));}catch(e){log('Stock video lookup',scene.id,e.message);}
-   for(const q of scene.queries.slice(0,1)){try{const archive=await collectPublicDomainMedia(q,5,currentVideoContext);all.push(...archive.filter(x=>x.kind==='video'));}catch(e){log('Archive video lookup',scene.id,e.message);}}
+   try{all.push(...await stockMedia(query,wantVideo,scene.transcript));}catch(e){log('Stock '+(wantVideo?'video':'photo')+' lookup',scene.id,e.message);}
+   for(const q of scene.queries.slice(0,1)){try{const archive=await collectPublicDomainMedia(q,5,currentVideoContext);all.push(...archive.filter(x=>x.kind===(wantVideo?'video':'image')));}catch(e){log('Archive media lookup',scene.id,e.message);}}
    const unique=[...new Map(all.map(x=>[x.url,x])).values()].map(c=>({...c,sceneTranscript:scene.transcript,stockQuery:query})).filter(metadataQc);
-   for(const c of unique){if(!c.url||seenAssets.has(c.url))continue;seenAssets.add(c.url);const ext='.mp4';candidates.push({id:scene.id+'-'+c.source+'-'+candidates.length,sceneId:scene.id,expectedVisualDescription:scene.imagePrompt,candidate:c,file:path.join(root,'.qc','crimson-'+scene.id+'-'+candidates.length+ext)});}
+   for(const c of unique){if(!c.url||seenAssets.has(c.url))continue;seenAssets.add(c.url);const ext=c.kind==='video'?'.mp4':'.jpg';candidates.push({id:scene.id+'-'+c.source+'-'+candidates.length,sceneId:scene.id,expectedVisualDescription:scene.imagePrompt,candidate:c,file:path.join(root,'.qc','crimson-'+scene.id+'-'+candidates.length+ext)});}
 
    if(scene.userImage){const local=path.resolve(root,scene.userImage);if(local.startsWith(root+path.sep)&&fsSync.existsSync(local)&&!seenAssets.has(local)){seenAssets.add(local);const probe=JSON.parse(run('ffprobe',['-v','error','-select_streams','v:0','-show_entries','stream=width,height','-of','json',local])),v=probe.streams?.[0]||{},candidate={source:'user',kind:'image',title:'User supplied image',url:'https://user-upload.invalid/'+path.basename(local),width:Number(v.width||0),height:Number(v.height||0),localPath:local,credit:'User supplied image'};if(metadataQc(candidate))candidates.push({id:scene.id+'-USER',sceneId:scene.id,candidate,file:path.join(root,'.qc','crimson-'+scene.id+'-USER'+(path.extname(local)||'.jpg'))});}}}
   const downloaded=[];
@@ -693,13 +693,13 @@ const prompt='You are a cinematic documentary storyboard and media-routing direc
  const plannedEntries=normalizePlannedEntries(plan,'Documentary scene planner');
  const targetMediaScenes=plannedEntries.length,candidates=[],seen=new Set(),videoPreference=new Map();
   for(const s of plannedEntries){
-   videoPreference.set(s.id,s.mediaPreference==='stock_video');
-   if(s.mediaPreference!=='stock_video'){log('Media route',s.id,'ai_image: skip stock libraries');continue;}
+   const wantVideo=s.mediaPreference==='stock_video',wantStock=wantVideo||s.mediaPreference==='stock_photo';videoPreference.set(s.id,wantVideo);
+   if(!wantStock){log('Media route',s.id,'ai_image: skip stock libraries');continue;}
    const query=stockQuery(s.stockQuery||s.stockVideoQuery,s),all=[];
-   try{all.push(...await stockMedia(query,true,s.transcript));}catch(e){log('Stock video lookup',s.id,e.message);}
-   for(const q of s.queries.slice(0,1)){try{const archive=await collectPublicDomainMedia(q,5,currentVideoContext);all.push(...archive.filter(x=>x.kind==='video'));}catch(e){log('Archive video lookup',s.id,e.message);}}
+   try{all.push(...await stockMedia(query,wantVideo,s.transcript));}catch(e){log('Stock '+(wantVideo?'video':'photo')+' lookup',s.id,e.message);}
+   for(const q of s.queries.slice(0,1)){try{const archive=await collectPublicDomainMedia(q,5,currentVideoContext);all.push(...archive.filter(x=>x.kind===(wantVideo?'video':'image')));}catch(e){log('Archive media lookup',s.id,e.message);}}
    const unique=[...new Map(all.map(x=>[x.url,x])).values()].map(c=>({...c,sceneTranscript:s.transcript,stockQuery:query})).filter(metadataQc);
-   let n=0;for(const c of unique){if(!c.url||seen.has(c.url))continue;seen.add(c.url);const ext='.mp4';candidates.push({id:s.id+'-C'+(++n),sceneId:s.id,expectedVisualDescription:s.imagePrompt,candidate:c,file:path.join(root,'.qc',s.id+'-'+n+ext)});if(n>=4)break;}
+   let n=0;for(const c of unique){if(!c.url||seen.has(c.url))continue;seen.add(c.url);const ext=c.kind==='video'?'.mp4':'.jpg';candidates.push({id:s.id+'-C'+(++n),sceneId:s.id,expectedVisualDescription:s.imagePrompt,candidate:c,file:path.join(root,'.qc',s.id+'-'+n+ext)});if(n>=4)break;}
 
    if(s.userImage){const local=path.resolve(root,s.userImage);if(local.startsWith(root+path.sep)&&fsSync.existsSync(local)&&!seen.has(local)){seen.add(local);const probe=JSON.parse(run('ffprobe',['-v','error','-select_streams','v:0','-show_entries','stream=width,height','-of','json',local])),v=probe.streams?.[0]||{},candidate={source:'user',kind:'image',title:'User uploaded photo',url:'https://user-upload.invalid/'+path.basename(local),width:Number(v.width||0),height:Number(v.height||0),localPath:local,credit:'User supplied image'};if(metadataQc(candidate))candidates.push({id:s.id+'-USER',sceneId:s.id,candidate,file:path.join(root,'.qc',s.id+'-USER'+(path.extname(local)||'.jpg'))});}}}
   const downloaded=[];

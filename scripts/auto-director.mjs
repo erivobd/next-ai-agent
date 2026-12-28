@@ -38,9 +38,9 @@ const cfStats={generated:0,primary_flux2:0,fallback_flux1:0,failed:0,skipped_quo
 const CF_PRIMARY='@cf/black-forest-labs/flux-2-klein-4b',CF_FALLBACK='@cf/black-forest-labs/flux-1-schnell';
 function logCloudflareStats(){log('[Cloudflare AI] generated='+cfStats.generated+' primary_flux2='+cfStats.primary_flux2+' fallback_flux1='+cfStats.fallback_flux1+' failed='+cfStats.failed+' skipped_quota='+cfStats.skipped_quota);}
 async function cloudflareRequest(model,prompt,width,height,multipart){const account=String(process.env.CLOUDFLARE_ACCOUNT_ID||'').trim(),token=String(process.env.CLOUDFLARE_API_TOKEN||'').trim();if(!account||!token)throw Error('Cloudflare credentials missing');const url='https://api.cloudflare.com/client/v4/accounts/'+encodeURIComponent(account)+'/ai/run/'+model;for(let attempt=0;attempt<2;attempt++){let response;try{const options={method:'POST',headers:{Authorization:'Bearer '+token},signal:AbortSignal.timeout(120000)};if(multipart){const form=new FormData();form.set('prompt',prompt);form.set('width',String(width));form.set('height',String(height));form.set('steps','4');options.body=form;}else{options.headers['Content-Type']='application/json';options.body=JSON.stringify({prompt,steps:4,width,height});}response=await fetch(url,options);}catch(e){if(attempt===0){await sleep(900);continue;}throw e;}if(response.status===402||response.status===429){const body=await response.text().catch(()=> '');if(response.status===429&&attempt===0&&!/quota|daily|limit|exceeded/i.test(body)){await sleep(1200);continue;}cfQuotaStopped=true;throw Object.assign(Error('Cloudflare quota/rate limit HTTP '+response.status+' '+body.slice(0,200)),{quota:true});}if(response.status>=500&&attempt===0){await sleep(900);continue;}if(!response.ok)throw Error('Cloudflare '+model+' HTTP '+response.status+' '+(await response.text()).slice(0,240));const type=String(response.headers.get('content-type')||'').toLowerCase();if(type.startsWith('image/'))return Buffer.from(await response.arrayBuffer());const json=await response.json(),encoded=json?.result?.image||json?.result?.data||json?.image;if(typeof encoded!=='string'||!encoded)throw Error('Cloudflare returned no image');return Buffer.from(encoded.replace(/^data:image\/[^;]+;base64,/i,''),'base64');}throw Error('Cloudflare retry exhausted');}
-async function generateCloudflareImage(scene,mode,aspect){if(cfQuotaStopped){cfStats.skipped_quota++;return null;}const max=Math.max(0,Math.min(25,Number(process.env.CF_MAX_AI_IMAGES||25)||25));if(cfStats.generated>=max){cfStats.skipped_quota++;return null;}if(!process.env.CLOUDFLARE_ACCOUNT_ID||!process.env.CLOUDFLARE_API_TOKEN){cfStats.failed++;return null;}const width=aspect==='9:16'?576:1024,height=aspect==='9:16'?1024:576,subject=String(scene.imagePrompt||'').trim(),context=String(scene.videoContext||scene.transcript||'').slice(0,12000),prompt='Photorealistic cinematic documentary image for '+mode+'. Full video transcript context: '+context+'. Exact scene visual: '+(subject||'Literal scene depiction based only on: '+String(scene.transcript||''))+'. no text, no words, no letters, no watermarks, no logos';let bytes,provider='primary_flux2';try{try{bytes=await cloudflareRequest(CF_PRIMARY,prompt,width,height,true);}catch(e){if(e.quota){cfStats.skipped_quota++;log('Cloudflare quota stop:',e.message);return null;}log('Flux 2 failed; trying Flux 1:',e.message);provider='fallback_flux1';try{bytes=await cloudflareRequest(CF_FALLBACK,prompt,width,height,false);}catch(f){if(f.quota){cfStats.skipped_quota++;log('Cloudflare quota stop:',f.message);return null;}throw f;}}if(!bytes||bytes.length<=5120)throw Error('Image payload <= 5 KB');const png=bytes.length>8&&bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])),jpg=bytes.length>3&&bytes[0]===255&&bytes[1]===216&&bytes[2]===255,ext=png?'.png':jpg?'.jpg':'.png',file=path.join(mediaDir,String(scene.id).replace(/[^A-Za-z0-9_-]/g,'_')+'-cloudflare'+ext);await fs.mkdir(mediaDir,{recursive:true});if(png||jpg)await fs.writeFile(file,bytes);else{const src=file+'.source';await fs.writeFile(src,bytes);try{run('ffmpeg',['-hide_banner','-loglevel','error','-y','-i',src,'-frames:v','1',file]);}finally{await fs.rm(src,{force:true});}if((await fs.stat(file)).size<=5120)throw Error('Could not decode image to PNG/JPEG');const probe=JSON.parse(run('ffprobe',['-v','error','-select_streams','v:0','-show_entries','stream=width,height','-of','json',file])),stream=probe.streams?.[0]||{};if(Number(stream.width||0)<640||Number(stream.height||0)<360)throw Error('Generated image failed 640x360 validation');}cfStats.generated++;if(provider==='primary_flux2')cfStats.primary_flux2++;else cfStats.fallback_flux1++;return{id:scene.id+'-CLOUDFLARE',sceneId:scene.id,candidate:{source:'cloudflare-ai',kind:'image',title:subject,url:'https://cloudflare-ai.invalid/'+path.basename(file),width,height,localPath:file,credit:'AI-generated scene visual'},file};}catch(e){cfStats.failed++;log('Cloudflare image failed',scene.id,e.message);return null;}}
+async function generateCloudflareImage(scene,mode,aspect){if(cfQuotaStopped){cfStats.skipped_quota++;return null;}const max=Math.max(0,Math.min(50,Number(process.env.CF_MAX_AI_IMAGES||50)||50));if(cfStats.generated>=max){cfStats.skipped_quota++;return null;}if(!process.env.CLOUDFLARE_ACCOUNT_ID||!process.env.CLOUDFLARE_API_TOKEN){cfStats.failed++;return null;}const width=aspect==='9:16'?576:1024,height=aspect==='9:16'?1024:576,subject=String(scene.imagePrompt||'').trim(),context=String(scene.videoContext||scene.transcript||'').slice(0,12000),prompt='Photorealistic cinematic documentary image for '+mode+'. Full video transcript context: '+context+'. Exact scene visual: '+(subject||'Literal scene depiction based only on: '+String(scene.transcript||''))+'. no text, no words, no letters, no watermarks, no logos';let bytes,provider='primary_flux2';try{try{bytes=await cloudflareRequest(CF_PRIMARY,prompt,width,height,true);}catch(e){if(e.quota){cfStats.skipped_quota++;log('Cloudflare quota stop:',e.message);return null;}log('Flux 2 failed; trying Flux 1:',e.message);provider='fallback_flux1';try{bytes=await cloudflareRequest(CF_FALLBACK,prompt,width,height,false);}catch(f){if(f.quota){cfStats.skipped_quota++;log('Cloudflare quota stop:',f.message);return null;}throw f;}}if(!bytes||bytes.length<=5120)throw Error('Image payload <= 5 KB');const png=bytes.length>8&&bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])),jpg=bytes.length>3&&bytes[0]===255&&bytes[1]===216&&bytes[2]===255,ext=png?'.png':jpg?'.jpg':'.png',file=path.join(mediaDir,String(scene.id).replace(/[^A-Za-z0-9_-]/g,'_')+'-cloudflare'+ext);await fs.mkdir(mediaDir,{recursive:true});if(png||jpg)await fs.writeFile(file,bytes);else{const src=file+'.source';await fs.writeFile(src,bytes);try{run('ffmpeg',['-hide_banner','-loglevel','error','-y','-i',src,'-frames:v','1',file]);}finally{await fs.rm(src,{force:true});}if((await fs.stat(file)).size<=5120)throw Error('Could not decode image to PNG/JPEG');const probe=JSON.parse(run('ffprobe',['-v','error','-select_streams','v:0','-show_entries','stream=width,height','-of','json',file])),stream=probe.streams?.[0]||{};if(Number(stream.width||0)<640||Number(stream.height||0)<360)throw Error('Generated image failed 640x360 validation');}cfStats.generated++;if(provider==='primary_flux2')cfStats.primary_flux2++;else cfStats.fallback_flux1++;return{id:scene.id+'-CLOUDFLARE',sceneId:scene.id,candidate:{source:'cloudflare-ai',kind:'image',title:subject,url:'https://cloudflare-ai.invalid/'+path.basename(file),width,height,localPath:file,credit:'AI-generated scene visual'},file};}catch(e){cfStats.failed++;log('Cloudflare image failed',scene.id,e.message);return null;}}
 let cfStarted=0;
-async function generateCloudflareSceneImages(scenes,mode,aspect){const out=[];let next=0;const max=Math.max(0,Math.min(25,Number(process.env.CF_MAX_AI_IMAGES||25)||25));const worker=async()=>{while(next<scenes.length){const scene=scenes[next++];if(cfQuotaStopped||cfStarted>=max){cfStats.skipped_quota++;continue;}cfStarted++;const item=await generateCloudflareImage(scene,mode,aspect);if(item)out.push(item);}};await Promise.all([worker(),worker()]);logCloudflareStats();return out;}
+async function generateCloudflareSceneImages(scenes,mode,aspect){const out=[];let next=0;const max=Math.max(0,Math.min(50,Number(process.env.CF_MAX_AI_IMAGES||50)||50));const worker=async()=>{while(next<scenes.length){const scene=scenes[next++];if(cfQuotaStopped||cfStarted>=max){cfStats.skipped_quota++;continue;}cfStarted++;const item=await generateCloudflareImage(scene,mode,aspect);if(item)out.push(item);}};await Promise.all([worker(),worker()]);logCloudflareStats();return out;}
 async function createGracefulFallbackImage(scene,aspect){const width=aspect==='9:16'?576:1024,height=aspect==='9:16'?1024:576,file=path.join(mediaDir,scene.id+'-fallback.png'),r=spawnSync('ffmpeg',['-hide_banner','-loglevel','error','-y','-f','lavfi','-i','color=c=0x15191f:s='+width+'x'+height+':d=1','-frames:v','1',file],{encoding:'utf8'});if(r.status!==0)throw Error('Fallback image creation failed');return file;}
 
 function run(cmd,args,options={}){const r=spawnSync(cmd,args,{encoding:'utf8',maxBuffer:64*1024*1024,...options});if(r.status!==0)throw new Error(cmd+' failed: '+(r.stderr||'').slice(-1600));return r.stdout||'';}
@@ -134,6 +134,33 @@ function parseSrt(raw,dur){
  log('Parsed SRT cues:',cues.length,'subtitle lines:',words.length);
  return {words,transcript,source:'SRT',cues};
 }
+
+function parseScript(raw,dur){
+ const text=String(raw||'').replace(/^\uFEFF/,'').replace(/\uFFFD/g,'').replace(/\r\n?/g,'\n').replace(/\s+/g,' ').trim();
+ if(!text)throw new Error('script.txt is empty');
+ const sentences=text.split(/(?<=[।.!?])\s+/u).map(x=>x.trim()).filter(Boolean);
+ const tokens=sentences.flatMap(sentence=>sentence.match(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)*/gu)||[]);
+ if(!tokens.length)throw new Error('script.txt contains no Bengali/Unicode words');
+ let count=Math.max(1,Math.ceil(dur/5.5));
+ while(count>1&&dur/count<3.5)count--;
+ const target=Math.ceil(tokens.length/count),groups=[];
+ for(let i=0;i<tokens.length;i+=target)groups.push(tokens.slice(i,i+target));
+ while(groups.length>1&&dur/groups.length<3.5){groups[groups.length-2].push(...groups.pop());}
+ const weights=groups.map(g=>g.length),total=weights.reduce((a,b)=>a+b,0);
+ let cursor=0;const words=[],cues=[];
+ groups.forEach((group,index)=>{
+  const start=index===0?0:cursor;
+  const end=index===groups.length-1?dur:Math.min(dur,start+dur*weights[index]/total);
+  const value=group.join(' ');
+  cues.push({start,end,lines:[value]});
+  words.push({start,end,text:value,phraseEnd:true});
+  cursor=end;
+ });
+ if(cues.length>1&&cues.some(c=>c.end-c.start<3.5-0.01||c.end-c.start>5.5+0.01))throw new Error('script.txt could not be split into 3.5–5.5 second scenes');
+ log('Parsed script.txt:',sentences.length,'sentences,',cues.length,'timed script segments');
+ return {words,transcript:text,source:'Script',cues};
+}
+
 function normalizedTokens(value){
  const normalized=String(value||'').normalize('NFKC').replace(/[০-৯]/g,d=>'০১২৩৪৫৬৭৮৯'.indexOf(d)).toLowerCase();
  return normalized.match(/[\p{L}\p{N}%]+/gu)||[];
@@ -262,7 +289,7 @@ function offlineExplainerData(transcript,headline,template){
 async function planExplainerScenes(scenes){
  const compact=scenes.map(s=>({id:s.id,start:s.start,end:s.end,transcript:s.transcript}));
  try{
-  const prompt='Create a pure 2D vector explainer storyboard. SRT is the only factual source. Map every beat to the best matching module from '+EXPLAINER_TEMPLATES.join(', ')+'. Never add unsupported facts, numbers, dates, percentages, rankings, names or causes. Return strict JSON {"scenes":[{"id":"","headline":"2-4 short Bengali or English words copied from this beat","kicker":"short Bengali section label","sub":"short grounded support line","template":"explainer-hero","data":{"labels":[],"items":[],"bars":[{"label":"","value":0}],"percent":0,"reviews":[{"name":""}],"label":"","claim":"","reason":""}}]}. Use different modules in consecutive scenes. Use percentages and bar values only if the exact numbers are stated in that scene transcript; otherwise omit them. Checklist items, labels, and review names must be concise and directly supported by the beat. Select explainer-reject only for an explicit false claim/debunk, explainer-trophy only for a clear result/finale. No photos, videos, maps, or stock assets. Timed Bengali SRT beats: '+JSON.stringify(compact);
+  const globalTranscript=scenes.map(s=>s.transcript).join(' ').replace(/\\s+/g,' ').trim();\n  const prompt='Create a pure 2D vector explainer storyboard. The complete global transcript is the only factual source and defines one global topic. Map every beat to the best matching module from '+EXPLAINER_TEMPLATES.join(', ')+'. Never add unsupported facts, numbers, dates, percentages, rankings, names or causes. Return strict JSON {"scenes":[{"id":"","headline":"2-4 short Bengali or English words copied from this beat","kicker":"short Bengali section label","sub":"short grounded support line","template":"explainer-hero","data":{"labels":[],"items":[],"bars":[{"label":"","value":0}],"percent":0,"reviews":[{"name":""}],"label":"","claim":"","reason":""}}]}. Use different modules in consecutive scenes. Use percentages and bar values only if the exact numbers are stated in that scene transcript; otherwise omit them. Checklist items, labels, and review names must be concise and directly supported by the beat. Select explainer-reject only for an explicit false claim/debunk, explainer-trophy only for a clear result/finale. No photos, videos, maps, or stock assets. Full transcript: '+globalTranscript+'. Timed Bengali beats: '+JSON.stringify(compact);
   const answer=parseJson(await router([{role:'system',content:'Return valid JSON only. Do not invent facts. All Bengali strings must be valid UTF-8.'},{role:'user',content:prompt}],false,'motion-explainer-storyboard'));
   const rows=Array.isArray(answer)?answer:answer.scenes;
   if(!Array.isArray(rows))throw new Error('No explainer scenes array');
@@ -495,12 +522,16 @@ async function main(){
  const dur=duration(audio);if(!(dur>0))throw new Error('Audio duration unavailable');
  log('Audio duration:',dur.toFixed(3),'seconds');
  const srtFile=walk(root).find(file=>/\.srt$/i.test(file))||null;
+ const scriptFile=walk(root).find(file=>path.basename(file).toLowerCase()==='script.txt')||null;
  let transcript;
  if(srtFile){
-  log('Transcript source: SRT; Faster-Whisper completely skipped:',path.relative(root,srtFile));
+  log('Transcript source: SRT; Faster-Whisper and script.txt completely skipped:',path.relative(root,srtFile));
   transcript=parseSrt(await fs.readFile(srtFile,'utf8'),dur);
+ }else if(scriptFile){
+  log('Transcript source: script.txt; Faster-Whisper completely skipped:',path.relative(root,scriptFile));
+  transcript=parseScript(await fs.readFile(scriptFile,'utf8'),dur);
  }else{
-  log('Transcript source: Faster-Whisper fallback (no SRT supplied)');
+  log('Transcript source: Faster-Whisper fallback (no SRT or script.txt supplied)');
   transcript=await transcribe(audio);
  }
  const metaFile=walk(root).find(file=>path.basename(file).toLowerCase()==='meta.json');
@@ -513,7 +544,7 @@ async function main(){
  const aspectRatio=String(process.env.ASPECT_RATIO||zipMeta.aspectRatio||'16:9')==='9:16'?'9:16':'16:9';
  log('Selected render mode:',renderMode,'aspect:',aspectRatio,'ZIP metadata mode:',zipMode||'unset');
  const crimsonWords=transcript.source==='SRT'&&transcript.cues?crimsonWordsFromSrt(transcript.cues):transcript.words;
- const scenes=renderMode==='motion-explainer'?sceneGroups(transcript.words,dur,2.5,4.5):renderMode==='crimson_investigative'?sceneGroups(crimsonWords,dur,3,5,true):sceneGroups(transcript.words,dur,3.5,5.5);
+ const scenes=renderMode==='motion-explainer'?sceneGroups(transcript.words,dur,3.5,5.5):renderMode==='crimson_investigative'?sceneGroups(crimsonWords,dur,3,5,true):sceneGroups(transcript.words,dur,3.5,5.5);
  const images=walk(root).filter(f=>/\.(png|jpe?g|webp)$/i.test(f)&&!f.includes(path.sep+'.qc'+path.sep)).map(f=>path.relative(root,f));
  log('Words:',transcript.words.length,'scenes:',scenes.length,'user images:',images.length,'first scene:',scenes[0]?.start,'final scene end:',scenes.at(-1)?.end);
 

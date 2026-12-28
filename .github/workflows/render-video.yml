@@ -103,7 +103,7 @@ jobs:
           OPENROUTER_BASE_URL: ${{ vars.OPENROUTER_BASE_URL }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CF_MAX_AI_IMAGES: "25"
+          CF_MAX_AI_IMAGES: "50"
         run: |
           set -euo pipefail
           JOB_DIR="jobs/$JOB_ID"
@@ -111,11 +111,11 @@ jobs:
           if [ "$AUTO_DIRECT" = "true" ] || { find "$JOB_DIR" -type f \( -iname 'audio.mp3' -o -iname 'audio.wav' -o -iname 'audio.m4a' -o -iname 'audio.aac' -o -iname 'audio.ogg' \) -print -quit | grep -q . && ! find "$JOB_DIR" -type f -iname 'loom.txt' -print -quit | grep -q .; }; then
             if ! find "$JOB_DIR" -type f \( -iname 'audio.mp3' -o -iname 'audio.wav' -o -iname 'audio.m4a' -o -iname 'audio.aac' -o -iname 'audio.ogg' \) -print -quit | grep -q .; then echo 'Auto-Director requires an audio file (mp3/wav/m4a/aac/ogg).'; exit 1; fi
             SRT_FILE="$(find "$JOB_DIR" -type f -iname '*.srt' -print -quit || true)"
-            if [ -n "$SRT_FILE" ]; then
-              echo "Clean SRT found: $SRT_FILE"
-              echo "Skipping Python venv, faster-whisper installation, and model setup."
+            SCRIPT_FILE="$(find "$JOB_DIR" -type f -iname 'script.txt' -print -quit || true)"
+            if [ -n "$SRT_FILE" ] || [ -n "$SCRIPT_FILE" ]; then
+              echo 'SRT or script.txt found; skipping Faster-Whisper completely.'
             else
-              echo 'No SRT found; installing Faster-Whisper fallback.'
+              echo 'No SRT/script.txt found; installing Faster-Whisper fallback.'
               python3 -m venv .venv-autodirect
               . .venv-autodirect/bin/activate
               python -m pip install --disable-pip-version-check --no-warn-script-location faster-whisper
@@ -136,6 +136,10 @@ jobs:
           STYLE_MODE: ${{ inputs.style_mode }}
           OUTPUT_NAME: ${{ inputs.output_name }}
         run: node scripts/render-job.mjs --mode=prepare --job "$JOB_ID" --style "$STYLE_ID" --aspect "$ASPECT_RATIO" --output-name "$OUTPUT_NAME"
+      - name: Auto-Director pre-flight gate
+        env:
+          JOB_ID: ${{ inputs.job_id }}
+        run: node scripts/preflight-check.mjs "jobs/$JOB_ID" prepared-project
       - name: Bundle committed Bengali fonts for all render workers
         run: |
           set -euo pipefail

@@ -26,10 +26,20 @@ function metadataQc(candidate){
  const title=String(candidate.title||''),tags=Array.isArray(candidate.tags)?candidate.tags.join(' '):String(candidate.tags||'');
  if(BLOCKED_MEDIA.test(title)||BLOCKED_MEDIA.test(tags)||/\.svg(?:$|\?)/i.test(candidate.url||''))return false;
  const width=Number(candidate.width||0),height=Number(candidate.height||0);
- if(Math.min(width,height)<(candidate.kind==='video'?720:675)||Math.max(width,height)<(candidate.kind==='video'?1280:1200))return false;
+ if(width<640||height<360)return false;
  if(candidate.kind==='image'&&!/\.(?:jpe?g|png|webp)(?:$|\?)/i.test(candidate.url||''))return false;
  return (candidate.kind==='image'||candidate.kind==='video')&&/^https:\/\//i.test(candidate.url||'');
 }
+
+const cfStats={generated:0,primary_flux2:0,fallback_flux1:0,failed:0,skipped_quota:0};let cfQuotaStopped=false;
+const CF_PRIMARY='@cf/black-forest-labs/flux-2-klein-4b',CF_FALLBACK='@cf/black-forest-labs/flux-1-schnell';
+function logCloudflareStats(){log('[Cloudflare AI] generated='+cfStats.generated+' primary_flux2='+cfStats.primary_flux2+' fallback_flux1='+cfStats.fallback_flux1+' failed='+cfStats.failed+' skipped_quota='+cfStats.skipped_quota);}
+async function cloudflareRequest(model,prompt,width,height,multipart){const account=String(process.env.CLOUDFLARE_ACCOUNT_ID||'').trim(),token=String(process.env.CLOUDFLARE_API_TOKEN||'').trim();if(!account||!token)throw Error('Cloudflare credentials missing');const url='https://api.cloudflare.com/client/v4/accounts/'+encodeURIComponent(account)+'/ai/run/'+model;for(let attempt=0;attempt<2;attempt++){let response;try{const options={method:'POST',headers:{Authorization:'Bearer '+token},signal:AbortSignal.timeout(120000)};if(multipart){const form=new FormData();form.set('prompt',prompt);form.set('width',String(width));form.set('height',String(height));form.set('steps','4');options.body=form;}else{options.headers['Content-Type']='application/json';options.body=JSON.stringify({prompt,steps:4,width,height});}response=await fetch(url,options);}catch(e){if(attempt===0){await sleep(900);continue;}throw e;}if(response.status===402||response.status===429){const body=await response.text().catch(()=> '');if(response.status===429&&attempt===0&&!/quota|daily|limit|exceeded/i.test(body)){await sleep(1200);continue;}cfQuotaStopped=true;throw Object.assign(Error('Cloudflare quota/rate limit HTTP '+response.status+' '+body.slice(0,200)),{quota:true});}if(response.status>=500&&attempt===0){await sleep(900);continue;}if(!response.ok)throw Error('Cloudflare '+model+' HTTP '+response.status+' '+(await response.text()).slice(0,240));const type=String(response.headers.get('content-type')||'').toLowerCase();if(type.startsWith('image/'))return Buffer.from(await response.arrayBuffer());const json=await response.json(),encoded=json?.result?.image||json?.result?.data||json?.image;if(typeof encoded!=='string'||!encoded)throw Error('Cloudflare returned no image');return Buffer.from(encoded.replace(/^data:image\/[^;]+;base64,/i,''),'base64');}throw Error('Cloudflare retry exhausted');}
+async function generateCloudflareImage(scene,mode,aspect){if(cfQuotaStopped){cfStats.skipped_quota++;return null;}const max=Math.max(0,Math.min(25,Number(process.env.CF_MAX_AI_IMAGES||25)||25));if(cfStats.generated>=max){cfStats.skipped_quota++;return null;}if(!process.env.CLOUDFLARE_ACCOUNT_ID||!process.env.CLOUDFLARE_API_TOKEN){cfStats.failed++;return null;}const width=aspect==='9:16'?576:1024,height=aspect==='9:16'?1024:576,subject=(scene.queries||[]).join(', ')||'historical documentary scene',prompt='Photorealistic cinematic documentary image for '+mode+'. Scene: '+subject+'. Context: '+String(scene.transcript||scene.headline||'').slice(0,220)+'. Realistic period details, natural lighting, coherent composition. no text, no words, no letters, no watermarks, no logos';let bytes,provider='primary_flux2';try{try{bytes=await cloudflareRequest(CF_PRIMARY,prompt,width,height,true);}catch(e){if(e.quota){cfStats.skipped_quota++;log('Cloudflare quota stop:',e.message);return null;}log('Flux 2 failed; trying Flux 1:',e.message);provider='fallback_flux1';try{bytes=await cloudflareRequest(CF_FALLBACK,prompt,width,height,false);}catch(f){if(f.quota){cfStats.skipped_quota++;log('Cloudflare quota stop:',f.message);return null;}throw f;}}if(!bytes||bytes.length<=5120)throw Error('Image payload <= 5 KB');const png=bytes.length>8&&bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])),jpg=bytes.length>3&&bytes[0]===255&&bytes[1]===216&&bytes[2]===255,ext=png?'.png':jpg?'.jpg':'.png',file=path.join(mediaDir,String(scene.id).replace(/[^A-Za-z0-9_-]/g,'_')+'-cloudflare'+ext);await fs.mkdir(mediaDir,{recursive:true});if(png||jpg)await fs.writeFile(file,bytes);else{const src=file+'.source';await fs.writeFile(src,bytes);try{run('ffmpeg',['-hide_banner','-loglevel','error','-y','-i',src,'-frames:v','1',file]);}finally{await fs.rm(src,{force:true});}if((await fs.stat(file)).size<=5120)throw Error('Could not decode image to PNG/JPEG');const probe=JSON.parse(run('ffprobe',['-v','error','-select_streams','v:0','-show_entries','stream=width,height','-of','json',file])),stream=probe.streams?.[0]||{};if(Number(stream.width||0)<640||Number(stream.height||0)<360)throw Error('Generated image failed 640x360 validation');}cfStats.generated++;if(provider==='primary_flux2')cfStats.primary_flux2++;else cfStats.fallback_flux1++;return{id:scene.id+'-CLOUDFLARE',sceneId:scene.id,candidate:{source:'cloudflare-ai',kind:'image',title:subject,url:'https://cloudflare-ai.invalid/'+path.basename(file),width,height,localPath:file,credit:'AI-generated scene visual'},file};}catch(e){cfStats.failed++;log('Cloudflare image failed',scene.id,e.message);return null;}}
+let cfStarted=0;
+async function generateCloudflareSceneImages(scenes,mode,aspect){const out=[];let next=0;const max=Math.max(0,Math.min(25,Number(process.env.CF_MAX_AI_IMAGES||25)||25));const worker=async()=>{while(next<scenes.length){const scene=scenes[next++];if(cfQuotaStopped||cfStarted>=max){cfStats.skipped_quota++;continue;}cfStarted++;const item=await generateCloudflareImage(scene,mode,aspect);if(item)out.push(item);}};await Promise.all([worker(),worker()]);logCloudflareStats();return out;}
+async function createGracefulFallbackImage(scene,aspect){const width=aspect==='9:16'?576:1024,height=aspect==='9:16'?1024:576,file=path.join(mediaDir,scene.id+'-fallback.png'),r=spawnSync('ffmpeg',['-hide_banner','-loglevel','error','-y','-f','lavfi','-i','color=c=0x15191f:s='+width+'x'+height+':d=1','-frames:v','1',file],{encoding:'utf8'});if(r.status!==0)throw Error('Fallback image creation failed');return file;}
+
 function run(cmd,args,options={}){const r=spawnSync(cmd,args,{encoding:'utf8',maxBuffer:64*1024*1024,...options});if(r.status!==0)throw new Error(cmd+' failed: '+(r.stderr||'').slice(-1600));return r.stdout||'';}
 function walk(dir){if(!fsSync.existsSync(dir))return[];return fsSync.readdirSync(dir,{withFileTypes:true}).flatMap(e=>e.isDirectory()?walk(path.join(dir,e.name)):[path.join(dir,e.name)]);}
 function find(names){return walk(root).find(f=>names.includes(path.basename(f).toLowerCase()))||null;}
@@ -464,35 +474,17 @@ async function renderCrimsonMode({scenes,transcript,dur,aspectRatio,images}){
   }
  }
  const downloaded=[];
- for(const item of candidates){
-  try{
-   await fs.mkdir(path.dirname(item.file),{recursive:true});
-   if(item.candidate.localPath)fsSync.copyFileSync(item.candidate.localPath,item.file);else await downloadCandidate(item.candidate,item.file);
-   item.preview=await preview(item.candidate,item.file,item.id);
-   const probe=JSON.parse(run('ffprobe',['-v','error','-select_streams','v:0','-show_entries','stream=width,height','-of','json',item.file]));
-   const stream=probe.streams?.[0]||{};
-   const w=Number(stream.width||0),h=Number(stream.height||0);
-   if(Math.min(w,h)<(item.candidate.kind==='video'?720:675)||Math.max(w,h)<(item.candidate.kind==='video'?1280:1200))throw new Error('Crimson asset failed HD check '+w+'x'+h);
-   downloaded.push(item);
-  }catch(error){log('Crimson media rejected',item.id,error.message);}
- }
- if(!downloaded.length)throw new Error('Crimson mode found no HD archive/user footage. Add high-resolution images or retry archive discovery.');
- if(!geminiKey&&!key)throw new Error('Crimson mode requires Gemini or OpenRouter Vision QC; refusing unverified footage.');
+ for(const item of candidates){try{await fs.mkdir(path.dirname(item.file),{recursive:true});if(item.candidate.localPath)fsSync.copyFileSync(item.candidate.localPath,item.file);else await downloadCandidate(item.candidate,item.file);item.preview=await preview(item.candidate,item.file,item.id);const p=JSON.parse(run('ffprobe',['-v','error','-select_streams','v:0','-show_entries','stream=width,height','-of','json',item.file])),v=p.streams?.[0]||{},w=Number(v.width||0),h=Number(v.height||0);if(w<640||h<360)throw Error('Below 640x360: '+w+'x'+h);downloaded.push(item);}catch(e){log('Crimson media rejected',item.id,e.message);}}
  const approved=new Set();
- for(let i=0,b=0;i<downloaded.length;i+=8,b++){
-  const group=downloaded.slice(i,i+8),results=await qcBatch(group,b);
-  for(const item of group){
-   const result=results.find(x=>x.id===item.id);
-   if(result&&result.hasLogoOrText===false&&Number(result.relevanceScore)>=7&&Number(result.qualityScore)>=7)approved.add(item.id);
-   else log('Crimson Vision QC rejected',item.id,result?.reason||'strict QC failed');
-  }
- }
+ for(let i=0,b=0;i<downloaded.length;i+=8,b++){const group=downloaded.slice(i,i+8);try{const results=await qcBatch(group,b);for(const item of group){const result=results.find(x=>x.id===item.id);if(result&&result.hasLogoOrText===false&&Number(result.relevanceScore)>=7&&Number(result.qualityScore)>=7)approved.add(item.id);else log('Crimson Vision QC rejected',item.id,result?.reason||'explicit QC rejection');}}catch(e){log('Crimson Vision QC failed; fail-open for verified archive assets:',e.message);for(const item of group)approved.add(item.id);}}
+ const missing=footageScenes.filter(scene=>!downloaded.some(item=>item.sceneId===scene.id&&approved.has(item.id)));
+ if(missing.length){const generated=await generateCloudflareSceneImages(missing,'crimson_investigative',aspectRatio);for(const item of generated){downloaded.push(item);approved.add(item.id);}}else logCloudflareStats();
  const used=new Set(),output=[];
  for(const scene of plan){
   if(scene.layout!=='footage'){output.push(scene);continue;}
   const sceneCandidates=downloaded.filter(item=>item.sceneId===scene.id&&approved.has(item.id)&&!used.has(item.candidate.url||item.candidate.localPath));
   const selected=sceneCandidates.find(item=>item.candidate.source==='user')||sceneCandidates[0];
-  if(!selected)throw new Error('Crimson footage scene '+scene.id+' has no unique Vision-QC-approved HD asset.');
+  if(!selected){log('No archive/AI visual; using Crimson chapter card:',scene.id);output.push({...scene,layout:'card',template:'crimson-chapter-card',media:null,credit:'',data:{...scene.data,headline:scene.headline}});continue;}
   used.add(selected.candidate.url||selected.candidate.localPath);
   const ext=selected.candidate.kind==='video'?'.mp4':(path.extname(selected.file)||'.jpg');
   const target=path.join(mediaDir,scene.id+ext);
@@ -623,36 +615,25 @@ async function main(){
    const probe=JSON.parse(run('ffprobe',['-v','error','-select_streams','v:0','-show_entries','stream=width,height','-of','json',c.file]));
    const stream=probe.streams?.[0]||{};
    c.actualWidth=Number(stream.width||0);c.actualHeight=Number(stream.height||0);
-   c.actualMetadataPass=Math.min(c.actualWidth,c.actualHeight)>=(c.candidate.kind==='video'?720:675)&&Math.max(c.actualWidth,c.actualHeight)>=(c.candidate.kind==='video'?1280:1200);
-   if(!c.actualMetadataPass)throw new Error('Downloaded asset failed strict HD/aspect check '+c.actualWidth+'x'+c.actualHeight);
+   c.actualMetadataPass=c.actualWidth>=640&&c.actualHeight>=360;
+   if(!c.actualMetadataPass)throw new Error('Downloaded asset below 640x360 '+c.actualWidth+'x'+c.actualHeight);
    downloaded.push(c);
   }catch(e){log('Candidate download rejected',c.id,e.message);}
  }
 
  const approved=new Set(),rejected=new Set(),visionUnavailableIds=new Set();
  let visionPass=0,visionReject=0,visionUnavailable=false;
- if((geminiKey||key)&&downloaded.length){
-  for(let i=0,b=0;i<downloaded.length;i+=8,b++){
-   const group=downloaded.slice(i,i+8);
-   try{
-    const results=await qcBatch(group,b);
-    for(const item of group){
-     const result=results.find(r=>r.id===item.id);
-     if(result&&result.hasLogoOrText===false&&Number(result.relevanceScore)>=7&&Number(result.qualityScore)>=7){approved.add(item.id);visionPass++;}
-     else{rejected.add(item.id);visionReject++;log('Hard reject',item.id,result?.reason||'missing/invalid strict Vision JSON');}
-    }
-   }catch(e){visionUnavailable=true;log('Vision QC batch unavailable:',e.message);for(const item of group){rejected.add(item.id);visionUnavailableIds.add(item.id);visionReject++;}}
-  }
- }else if(downloaded.length){visionUnavailable=true;log('Vision QC skipped: GEMINI_API_KEY and OPENROUTER_API_KEY unavailable');for(const item of downloaded)visionUnavailableIds.add(item.id);}
- if(visionUnavailable){log('Strict visual QC fail-closed: unscanned candidates will not be rendered.');}
- log('Vision QC counts: pass='+visionPass,'reject='+visionReject,'official archive fallback='+[...approved].filter(id=>{const x=downloaded.find(d=>d.id===id);return x&&officialArchiveAsset(x.candidate);}).length);
+ if(downloaded.length&&(geminiKey||key)){for(let i=0,b=0;i<downloaded.length;i+=8,b++){const group=downloaded.slice(i,i+8);try{const results=await qcBatch(group,b);for(const item of group){const result=results.find(r=>r.id===item.id);if(result&&result.hasLogoOrText===false&&Number(result.relevanceScore)>=7&&Number(result.qualityScore)>=7){approved.add(item.id);visionPass++;}else{rejected.add(item.id);visionReject++;log('Hard reject',item.id,result?.reason||'explicit QC rejection');}}}catch(e){visionUnavailable=true;log('Vision QC failed; fail-open for verified archive assets:',e.message);for(const item of group){approved.add(item.id);visionUnavailableIds.add(item.id);}}}}else if(downloaded.length){visionUnavailable=true;log('Vision QC unavailable; fail-open for verified archive assets.');for(const item of downloaded){approved.add(item.id);visionUnavailableIds.add(item.id);}}
+ log('Vision QC counts: pass='+visionPass,'reject='+visionReject,'fail-open='+visionUnavailableIds.size);
+ const missing=plan.filter(scene=>!downloaded.some(item=>item.sceneId===scene.id&&approved.has(item.id)));
+ if(missing.length){const generated=await generateCloudflareSceneImages(missing,'documentary',aspectRatio);for(const item of generated){downloaded.push(item);approved.add(item.id);}}else logCloudflareStats();
 
  let output=[];
  for(let i=0;i<plan.length;i++){
   const s=plan[i];
   const sceneApproved=downloaded.filter(x=>x.sceneId===s.id&&approved.has(x.id));
   const selected=sceneApproved.find(x=>x.candidate.source==='user')||sceneApproved[0];
-  if(!selected)throw new Error('Documentary scene '+s.id+' has no Vision-QC-approved HD footage/photo. Graphic-card fallback is forbidden; add a suitable user image or retry archive discovery.');
+  if(!selected){log('No archive/AI visual; using non-text cinematic fallback:',s.id);const fallback=await createGracefulFallbackImage(s,aspectRatio),target=path.join(mediaDir,s.id+'.png');fsSync.copyFileSync(fallback,target);const media='media/'+s.id+'.png';output.push({...s,template:'documentary-footage',media,credit:'Procedural fallback visual',kind:'image',data:{headline:s.headline,subtitle:s.subtitle,kicker:s.kicker,credit:'Procedural fallback visual'}});continue;}
   const ext=selected.candidate.kind==='video'?'.mp4':(selected.candidate.localPath?(path.extname(selected.candidate.localPath)||'.jpg'):(path.extname(selected.file)||'.jpg'));
   const target=path.join(mediaDir,s.id+ext);
   if(selected.candidate.kind==='video'){

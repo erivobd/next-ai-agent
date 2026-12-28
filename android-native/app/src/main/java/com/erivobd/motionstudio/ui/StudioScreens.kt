@@ -165,7 +165,7 @@ fun HomeScreen(
 @Composable
 fun LiveRenderScreen(isRendering:Boolean,progress:Int,stage:String,filename:String,error:String?,video:RenderedVideo?,workers:List<WorkerRenderProgress>,onRetry:()->Unit,onPickAnother:()->Unit,onNewProject:()->Unit,onPreview:(RenderedVideo)->Unit,onDownload:(RenderedVideo)->Unit,onCancel:()->Unit){
  val p=progress.coerceIn(0,100)
- val steps=listOf("ZIP আপলোড","GitHub কিউ","ভিডিও রেন্ডার","MP4 প্রকাশ")
+ val steps=listOf("১. কিউ ও ফাইল ভেরিফিকেশন","২. Gemini স্ক্রিপ্ট + Cloudflare AI মিডিয়া","৩. ১০ ওয়ার্কার প্যারালাল Remotion রেন্ডার","৪. SFX ও অডিও মাস্টারিং")
  val active=when{p<15->0;p<25->1;p<86->2;else->3}
  val failedStep=if(error==null)-1 else when {
   error.contains("merge-and-publish",true) || error.contains("Publish MP4",true) || error.contains("release upload",true) || p>=86 -> 3

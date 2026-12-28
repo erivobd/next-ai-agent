@@ -25,8 +25,11 @@ jobs:
           node --check scripts/auto-director.mjs
           node --check scripts/lib/public-domain-media.mjs
           node --check scripts/render-job.mjs
+          node --check scripts/preflight-check.mjs
       - name: Build TypeScript and Vite
         run: npm run build
+      - name: Validate render workflow YAML
+        run: ruby -e 'require "yaml"; YAML.load_file(".github/workflows/render-video.yml"); puts "render-video.yml parsed successfully"'
 
   android-release:
     name: Android release Kotlin compile

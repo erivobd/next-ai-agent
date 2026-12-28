@@ -5,7 +5,7 @@ import { sanitizeBengaliHeadline } from './lib/bengali-text.mjs';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { collectPublicDomainMedia, downloadCandidate } from './lib/public-domain-media.mjs';
-import { callGemini } from './lib/gemini-client.mjs';
+import { callGemini, callGeminiVisionOnce } from './lib/gemini-client.mjs';
 import { OPENROUTER_CHAT_URL, OPENROUTER_MODELS_URL, openRouterHeaders, sanitizeOpenRouterKey } from './lib/openrouter-auth.mjs';
 
 const UA='MotionStudio-AutoDirector/1.0 (https://github.com/erivobd/next-ai-agent)';

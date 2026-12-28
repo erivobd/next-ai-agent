@@ -228,7 +228,7 @@ function prepareProject() {
     const relative=path.relative(mediaDir,source).split(path.sep).join('/');
     const ext=path.extname(source).toLowerCase();
     const isVideo=['.mp4','.webm','.ogv','.mov'].includes(ext),sceneDuration=Math.max(0,Number(scene.end)-Number(scene.start)),sourceDuration=isVideo?probeDuration(source):0;
-    mediaManifest[scene.id]={type:isVideo?'video':'image',file:'job-media/'+relative,startFrom:isVideo&&sourceDuration>=sceneDuration+1?Math.round(0.5*fps):0};
+    mediaManifest[scene.id]={type:isVideo?'video':'image',file:'job-media/'+relative,startFrom:isVideo&&sourceDuration>=sceneDuration+1?15:0};
   }
   for(const source of mediaFiles) {
     const ext=path.extname(source).toLowerCase();

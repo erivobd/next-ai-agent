@@ -286,9 +286,12 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           OUTPUT_NAME: ${{ needs.prepare.outputs.output_name }}
+          JOB_ID: ${{ inputs.job_id }}
         run: |
           set -euo pipefail
           if ! gh release view renders-latest >/dev/null 2>&1; then
             gh release create renders-latest --title "Rendered Videos" --notes "MotionStudio render outputs" --prerelease
           fi
-          gh release upload renders-latest "out/$OUTPUT_NAME" --clobber
+          JOB_ASSET="$JOB_ID.mp4"
+          cp "out/$OUTPUT_NAME" "out/$JOB_ASSET"
+          gh release upload renders-latest "out/$OUTPUT_NAME" "out/$JOB_ASSET" --clobber

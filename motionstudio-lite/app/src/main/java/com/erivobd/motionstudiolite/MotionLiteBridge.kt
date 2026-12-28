@@ -22,7 +22,7 @@ class MotionLiteBridge(private val context: Context, private val webView: WebVie
     @JavascriptInterface fun deleteAllKeys() { prefs.edit().clear().apply() }
     @JavascriptInterface fun httpRequest(reqId: String, url: String, method: String, headersJson: String, body: String) {
         io.execute {
-            var status = 0; var responseBody = ""; var isBase64 = false
+            var status = 0; var responseBody = ""; var isBase64 = false; var mimeType = "image/png"
             try {
                 val parsed = URL(url)
                 require(parsed.protocol == "https" && allowedHosts.any { parsed.host.lowercase() == it || parsed.host.lowercase().endsWith("." + it) }) { "Blocked API host" }
@@ -36,11 +36,11 @@ class MotionLiteBridge(private val context: Context, private val webView: WebVie
                 }
                 status = conn.responseCode
                 val bytes = (if (status >= 400) conn.errorStream else conn.inputStream)?.use { it.readBytes() } ?: ByteArray(0)
-                if (conn.contentType.orEmpty().startsWith("image/")) { responseBody = Base64.getEncoder().encodeToString(bytes); isBase64 = true }
+                if (conn.contentType.orEmpty().startsWith("image/")) { mimeType = conn.contentType.substringBefore(";"); responseBody = Base64.getEncoder().encodeToString(bytes); isBase64 = true }
                 else responseBody = bytes.toString(Charsets.UTF_8)
                 conn.disconnect()
             } catch (e: Exception) { status = -1; responseBody = JSONObject().put("nativeError", e.message ?: "Network request failed").toString() }
-            val result = JSONObject().put("reqId", reqId).put("status", status).put("body", responseBody).put("isBase64", isBase64)
+            val result = JSONObject().put("reqId", reqId).put("status", status).put("body", responseBody).put("isBase64", isBase64).put("mimeType", mimeType)
             webView.post { webView.evaluateJavascript("window.__motionLiteHttpResult && window.__motionLiteHttpResult(" + JSONObject.quote(result.toString()) + ")", null) }
         }
     }

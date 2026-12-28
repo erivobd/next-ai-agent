@@ -309,10 +309,11 @@ fun MotionStudioApp(activity: MainActivity) {
         originalZipName = selectedAudioFilename
         projectBaseName = selectedAudioFilename.substringBeforeLast('.', selectedAudioFilename)
         runCatching {
+            val libraryVideoName = projectBaseName.replace(Regex("[^\\p{L}\\p{N}._-]+"), "-").trim('-', '.', '_').take(72).ifBlank { "MotionStudio" } + ".mp4"
             activity.getSharedPreferences("motionstudio_library_meta", android.content.Context.MODE_PRIVATE).edit()
-                .putString("mode:" + projectBaseName + ".mp4", safeRenderMode)
-                .putString("ratio:" + projectBaseName + ".mp4", ratio)
-                .putLong("duration:" + projectBaseName + ".mp4", duration.toLong())
+                .putString("mode:" + libraryVideoName, safeRenderMode)
+                .putString("ratio:" + libraryVideoName, ratio)
+                .putLong("duration:" + libraryVideoName, duration.toLong())
                 .apply()
         }
         renderStageLabel = "Auto-Director ZIP প্রস্তুত"

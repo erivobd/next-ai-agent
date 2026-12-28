@@ -166,66 +166,42 @@ fun LiveRenderScreen(isRendering:Boolean,progress:Int,stage:String,filename:Stri
  val p=progress.coerceIn(0,100)
  val steps=listOf("১. কিউ ও ফাইল ভেরিফিকেশন","২. Gemini স্ক্রিপ্ট + Cloudflare AI মিডিয়া","৩. ১০ ওয়ার্কার প্যারালাল Remotion রেন্ডার","৪. SFX ও অডিও মাস্টারিং")
  val active=when{p<15->0;p<25->1;p<86->2;else->3}
- val failedStep=if(error==null)-1 else when {
-  error.contains("merge-and-publish",true) || error.contains("Publish MP4",true) || error.contains("release upload",true) || p>=86 -> 3
-  error.contains("render-chunk",true) -> 2
-  error.contains("(prepare)",true) || error.contains("prepare",true) || p in 15..24 -> 1
-  p<15 -> 0
-  else -> 1
- }
- Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),verticalArrangement=Arrangement.spacedBy(16.dp)){
-  Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(4.dp)){Text("LIVE RENDER",color=NeonLime,fontSize=11.sp,fontWeight=FontWeight.Black,letterSpacing=1.4.sp);Text(filename,color=Color(0xFFF5F7F4),fontSize=16.sp,fontWeight=FontWeight.Bold,maxLines=1,overflow=TextOverflow.Ellipsis);Text(if(workers.isEmpty()) "10x Cloud Node Cluster" else "${workers.size}x Cloud Node Cluster",color=MutedMint,fontSize=11.sp)}
-  Card(colors=CardDefaults.cardColors(containerColor=ForestSurface),border=BorderStroke(1.dp,ForestBorder),shape=RoundedCornerShape(28.dp)){
-   Column(Modifier.fillMaxWidth().padding(20.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(14.dp)){
-    Box(Modifier.size(240.dp),contentAlignment=Alignment.Center){
-     Canvas(Modifier.fillMaxSize()){
-      val stroke=androidx.compose.ui.graphics.drawscope.Stroke(12.dp.toPx(),cap=androidx.compose.ui.graphics.StrokeCap.Round);val inset=14.dp.toPx();val arcSize=androidx.compose.ui.geometry.Size(size.width-inset*2,size.height-inset*2);val top=androidx.compose.ui.geometry.Offset(inset,inset)
-      drawArc(ForestBorder,-90f,360f,false,topLeft=top,size=arcSize,style=stroke);drawArc(if(error!=null)Color(0xFFEF4444) else NeonLime,-90f,360f*p/100f,false,topLeft=top,size=arcSize,style=stroke)
-      for(i in 0 until 60){val a=Math.toRadians(-90.0+i*6.0);val r1=size.width*.43f;val r2=size.width*.47f;drawLine(if(i<=p*.6f)NeonLime else ForestBorder,androidx.compose.ui.geometry.Offset(size.width/2+kotlin.math.cos(a).toFloat()*r1,size.height/2+kotlin.math.sin(a).toFloat()*r1),androidx.compose.ui.geometry.Offset(size.width/2+kotlin.math.cos(a).toFloat()*r2,size.height/2+kotlin.math.sin(a).toFloat()*r2),2.dp.toPx())}
-     }
-     Column(horizontalAlignment=Alignment.CenterHorizontally){Text("$p%",color=if(error!=null)Color(0xFFFF4D4D) else Color.White,fontSize=50.sp,fontWeight=FontWeight.Black);Text(if(error!=null)"FAILED" else if(video!=null)"COMPLETE" else if(isRendering)"RENDERING" else "READY",color=if(error!=null)Color(0xFFFF4D4D) else NeonLime,fontWeight=FontWeight.Black)}
-    }
-    
-    Text(if(error!=null)"রেন্ডার সম্পন্ন হয়নি। আবার চেষ্টা করো।" else stage,color=if(error!=null)Color(0xFFFF4D4D) else Color.White,fontWeight=FontWeight.Bold,textAlign=TextAlign.Center)
-    if(error!=null) Text(error,color=MutedMint,fontSize=10.sp,textAlign=TextAlign.Center,lineHeight=14.sp)
-    if(workers.isNotEmpty()) {
-     Text("10x CLOUD NODE CLUSTER",color=MutedMint,fontSize=10.sp,fontWeight=FontWeight.Black,letterSpacing=1.sp,modifier=Modifier.align(Alignment.Start))
-     workers.chunked(2).forEach { pair ->
-      Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-       pair.forEach { worker ->
-        Column(Modifier.weight(1f).background(Color(0xFF263029),RoundedCornerShape(11.dp)).padding(9.dp),verticalArrangement=Arrangement.spacedBy(5.dp)) {
-         Row(verticalAlignment=Alignment.CenterVertically) {
-          Text(worker.name.replace("render-chunk","Worker"),Modifier.weight(1f),color=Color(0xFFF5F7F4),fontSize=10.sp,fontWeight=FontWeight.Bold,maxLines=1,overflow=TextOverflow.Ellipsis)
-          Text(worker.status,color=if(worker.status=="Fail")CrimsonAccent else NeonLime,fontSize=9.sp,fontWeight=FontWeight.Black)
-         }
-         LinearProgressIndicator(progress={worker.percent/100f},modifier=Modifier.fillMaxWidth().height(4.dp),color=if(worker.status=="Fail")CrimsonAccent else NeonLime,trackColor=ForestBorder)
-         worker.failedAt?.let { Text("Failed at: $it",color=CrimsonAccent,fontSize=9.sp,lineHeight=12.sp) }
-        }
-       }
-       if(pair.size==1) Spacer(Modifier.weight(1f))
+ val failedStep=if(error==null)-1 else when{error.contains("merge-and-publish",true)||error.contains("Publish MP4",true)||p>=86->3;error.contains("render-chunk",true)->2;error.contains("prepare",true)||p in 15..24->1;else->0}
+ Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal=16.dp,vertical=12.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+  Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+   Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){Text("চলমান রেন্ডার",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold);Text(filename,maxLines=1,overflow=TextOverflow.Ellipsis,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}
+   if(isRendering){Box(Modifier.size(9.dp).background(MaterialTheme.colorScheme.primary,CircleShape));Spacer(Modifier.width(7.dp));Text("LIVE",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.primary,fontWeight=FontWeight.Bold)}
+  }
+  Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(26.dp),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surfaceContainer)){
+   Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(13.dp)){
+    Row(verticalAlignment=Alignment.CenterVertically){Text("$p%",style=MaterialTheme.typography.headlineMedium,fontWeight=FontWeight.Bold,modifier=Modifier.weight(1f));Text(if(error!=null)"ব্যর্থ" else if(video!=null)"সম্পন্ন" else if(isRendering)"রেন্ডার হচ্ছে" else "প্রস্তুত",style=MaterialTheme.typography.labelLarge,color=if(error!=null)MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)}
+    LinearProgressIndicator(progress={p/100f},modifier=Modifier.fillMaxWidth().height(7.dp),color=if(error!=null)MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,trackColor=MaterialTheme.colorScheme.surfaceContainerHigh)
+    steps.forEachIndexed{index,label->
+     val done=video!=null||(error!=null&&index<failedStep)||(error==null&&index<active)
+     val failed=error!=null&&index==failedStep
+     val running=error==null&&video==null&&index==active&&isRendering
+     val stageValue=when(index){0->(p/15f).coerceIn(0f,1f);1->((p-15)/10f).coerceIn(0f,1f);2->((p-25)/61f).coerceIn(0f,1f);else->((p-86)/14f).coerceIn(0f,1f)}
+     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+      Icon(if(done)Icons.Rounded.CheckCircle else if(failed)Icons.Rounded.Cancel else if(running)Icons.Rounded.Sync else Icons.Rounded.RadioButtonUnchecked,null,tint=if(failed)MaterialTheme.colorScheme.error else if(done||running)MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+      Column(Modifier.weight(1f).padding(start=10.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
+       Text(label,style=MaterialTheme.typography.bodySmall,fontWeight=if(running||done)FontWeight.SemiBold else FontWeight.Normal,color=if(failed)MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
+       LinearProgressIndicator(progress={if(done)1f else stageValue},modifier=Modifier.fillMaxWidth().height(3.dp),color=if(failed)MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,trackColor=MaterialTheme.colorScheme.surfaceContainerHigh)
       }
      }
     }
-    LinearProgressIndicator(progress={p/100f},modifier=Modifier.fillMaxWidth(),color=if(error!=null)Color(0xFFFF4D4D) else NeonLime,trackColor=ForestBorder)
-    steps.forEachIndexed{index,label->
-     val completed=video!=null || (error!=null && index<failedStep) || (error==null && index<active)
-     val failed=error!=null && index==failedStep
-     val running=error==null && video==null && index==active && isRendering
-     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
-      Icon(if(completed)Icons.Rounded.CheckCircle else if(failed)Icons.Rounded.Cancel else if(running)Icons.Rounded.Sync else Icons.Rounded.RadioButtonUnchecked,null,tint=if(failed)Color(0xFFFF4D4D) else if(completed||running)NeonLime else MutedMint)
-      Column(Modifier.weight(1f).padding(start=9.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
-      Text(label,color=if(failed)Color(0xFFFF4D4D) else if(completed||running)Color.White else MutedMint,fontSize=12.sp,maxLines=2)
-      LinearProgressIndicator(progress={when{completed->1f;running->p/100f;else->0f}},modifier=Modifier.fillMaxWidth().height(3.dp),color=if(failed)CrimsonAccent else MaterialTheme.colorScheme.primary,trackColor=MaterialTheme.colorScheme.surfaceContainerHigh)
-     }
-     }
+    if(workers.isNotEmpty()){
+     HorizontalDivider(color=MaterialTheme.colorScheme.outlineVariant)
+     Text("১০-ওয়ার্কার ক্লাউড রেন্ডার",style=MaterialTheme.typography.labelMedium,fontWeight=FontWeight.Bold)
+     workers.chunked(2).forEach{pair->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){pair.forEach{worker->Column(Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(10.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){Row(verticalAlignment=Alignment.CenterVertically){Text(worker.name.replace("render-chunk","Worker"),Modifier.weight(1f),style=MaterialTheme.typography.labelSmall,maxLines=1,overflow=TextOverflow.Ellipsis);Text(worker.status,style=MaterialTheme.typography.labelSmall,color=if(worker.status=="Fail")MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)};LinearProgressIndicator(progress={worker.percent.coerceIn(0,100)/100f},modifier=Modifier.fillMaxWidth().height(4.dp),color=if(worker.status=="Fail")MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,trackColor=MaterialTheme.colorScheme.surface);worker.failedAt?.let{Text("ব্যর্থ: $it",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.error)}}};if(pair.size==1)Spacer(Modifier.weight(1f))}}
     }
-    if(isRendering){OutlinedButton(onClick=onCancel,modifier=Modifier.fillMaxWidth(),border=BorderStroke(1.dp,CrimsonAccent),colors=ButtonDefaults.outlinedButtonColors(contentColor=CrimsonAccent)){Text("× Cancel Render Job",fontWeight=FontWeight.Bold)}}
-    if(video!=null&&p==100){Button(onClick={onPreview(video)},modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=NeonLime,contentColor=ForestBg)){Text("▶️ থিয়েটার প্রিভিউ")};OutlinedButton(onClick={onDownload(video)},modifier=Modifier.fillMaxWidth()){Text("⬇️ ডাউনলোড করো")};TextButton(onClick=onNewProject){Text("নতুন প্রজেক্ট",color=NeonLime)}}
-    if(error!=null){Button(onClick=onRetry,modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=Color(0xFFFF4D4D),contentColor=Color.White)){Text("আবার চেষ্টা করো")};OutlinedButton(onClick=onPickAnother,modifier=Modifier.fillMaxWidth()){Text("অন্য ZIP বেছে নাও")}}
+    if(error!=null)Text(error,color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodySmall)
+    if(isRendering)OutlinedButton(onClick=onCancel,modifier=Modifier.fillMaxWidth()){Text("রেন্ডার বাতিল")}
+    if(video!=null&&p==100){Button(onClick={onPreview(video)},modifier=Modifier.fillMaxWidth(),shape=CircleShape){Icon(Icons.Rounded.PlayArrow,null);Spacer(Modifier.width(6.dp));Text("থিয়েটার প্রিভিউ")};FilledTonalButton(onClick={onDownload(video)},modifier=Modifier.fillMaxWidth(),shape=CircleShape){Icon(Icons.Rounded.Download,null);Spacer(Modifier.width(6.dp));Text("গ্যালারিতে সেভ")};TextButton(onClick=onNewProject,modifier=Modifier.fillMaxWidth()){Text("নতুন প্রজেক্ট")}}
+    if(error!=null){Button(onClick=onRetry,modifier=Modifier.fillMaxWidth(),shape=CircleShape){Text("আবার চেষ্টা করো")};OutlinedButton(onClick=onPickAnother,modifier=Modifier.fillMaxWidth(),shape=CircleShape){Text("অন্য ফাইল বেছে নাও")}}
    }
   }
  }
-}
+
 
 @Composable
 private fun QuickCard(modifier: Modifier, title: String, sub: String, icon: androidx.compose.ui.graphics.vector.ImageVector, click: () -> Unit) {

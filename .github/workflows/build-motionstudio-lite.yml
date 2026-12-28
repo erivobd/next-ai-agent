@@ -41,16 +41,16 @@ jobs:
         run: gradle assembleDebug --no-daemon
 
       - name: Rename APK
-        run: cp motionstudio-lite/app/build/outputs/apk/debug/app-debug.apk motionstudio-lite-v1.0.0.apk
+        run: cp motionstudio-lite/app/build/outputs/apk/debug/app-debug.apk motionstudio-lite-v2.0.0.apk
 
       - name: Publish permanent public GitHub Release (lite-latest)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           if gh release view lite-latest >/dev/null 2>&1; then
-            gh release upload lite-latest motionstudio-lite-v1.0.0.apk --clobber
+            gh release upload lite-latest motionstudio-lite-v2.0.0.apk --clobber
           else
-            gh release create lite-latest motionstudio-lite-v1.0.0.apk \
-              --title "MotionStudio Lite (Open-Source BYOK)" \
-              --notes "100% on-device BYOK Material 3 editor shell. Zero GitHub Secrets needed; permanent download link."
+            gh release create lite-latest motionstudio-lite-v2.0.0.apk \
+              --title "MotionStudio Lite 2.0.0 (On-device BYOK)" \
+              --notes "MotionStudio Lite 2.0.0 on-device BYOK editor. API keys stay in private app storage."
           fi

@@ -240,7 +240,7 @@
     renderAccountCard();
   }
   document.addEventListener("click", event => {
-    if (event.target.closest(".set-k-save") || event.target.closest("#saveErrorKeyBtn")) {
+    if (event.target.closest(".set-k-save") || event.target.closest("#errPopupSave")) {
       setTimeout(async () => {
         if (!session) return;
         try { await saveVault(readLocalKeys()); toast("API Key লোকাল ও ক্লাউডে সেভ হয়েছে ✓"); }

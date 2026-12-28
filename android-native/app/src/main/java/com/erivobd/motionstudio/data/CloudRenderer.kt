@@ -590,17 +590,18 @@ object CloudRenderer {
                 put(MediaStore.MediaColumns.IS_PENDING, 1)
             }
             val resolver = context.contentResolver
-            val itemUri = resolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values) ?: return false
+            val itemUri = resolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values) ?: throw IOException("MediaStore insert failed")
             Thread {
                 var connection: HttpURLConnection? = null
                 try {
-                    connection = URL(url).openConnection() as HttpURLConnection
-                    connection.connectTimeout = 30000
-                    connection.readTimeout = 120000
-                    connection.instanceFollowRedirects = true
-                    connection.connect()
-                    if (connection.responseCode !in 200..299) throw IOException("MP4 download HTTP " + connection.responseCode)
-                    BufferedInputStream(connection.inputStream).use { input ->
+                    val conn = URL(url).openConnection() as HttpURLConnection
+                    connection = conn
+                    conn.connectTimeout = 30000
+                    conn.readTimeout = 120000
+                    conn.instanceFollowRedirects = true
+                    conn.connect()
+                    if (conn.responseCode !in 200..299) throw IOException("MP4 download HTTP " + conn.responseCode)
+                    BufferedInputStream(conn.inputStream).use { input ->
                         resolver.openOutputStream(itemUri, "w")?.use { output ->
                             val buffer = ByteArray(64 * 1024)
                             while (true) {

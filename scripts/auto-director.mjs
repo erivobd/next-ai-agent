@@ -511,7 +511,7 @@ async function renderCrimsonMode({scenes,transcript,dur,aspectRatio,images}){
    const wantVideo=scene.mediaPreference==='stock_video';videoPreference.set(scene.id,wantVideo);
    if(!wantVideo){log('Crimson media route',scene.id,'ai_image: skip stock libraries');continue;}
    const query=stockQuery(scene.stockQuery||scene.stockVideoQuery,scene),all=[];
-   try{all.push(...await stockMedia(query,true,s.transcript));}catch(e){log('Stock video lookup',scene.id,e.message);}
+   try{all.push(...await stockMedia(query,true,scene.transcript));}catch(e){log('Stock video lookup',scene.id,e.message);}
    for(const q of scene.queries.slice(0,1)){try{const archive=await collectPublicDomainMedia(q,5,currentVideoContext);all.push(...archive.filter(x=>x.kind==='video'));}catch(e){log('Archive video lookup',scene.id,e.message);}}
    const unique=[...new Map(all.map(x=>[x.url,x])).values()].map(c=>({...c,sceneTranscript:scene.transcript,stockQuery:query})).filter(metadataQc);
    for(const c of unique){if(!c.url||seenAssets.has(c.url))continue;seenAssets.add(c.url);const ext='.mp4';candidates.push({id:scene.id+'-'+c.source+'-'+candidates.length,sceneId:scene.id,candidate:c,file:path.join(root,'.qc','crimson-'+scene.id+'-'+candidates.length+ext)});}
@@ -646,7 +646,7 @@ const prompt='You are a cinematic documentary storyboard and media-routing direc
   for(const s of plan.entries().map(x=>x[1])){
    if(s.mediaPreference!=='stock_video'){log('Media route',s.id,'ai_image: skip stock libraries');continue;}
    const query=stockQuery(s.stockQuery||s.stockVideoQuery,s),all=[];
-   try{all.push(...await stockMedia(query,true,scene.transcript));}catch(e){log('Stock video lookup',s.id,e.message);}
+   try{all.push(...await stockMedia(query,true,s.transcript));}catch(e){log('Stock video lookup',s.id,e.message);}
    for(const q of s.queries.slice(0,1)){try{const archive=await collectPublicDomainMedia(q,5,currentVideoContext);all.push(...archive.filter(x=>x.kind==='video'));}catch(e){log('Archive video lookup',s.id,e.message);}}
    const unique=[...new Map(all.map(x=>[x.url,x])).values()].map(c=>({...c,sceneTranscript:s.transcript,stockQuery:query})).filter(metadataQc);
    let n=0;for(const c of unique){if(!c.url||seen.has(c.url))continue;seen.add(c.url);const ext='.mp4';candidates.push({id:s.id+'-C'+(++n),sceneId:s.id,candidate:c,file:path.join(root,'.qc',s.id+'-'+n+ext)});if(n>=4)break;}

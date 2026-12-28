@@ -586,7 +586,15 @@ async function main(){
   transcript=parseSrt(await fs.readFile(srtFile,'utf8'),dur);
  }else if(scriptFile){
   log('Transcript source: script.txt; Faster-Whisper completely skipped:',path.relative(root,scriptFile));
-  transcript=parseScript(await fs.readFile(scriptFile,'utf8'),dur);
+  const scriptText=(await fs.readFile(scriptFile,'utf8')).replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n');
+  transcript=parseScript(scriptText,dur);
+  if(transcript.source==='SRT'){
+   const normalizedSrt=scriptText.trim().replace(/\n*$/,'')+'\n';
+   const generatedSrtPath=path.join(root,'subtitles.srt');
+   await fs.writeFile(generatedSrtPath,normalizedSrt,'utf8');
+   transcript.sourceSrtPath=path.relative(root,generatedSrtPath);
+   log('Normalized SRT source recorded:',transcript.sourceSrtPath,'(parsed from script.txt; no uploaded *.srt found)');
+  }
  }else{
   log('Transcript source: Faster-Whisper fallback (no SRT or script.txt supplied)');
   transcript=await transcribe(audio);

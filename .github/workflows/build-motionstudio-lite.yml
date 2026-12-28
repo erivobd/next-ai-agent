@@ -36,24 +36,57 @@ jobs:
         with:
           gradle-version: "8.7"
 
-      - name: Build Debug APK
+      - name: Build signed Release APK
         working-directory: motionstudio-lite
-        run: gradle assembleDebug --no-daemon
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 || secrets.ANDROID_KEYSTORE }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [[ -z "${ANDROID_KEYSTORE_BASE64:-}" || -z "${ANDROID_KEYSTORE_PASSWORD:-}" || -z "${ANDROID_KEY_ALIAS:-}" || -z "${ANDROID_KEY_PASSWORD:-}" ]]; then
+            echo "::error::Permanent signing secrets are required: ANDROID_KEYSTORE_BASE64 (or ANDROID_KEYSTORE), ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD."
+            exit 1
+          fi
+          gradle wrapper --gradle-version 8.7 --distribution-type bin
+          ./gradlew assembleRelease --no-daemon
 
-      - name: Rename APK
-        run: cp motionstudio-lite/app/build/outputs/apk/debug/app-debug.apk motionstudio-lite-v2.0.0.apk
+      - name: Verify and stage signed APK
+        run: |
+          set -euo pipefail
+          APK="motionstudio-lite/app/build/outputs/apk/release/app-release.apk"
+          test -s "$APK"
+          BUILD_TOOLS="$ANDROID_HOME/build-tools/34.0.0"
+          "$BUILD_TOOLS/apksigner" verify --verbose "$APK"
+          cp "$APK" motionstudio-lite-release.apk
+          cat > version.json <<'JSON'
+          {
+            "versionCode": 3,
+            "versionName": "2.1.0",
+            "apkUrl": "https://github.com/erivobd/next-ai-agent/releases/download/lite-latest/motionstudio-lite-release.apk",
+            "notes": "Firebase অ্যাকাউন্ট লগইন ও API Key ক্লাউড সিঙ্ক + ইন-অ্যাপ অটো আপডেট + ফিউচার-প্রুফ Gemini মডেল সাপোর্ট।"
+          }
+          JSON
+
+      - name: Upload signed APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: motionstudio-lite-v2.1.0
+          path: |
+            motionstudio-lite-release.apk
+            version.json
+          retention-days: 14
 
       - name: Publish permanent public GitHub Release (lite-latest)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          set -euo pipefail
           if gh release view lite-latest >/dev/null 2>&1; then
-            while IFS= read -r asset; do
-              [ -n "$asset" ] && gh release delete-asset lite-latest "$asset" --yes || true
-            done < <(gh release view lite-latest --json assets --jq '.assets[].name')
-            gh release upload lite-latest motionstudio-lite-v2.0.0.apk --clobber
+            gh release upload lite-latest motionstudio-lite-release.apk version.json --clobber
           else
-            gh release create lite-latest motionstudio-lite-v2.0.0.apk \
-              --title "MotionStudio Lite 2.0.0 (On-device BYOK)" \
-              --notes "MotionStudio Lite 2.0.0 on-device BYOK editor. API keys stay in private app storage."
+            gh release create lite-latest motionstudio-lite-release.apk version.json \
+              --title "MotionStudio Lite 2.1.0" \
+              --notes "Signed MotionStudio Lite 2.1.0. Firebase email login, cloud BYOK vault, and zero-token in-app updater."
           fi

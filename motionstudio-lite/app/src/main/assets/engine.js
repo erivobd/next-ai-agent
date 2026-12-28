@@ -286,7 +286,8 @@
     const key = getKey("gemini");
     if (!key) { reportGeminiKeyError("invalid", "Gemini API key সেভ করা নেই।"); throw new Error("Gemini API key প্রয়োজন"); }
     const prompt = "You are a documentary video editor. Return ONLY valid JSON with {scenes:[{startSec:number,endSec:number,headlineBn:string,mediaPreference:'stock_video'|'stock_photo'|'ai_image',stockQuery:string,imagePrompt:string}]}. Preserve every input cue exact startSec and endSec, one scene per cue, no merged or changed timestamps. Use natural concise Bengali headlines. Queries must describe cinematic real-world documentary footage. Never request biology, microscope, medical lab, music studio, recording studio or audio equipment visuals. For each cue: " + JSON.stringify(cues);
-    let candidates = workingGeminiModel ? [workingGeminiModel] : await discoverGeminiModels(key);
+    let candidates = await discoverGeminiModels(key);
+    if (workingGeminiModel) candidates = [workingGeminiModel, ...candidates.filter(name => name !== workingGeminiModel)];
     let lastFailure = null;
     while (candidates.length) {
       const model = candidates.shift();

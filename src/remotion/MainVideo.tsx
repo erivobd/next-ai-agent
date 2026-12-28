@@ -113,7 +113,7 @@ export const MainVideo: React.FC<MainVideoProps> = ({
   const totalSec = Math.max(totalDurationSec ?? project.durationSec, project.durationSec);
   const normalizedScenes = [...project.scenes].sort((a, b) => a.startSec - b.startSec).map((scene) => ({
     ...scene,
-    endSec: Math.min(totalSec, Math.max(scene.startSec + 1 / fps, Number(scene.endSec || totalSec))),
+    endSec: srtCueLocked ? Math.min(totalSec, Number(scene.endSec || totalSec)) : Math.min(totalSec, Math.max(scene.startSec + 1 / fps, Number(scene.endSec || totalSec))),
   }));
 
   const style = getStyleById(styleId);

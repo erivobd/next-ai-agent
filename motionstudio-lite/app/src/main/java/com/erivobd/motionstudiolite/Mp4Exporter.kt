@@ -16,6 +16,7 @@ import android.media.MediaCodecInfo
 import android.media.MediaCodecList
 import android.media.MediaMetadataRetriever
 import android.media.MediaMuxer
+import android.media.MediaFormat
 import android.net.Uri
 import android.os.Build
 import android.provider.MediaStore
@@ -43,7 +44,7 @@ class Mp4Exporter(private val context: Context) {
         val totalFrames = max(1, (totalSeconds * fps).toInt())
         val temp = File(context.cacheDir, "motionlite-${System.currentTimeMillis()}.mp4")
         val (codec, format) = findEncoder()
-        val mediaFormat = MediaCodec.createVideoFormat("video/avc", width, height).apply {
+        val mediaFormat = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, width, height).apply {
             setInteger(MediaFormatKeys.COLOR_FORMAT, format)
             setInteger(MediaFormatKeys.BIT_RATE, max(1_500_000, width * height * fps / 7))
             setInteger(MediaFormatKeys.FRAME_RATE, fps)

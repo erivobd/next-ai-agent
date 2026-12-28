@@ -1,0 +1,61 @@
+package com.erivobd.motionstudiolite
+
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.webkit.JavascriptInterface
+import android.webkit.WebView
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.Base64
+import java.util.concurrent.Executors
+
+class MotionLiteBridge(private val context: Context, private val webView: WebView) {
+    private val prefs = context.getSharedPreferences("motion_lite_private_keys", Context.MODE_PRIVATE)
+    private val io = Executors.newCachedThreadPool()
+    private val allowedHosts = setOf("api.cloudflare.com", "generativelanguage.googleapis.com", "pixabay.com", "api.unsplash.com", "api.pexels.com")
+    @JavascriptInterface fun saveKey(keyId: String, value: String) {
+        if (keyId in setOf("gemini", "cf_acc", "cf_tok", "pixabay", "unsplash", "pexels")) prefs.edit().putString(keyId, value.trim()).apply()
+    }
+    @JavascriptInterface fun getKey(keyId: String): String = if (keyId in setOf("gemini", "cf_acc", "cf_tok", "pixabay", "unsplash", "pexels")) prefs.getString(keyId, "") ?: "" else ""
+    @JavascriptInterface fun deleteAllKeys() { prefs.edit().clear().apply() }
+    @JavascriptInterface fun httpRequest(reqId: String, url: String, method: String, headersJson: String, body: String) {
+        io.execute {
+            var status = 0; var responseBody = ""; var isBase64 = false
+            try {
+                val parsed = URL(url)
+                require(parsed.protocol == "https" && parsed.host.lowercase() in allowedHosts) { "Blocked API host" }
+                val conn = (parsed.openConnection() as HttpURLConnection).apply {
+                    requestMethod = method.uppercase(); connectTimeout = 20000; readTimeout = 60000; instanceFollowRedirects = true; doInput = true
+                }
+                val headers = JSONObject(headersJson.ifBlank { "{}" }); val names = headers.keys()
+                while (names.hasNext()) { val name = names.next(); conn.setRequestProperty(name, headers.optString(name)) }
+                if (method.uppercase() !in setOf("GET", "HEAD") && body.isNotEmpty()) {
+                    conn.doOutput = true; conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+                }
+                status = conn.responseCode
+                val bytes = (if (status >= 400) conn.errorStream else conn.inputStream)?.use { it.readBytes() } ?: ByteArray(0)
+                if (conn.contentType.orEmpty().startsWith("image/")) { responseBody = Base64.getEncoder().encodeToString(bytes); isBase64 = true }
+                else responseBody = bytes.toString(Charsets.UTF_8)
+                conn.disconnect()
+            } catch (e: Exception) { status = -1; responseBody = JSONObject().put("nativeError", e.message ?: "Network request failed").toString() }
+            val result = JSONObject().put("reqId", reqId).put("status", status).put("body", responseBody).put("isBase64", isBase64)
+            webView.post { webView.evaluateJavascript("window.__motionLiteHttpResult && window.__motionLiteHttpResult(" + JSONObject.quote(result.toString()) + ")", null) }
+        }
+    }
+    @JavascriptInterface fun exportMp4(jobJson: String) {
+        io.execute {
+            try { Mp4Exporter(context).export(jobJson) { progress ->
+                val payload = JSONObject(progress)
+                webView.post { webView.evaluateJavascript("window.__motionLiteExportProgress && window.__motionLiteExportProgress(" + JSONObject.quote(payload.toString()) + ")", null) }
+            } } catch (e: Exception) {
+                val payload = JSONObject().put("percent", 0).put("stage", "error").put("done", true).put("error", e.message ?: "Export failed").put("savedName", "")
+                webView.post { webView.evaluateJavascript("window.__motionLiteExportProgress && window.__motionLiteExportProgress(" + JSONObject.quote(payload.toString()) + ")", null) }
+            }
+        }
+    }
+    @JavascriptInterface fun openExternalUrl(url: String) {
+        try { val uri = Uri.parse(url); if (uri.scheme == "https") context.startActivity(Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } catch (_: Exception) { }
+    }
+}

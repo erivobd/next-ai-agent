@@ -311,10 +311,10 @@ class Mp4Exporter(private val context: Context) {
             "pop"->sc=if (entering) 0.62f+0.38f*q else 1f+0.12f*inv
             "rise"->dy=if (entering) 0.12f*inv else -0.12f*inv
             "spin_in"->rot=if (entering) -180f*inv else 180f*inv
-            "bounce_in"->sc=if (entering) 0.65f+0.35f*(1f-(1f-t)*(1f-t)*Math.cos(t*9f).toFloat()) else 1f
-            "shake_in"->dx=if (entering) Math.sin(t*32f).toFloat()*0.025f*inv else 0f
-            "rock_in"->rot=if (entering) Math.sin(t*10f).toFloat()*8f*inv else 0f
-            "elastic"->sc=if (entering) 0.6f+0.4f*(1f-Math.pow(2.0,(-8f*t).toDouble()).toFloat()*Math.cos(t*14f).toFloat()) else 1f
+            "bounce_in"->sc=if (entering) 0.65f+0.35f*(1f-(1f-t)*(1f-t)*Math.cos((t*9f).toDouble()).toFloat()) else 1f
+            "shake_in"->dx=if (entering) Math.sin((t*32f).toDouble()).toFloat()*0.025f*inv else 0f
+            "rock_in"->rot=if (entering) Math.sin((t*10f).toDouble()).toFloat()*8f*inv else 0f
+            "elastic"->sc=if (entering) 0.6f+0.4f*(1f-Math.pow(2.0,(-8f*t).toDouble()).toFloat()*Math.cos((t*14f).toDouble()).toFloat()) else 1f
             "float_in"->dy=if (entering) 0.06f*inv else -0.04f*inv
         }
         if(!entering){sc=1f+(sc-1f)*inv;dx*=inv;dy*=inv;rot*=inv;alpha=1f-(1f-alpha)*inv}

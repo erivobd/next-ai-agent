@@ -23,6 +23,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
+import java.net.URL
 import java.util.Base64
 import kotlin.math.max
 import kotlin.math.min
@@ -110,6 +111,7 @@ class Mp4Exporter(private val context: Context) {
             muxer.release(); muxer = null
             codec.stop(); codec.release()
             retrievers.values.forEach { try { it.release() } catch (_: Exception) {} }
+            retrievers.keys.forEach { File(context.cacheDir, "motion-video-$it.mp4").delete() }
             imageCache.values.forEach { it?.recycle() }
             progress(JSONObject().put("percent", 96).put("stage", "Gallery-তে সেভ হচ্ছে").put("done", false).put("error", "").put("savedName", "").toString())
             val title = job.optString("title", "MotionStudio-Lite").replace(Regex("[^\\p{L}\\p{N} _-]"), "").trim().ifBlank { "MotionStudio-Lite" }.take(70)

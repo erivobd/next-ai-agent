@@ -478,7 +478,7 @@ const prompt='Create a high-retention crimson investigative documentary edit pla
   let template=CRIMSON_CARD_TEMPLATES.includes(row.template)?row.template:crimsonFallbackTemplate(scene.transcript);
   const cardSource=row.cardData&&typeof row.cardData==='object'?row.cardData:row.data;
   const raw=cardSource&&typeof cardSource==='object'?safeSceneData(cardSource,scene.transcript):{};
-  const data={...raw,headline,title:validBengaliHeadline(row.title,2,4)?sanitizeBengaliHeadline(row.title):headline,caseId:String(index+1).padStart(2,'0')};
+  const groundedTitle=groundedPhrase(sanitizeBengaliHeadline(row.title),scene.transcript,2,4);const data={...raw,headline,title:validBengaliHeadline(groundedTitle,2,4)?groundedTitle:headline,caseId:String(index+1).padStart(2,'0')};
   const items=(Array.isArray(row.items)?row.items:[]).map(x=>groundedPhrase(x,scene.transcript,2,5)).filter(Boolean);
   const labels=(Array.isArray(row.labels)?row.labels:[]).map(x=>groundedPhrase(x,scene.transcript,2,5)).filter(Boolean);
   if(template==='crimson-live-counter'){

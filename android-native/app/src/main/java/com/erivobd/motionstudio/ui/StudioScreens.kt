@@ -59,6 +59,7 @@ private val AI_OPTIONS = listOf(
     AiTargetOption("chatgpt", "ChatGPT", "স্ক্রিপ্ট থাকলে চলে", "https://chatgpt.com/")
 )
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
     renderScope: CoroutineScope,

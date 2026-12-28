@@ -115,7 +115,6 @@ fun HomeScreen(
     studioStep: Int,
     onStudioStepChange: (Int) -> Unit
 ) {
-{
  val context=LocalContext.current
  var inputMode by rememberSaveable { mutableStateOf(if(selectedSrtName.isNotBlank()) "srt" else "text") }
  var mode by rememberSaveable { mutableStateOf("crimson_investigative") }

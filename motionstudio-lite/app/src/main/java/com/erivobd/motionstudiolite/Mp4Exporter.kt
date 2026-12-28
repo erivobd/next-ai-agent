@@ -42,8 +42,7 @@ class Mp4Exporter(private val context: Context) {
         val totalSeconds = durations.sum()
         val totalFrames = max(1, (totalSeconds * fps).toInt())
         val temp = File(context.cacheDir, "motionlite-${System.currentTimeMillis()}.mp4")
-        val codec = findEncoder()
-        val format = MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Planar
+        val (codec, format) = findEncoder()
         val mediaFormat = MediaCodec.createVideoFormat("video/avc", width, height).apply {
             setInteger(MediaFormatKeys.COLOR_FORMAT, format)
             setInteger(MediaFormatKeys.BIT_RATE, max(1_500_000, width * height * fps / 7))
@@ -70,7 +69,7 @@ class Mp4Exporter(private val context: Context) {
                 }
                 val clip = clips.getJSONObject(clipIndex)
                 val bitmap = drawFrame(width, height, clip, seconds - clipStart, durations[clipIndex], imageCache, retrievers, clipIndex)
-                val yuv = bitmapToYuv420(bitmap)
+                val yuv = bitmapToYuv420(bitmap, format == MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420SemiPlanar)
                 bitmap.recycle()
                 var inputIndex = codec.dequeueInputBuffer(timeoutUs)
                 while (inputIndex < 0) {
@@ -136,13 +135,19 @@ class Mp4Exporter(private val context: Context) {
         }
     }
 
-    private fun findEncoder(): MediaCodec {
+    private fun findEncoder(): Pair<MediaCodec, Int> {
         val list = MediaCodecList(MediaCodecList.REGULAR_CODECS)
-        val name = list.codecInfos.firstOrNull { info ->
-            info.isEncoder && info.supportedTypes.any { it.equals("video/avc", true) } &&
-                info.getCapabilitiesForType("video/avc").colorFormats.contains(MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Planar)
-        }?.name ?: error("এই ডিভাইসে H.264 YUV encoder পাওয়া যায়নি")
-        return MediaCodec.createByCodecName(name)
+        for (info in list.codecInfos) {
+            if (!info.isEncoder || info.supportedTypes.none { it.equals("video/avc", true) }) continue
+            val formats = info.getCapabilitiesForType("video/avc").colorFormats
+            val selected = when {
+                formats.contains(MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Planar) -> MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Planar
+                formats.contains(MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420SemiPlanar) -> MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420SemiPlanar
+                else -> 0
+            }
+            if (selected != 0) return MediaCodec.createByCodecName(info.name) to selected
+        }
+        error("এই ডিভাইসে H.264 YUV encoder পাওয়া যায়নি")
     }
 
     private fun drain(codec: MediaCodec, muxer: MediaMuxer, info: MediaCodec.BufferInfo, onFormat: (Int, Boolean) -> Unit) {
@@ -258,7 +263,7 @@ class Mp4Exporter(private val context: Context) {
 
     private fun parseColor(value: String, fallback: Int): Int = try { Color.parseColor(value) } catch (_: Exception) { fallback }
 
-    private fun bitmapToYuv420(bitmap: Bitmap): ByteArray {
+    private fun bitmapToYuv420(bitmap: Bitmap, semiPlanar: Boolean): ByteArray {
         val w = bitmap.width; val h = bitmap.height; val pixels = IntArray(w * h); bitmap.getPixels(pixels, 0, w, 0, 0, w, h)
         val ySize = w * h; val uvSize = ySize / 4; val out = ByteArray(ySize + uvSize * 2)
         var yIndex = 0; var uIndex = ySize; var vIndex = ySize + uvSize
@@ -269,7 +274,13 @@ class Mp4Exporter(private val context: Context) {
             val v = ((112 * r - 94 * g - 18 * b + 128) shr 8) + 128
             out[yIndex++] = y.coerceIn(0, 255).toByte()
             if (row % 2 == 0 && col % 2 == 0) {
-                out[uIndex++] = u.coerceIn(0, 255).toByte(); out[vIndex++] = v.coerceIn(0, 255).toByte()
+                if (semiPlanar) {
+                    out[uIndex++] = u.coerceIn(0, 255).toByte()
+                    out[uIndex++] = v.coerceIn(0, 255).toByte()
+                } else {
+                    out[uIndex++] = u.coerceIn(0, 255).toByte()
+                    out[vIndex++] = v.coerceIn(0, 255).toByte()
+                }
             }
         }
         return out

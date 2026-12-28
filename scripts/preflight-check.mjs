@@ -28,12 +28,27 @@ try{
  const scenes=Array.isArray(meta.scenes)?meta.scenes:[];
  if(!(duration>0)||!scenes.length)throw Error('meta.json must contain durationSec and a non-empty scenes array');
  scenes.sort((a,b)=>Number(a.start)-Number(b.start));
- if(Math.abs(Number(scenes[0].start))>0.002)throw Error('Storyboard must start at exactly 0.000s');
+ const srtLocked=meta.srtCueLocked===true;
+ let srtCues=[];
+ if(srtLocked){
+  const walk=dir=>fs.existsSync(dir)?fs.readdirSync(dir,{withFileTypes:true}).flatMap(e=>e.isDirectory()?walk(path.join(dir,e.name)):[path.join(dir,e.name)]):[];
+  const srtPath=walk(jobDir).find(file=>/\.srt$/i.test(file));
+  if(!srtPath)throw Error('srtCueLocked is true but the source SRT file is missing');
+  const raw=fs.readFileSync(srtPath,'utf8').replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n');
+  const timestamp=value=>{const m=value.match(/^(\d{2,}):(\d{2}):(\d{2})[,.](\d{3})$/);if(!m)throw Error('Invalid SRT timestamp '+value);return Number(m[1])*3600+Number(m[2])*60+Number(m[3])+Number(m[4])/1000;};
+  for(const block of raw.split(/\n\s*\n+/)){const m=block.match(/(\d{2,}:\d{2}:\d{2}[,.]\d{3})\s*-->\s*(\d{2,}:\d{2}:\d{2}[,.]\d{3})/);if(!m)continue;const text=block.slice(block.indexOf(m[0])+m[0].length).replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim();if(text)srtCues.push({start:timestamp(m[1]),end:timestamp(m[2]),text});}
+  if(!srtCues.length)throw Error('Source SRT has no valid cues');
+  const groups=new Map();
+  for(const scene of scenes){const cueIndex=Number(scene.srtCueIndex);if(!Number.isInteger(cueIndex)||cueIndex<1||cueIndex>srtCues.length)throw Error('Scene '+scene.id+' is missing a valid srtCueIndex');const group=groups.get(cueIndex)||[];group.push(scene);groups.set(cueIndex,group);}
+  if(groups.size!==srtCues.length)throw Error('Scene/SRT cue count mismatch: '+groups.size+' mapped cues vs '+srtCues.length+' source cues');
+  for(let cueIndex=1;cueIndex<=srtCues.length;cueIndex++){const cue=srtCues[cueIndex-1],group=groups.get(cueIndex)||[];if(!group.length)throw Error('SRT cue '+cueIndex+' has no scene');group.sort((a,b)=>Number(a.start)-Number(b.start));if(Math.abs(Number(group[0].start)-cue.start)>0.001||Math.abs(Number(group.at(-1).end)-cue.end)>0.001)throw Error('SRT cue '+cueIndex+' boundary drift: expected '+cue.start+'..'+cue.end);for(let j=0;j<group.length;j++){if(Number(group[j].start)<cue.start-0.001||Number(group[j].end)>cue.end+0.001||Number(group[j].end)<=Number(group[j].start))throw Error('Scene escaped SRT cue '+cueIndex);if(j&&Math.abs(Number(group[j-1].end)-Number(group[j].start))>0.001)throw Error('Split SRT cue '+cueIndex+' has a gap/overlap');}}
+ }else if(Math.abs(Number(scenes[0].start))>0.002)throw Error('Storyboard must start at exactly 0.000s');
  const seen=new Set();
  for(let i=0;i<scenes.length;i++){
   const scene=scenes[i],start=Number(scene.start),end=Number(scene.end);
   if(!Number.isFinite(start)||!Number.isFinite(end)||end<=start)throw Error('Invalid scene timing: '+scene.id);
-  if(i&&Math.abs(Number(scenes[i-1].end)-start)>0.002)throw Error('Storyboard gap/overlap between '+scenes[i-1].id+' and '+scene.id);
+  if(!srtLocked&&i&&Math.abs(Number(scenes[i-1].end)-start)>0.002)throw Error('Storyboard gap/overlap between '+scenes[i-1].id+' and '+scene.id);
+  if(srtLocked){const cue=srtCues[Number(scene.srtCueIndex)-1],headline=String(scene.title||scene.headline||scene.data?.headline||'');if(/[\u09BE-\u09CD]/u.test(cue.text)&&!/[\u09BE-\u09CD]/u.test(headline))throw Error('Bengali headline lost combining marks in '+scene.id+' for SRT cue '+scene.srtCueIndex);}
   if(scene.mediaPath){
    const rel=String(scene.mediaPath).replace(/^media\//i,'');
    const target=file(path.join(jobDir,'media'),rel);
@@ -48,7 +63,7 @@ try{
    checkLarge(path.join(preparedDir,'sfx',sfx+'.wav'),'Scene SFX '+sfx);
   }
  }
- if(Math.abs(Number(scenes.at(-1).end)-duration)>0.002)throw Error('Storyboard does not end at exact audioDuration: '+scenes.at(-1).end+' != '+duration);
+ if(!srtLocked&&Math.abs(Number(scenes.at(-1).end)-duration)>0.002)throw Error('Storyboard does not end at exact audioDuration: '+scenes.at(-1).end+' != '+duration);
  const fonts=fs.existsSync(path.join(preparedDir,'fonts'))?fs.readdirSync(path.join(preparedDir,'fonts')).filter(n=>n.toLowerCase().endsWith('.ttf')):[];
  if(!fonts.length)throw Error('No bundled Bengali TTF fonts found in prepared-project/fonts');
  for(const name of fonts)checkLarge(path.join(preparedDir,'fonts',name),'Bengali font '+name);

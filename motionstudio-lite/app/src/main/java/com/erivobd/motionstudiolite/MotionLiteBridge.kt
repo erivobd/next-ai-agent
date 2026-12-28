@@ -11,6 +11,7 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.Base64
+import java.io.File
 import java.io.FileOutputStream
 import java.util.concurrent.Executors
 

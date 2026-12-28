@@ -204,7 +204,6 @@ function prepareProject() {
   const bgmFile=findNamedFile(projectRoot,name=>/^bgm\./i.test(name));
   let durationSec=audioFile?probeDuration(audioFile):0;
   if(!Number.isFinite(durationSec)||durationSec<=0) durationSec=maxSceneEndSec;
-  const srtLockedAutoDirector=Boolean(metaConfig.autoDirector&&metaConfig.srtCueLocked)&&walkFiles(projectRoot).some(file=>/\.srt$/i.test(file));
   if(!Number.isFinite(durationSec)||durationSec<=0) durationSec=5;
   const totalFrames=Math.max(1,Math.ceil(durationSec*fps));
   const normalizedScenes=normalizeScenes(durationSec);

@@ -464,7 +464,7 @@
       probe.onloadedmetadata = () => { const d = Number(probe.duration) || 0; URL.revokeObjectURL(url); resolve(d); };
       probe.onerror = () => { URL.revokeObjectURL(url); resolve(0); }; probe.src = url;
     });
-    const manifest = { width,height,fps:30,durationSec:Math.max(cursor,audioDuration),title,clips,bgMode:state.bgMode||"color",bgColor:state.bgColor||"#0E1015",bgBlur:Number(state.bgBlur??18),bgImageUrl:state.bgImageUrl||"" };
+    const manifest = { width,height,fps:30,durationSec:Math.max(cursor,audioDuration),title,clips,resolution:state.res||"1080P",bgMode:state.bgMode||"color",bgColor:state.bgColor||"#0E1015",bgBlur:Number(state.bgBlur??18),bgImageUrl:state.bgImageUrl||"" };
     if (audioFile && native() && typeof native().saveTempAudioChunk === "function") {
       const bytes = await audioFile.arrayBuffer(), chunkBytes = 256 * 1024; let path = "";
       for (let offset = 0, chunkIndex = 0; offset < bytes.byteLength; offset += chunkBytes, chunkIndex++) {

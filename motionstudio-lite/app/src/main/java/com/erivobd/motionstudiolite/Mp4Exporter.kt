@@ -38,12 +38,16 @@ class Mp4Exporter(private val context: Context) {
         }.start()
     }
 
-    private data class Clip(val json: JSONObject, val start: Double, val end: Double, val transition: String, val transitionDuration: Double, var textBlock: TextBlock? = null)
+    private data class Clip(val json: JSONObject, val start: Double, val end: Double, val transition: String, val transitionDuration: Double, val visualFilter: ColorFilter?, var textBlock: TextBlock? = null)
     private val framePaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val previousPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val scrimPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val burnPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val frameMatrix = Matrix()
+    private val backgroundPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    private val backgroundRect = RectF()
+    private val animInValues = FloatArray(5)
+    private val animOutValues = FloatArray(5)
     private var burnShader: Shader? = null
     private var scrimShader: Shader? = null
     private data class TextBlock(val headline: StaticLayout, val subline: StaticLayout?, val headlinePaint: TextPaint, val sublinePaint: TextPaint)
@@ -60,10 +64,14 @@ class Mp4Exporter(private val context: Context) {
             val start = j.optDouble("startSec", cursor)
             val end = j.optDouble("endSec", start + j.optDouble("duration", 5.0))
             cursor = max(cursor, end)
-            Clip(j, start, max(start + 0.1, end), j.optString("transition", "fade"), j.optDouble("transitionDuration", 0.45).coerceIn(0.0, 2.0))
+            Clip(j, start, max(start + 0.1, end), j.optString("transition", "fade"), j.optDouble("transitionDuration", 0.45).coerceIn(0.0, 2.0), createClipColorFilter(j))
         }
         val duration = job.optDouble("durationSec", clips.maxOf { it.end }).coerceIn(0.1, 3600.0)
         val frames = max(1, kotlin.math.ceil(duration * fps).toInt())
+        val bgMode = job.optString("bgMode", "color")
+        val bgColor = try { Color.parseColor(job.optString("bgColor", "#0E1015")) } catch (_: Exception) { Color.rgb(14,16,21) }
+        val bgBlur = job.optDouble("bgBlur",18.0).toFloat().coerceIn(4f,40f)
+        val bgImageUrl = job.optString("bgImageUrl","")
         scrimShader = LinearGradient(0f, height * 0.5f, 0f, height.toFloat(), Color.TRANSPARENT, 0xE8050711.toInt(), Shader.TileMode.CLAMP)
         burnShader = LinearGradient(0f, 0f, width.toFloat(), height.toFloat(), intArrayOf(0x00F59E0B, 0xCCFFF3C4.toInt(), 0x00F59E0B), null, Shader.TileMode.CLAMP)
         clips.forEach { it.textBlock = createTextBlock(it, width) }
@@ -71,6 +79,8 @@ class Mp4Exporter(private val context: Context) {
         val audioTemp = File(context.cacheDir, "mslite-audio-" + System.currentTimeMillis())
         val cache = LinkedHashMap<String, Bitmap>()
         val motionCache = LinkedHashMap<String, List<Bitmap>>()
+        val blurCache = LinkedHashMap<String, Bitmap>()
+        var bgImage: Bitmap? = null
         val tempAudioAac = File(context.cacheDir, "mslite-audio-" + System.currentTimeMillis() + ".m4a")
         var codec: MediaCodec? = null
         var input: Surface? = null
@@ -93,10 +103,12 @@ class Mp4Exporter(private val context: Context) {
                 }
                 progress(5 + (index + 1) * 15 / max(1, sources.size), "মিডিয়া প্রস্তুত হচ্ছে")
             }
+            if (bgMode == "image" && bgImageUrl.isNotBlank()) bgImage = try { loadBitmap(bgImageUrl,width,height) } catch (_:Exception) { null }
+            if (bgMode == "blur") sources.forEach { src -> cache[src]?.let { blurCache[src]=createBlurBackdrop(it,width,height,bgBlur) } }
             if (sources.isEmpty()) progress(20, "দৃশ্য প্রস্তুত হচ্ছে")
             val format = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, width, height).apply {
                 setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface)
-                setInteger(MediaFormat.KEY_BIT_RATE, 4_500_000)
+                setInteger(MediaFormat.KEY_BIT_RATE, if (width >= 1600 || height >= 1600) 8_000_000 else 4_500_000)
                 setInteger(MediaFormat.KEY_FRAME_RATE, fps)
                 setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 2)
             }
@@ -129,7 +141,7 @@ class Mp4Exporter(private val context: Context) {
                     motionCache[prevSrc]?.lastOrNull() ?: cache[prevSrc] ?: fallback(width, height).also { cache[prevSrc] = it }
                 } else null
                 val canvas = try { inputSurface.lockHardwareCanvas() } catch (_: Exception) { inputSurface.lockCanvas(null) }
-                try { drawScene(canvas, bitmap, previousBitmap, width, height, clip, (sec - clip.start).coerceAtLeast(0.0), clip.end - clip.start) }
+                try { drawScene(canvas, bitmap, previousBitmap, width, height, clip, (sec - clip.start).coerceAtLeast(0.0), clip.end - clip.start, bgMode, bgColor, bgBlur, bgImage, blurCache[src]) }
                 finally { inputSurface.unlockCanvasAndPost(canvas) }
                 drain(encoder, mediaMuxer, info, fps, outputVideoFrameIndex) { track ->
                     if (!muxStarted) { videoTrack = track; mediaMuxer.start(); muxStarted = true }
@@ -200,6 +212,8 @@ class Mp4Exporter(private val context: Context) {
             try { input?.release() } catch (_: Exception) {}
             cache.values.distinct().forEach { if (!it.isRecycled) it.recycle() }
             motionCache.values.flatten().distinct().forEach { if (!it.isRecycled) it.recycle() }
+            blurCache.values.distinct().forEach { if (!it.isRecycled) it.recycle() }
+            bgImage?.let { if (!it.isRecycled) it.recycle() }
             temp.delete(); audioTemp.delete(); tempAudioAac.delete()
             File(context.cacheDir, "export_voiceover.bin").delete()
         }
@@ -282,24 +296,78 @@ class Mp4Exporter(private val context: Context) {
         Canvas(bitmap).drawRect(0f, 0f, width.toFloat(), height.toFloat(), paint)
     }
 
+    private fun animationTransform(name:String,progress:Float,entering:Boolean,out:FloatArray){
+        val t=progress.coerceIn(0f,1f);val q=1f-(1f-t)*(1f-t)*(1f-t);val inv=1f-q
+        var sc=1f;var dx=0f;var dy=0f;var rot=0f;var alpha=1f
+        when(name){
+            "fade_in"->alpha=t
+            "zoom_in"->sc=if (entering) .72f+.28f*q else 1f+.22f*inv
+            "zoom_out"->sc=if (entering) 1.22f-.22f*q else 1f-.22f*inv
+            "slide_left"->dx=if (entering) -.28f*inv else .28f*inv
+            "slide_right"->dx=if (entering) .28f*inv else -.28f*inv
+            "slide_up"->dy=if (entering) -.28f*inv else .28f*inv
+            "slide_down"->dy=if (entering) .28f*inv else -.28f*inv
+            "pop"->sc=if (entering) .62f+.38f*q else 1f+.12f*inv
+            "rise"->dy=if (entering) .12f*inv else -.12f*inv
+            "spin_in"->rot=if (entering) -180f*inv else 180f*inv
+            "bounce_in"->sc=if (entering) .65f+.35f*(1f-(1f-t)*(1f-t)*Math.cos(t*9f).toFloat()) else 1f
+            "shake_in"->dx=if (entering) Math.sin(t*32f).toFloat()*.025f*inv else 0f
+            "rock_in"->rot=if (entering) Math.sin(t*10f).toFloat()*8f*inv else 0f
+            "elastic"->sc=if (entering) .6f+.4f*(1f-Math.pow(2.0,(-8f*t).toDouble()).toFloat()*Math.cos(t*14f).toFloat()) else 1f
+            "float_in"->dy=if (entering) .06f*inv else -.04f*inv
+        }
+        if(!entering){sc=1f+(sc-1f)*inv;dx*=inv;dy*=inv;rot*=inv;alpha=1f-(1f-alpha)*inv}
+        out[0]=sc;out[1]=dx;out[2]=dy;out[3]=rot;out[4]=alpha
+    }
+    private fun createClipColorFilter(j:JSONObject):ColorFilter?{
+        val p=j.optString("filterPreset","None");val i=(j.optDouble("filterIntensity",100.0)/100.0).toFloat().coerceIn(0f,1f)
+        val b=j.optDouble("brightness",0.0).toFloat()/100f;val c=j.optDouble("contrast",0.0).toFloat()/100f;val s=j.optDouble("saturation",0.0).toFloat()/100f;val w=j.optDouble("warmth",0.0).toFloat()/100f
+        var ps=1f;var pc=1f;var pb=0f;var pw=0f;var mono=false
+        when(p){"Fresh"->{ps=1.12f;pb=.035f};"Vivid"->{ps=1.55f;pc=1.12f};"Golden Hour"->{ps=1.22f;pw=.18f};"Teal & Orange"->{ps=1.28f;pc=1.16f;pw=.08f};"Warm"->pw=.2f;"Cool"->pw=-.18f;"Midnight"->{pb=-.2f;pc=1.2f;ps=.88f};"Vintage"->{pw=.22f;ps=.78f;pc=.92f};"Polaroid"->{pw=.12f;pb=.08f;ps=1.08f};"Mono"->mono=true;"Clean"->{pc=1.04f;ps=1.04f}}
+        val sat=(1f+s)*(1f+(ps-1f)*i);val con=(1f+c)*(1f+(pc-1f)*i);val bright=b+pb*i;val warm=w+pw*i
+        if(p=="None"&&b==0f&&c==0f&&s==0f&&w==0f)return null
+        val m=ColorMatrix();m.setSaturation(if(mono)0f else sat.coerceIn(0f,3f));val off=(.5f*(1f-con)+bright)*255f
+        m.postConcat(ColorMatrix(floatArrayOf(con,0f,0f,0f,off,0f,con,0f,0f,off,0f,0f,con,0f,off,0f,0f,0f,1f,0f)))
+        m.postConcat(ColorMatrix(floatArrayOf(1f+warm*.45f,0f,0f,0f,0f,0f,1f+warm*.05f,0f,0f,0f,0f,0f,1f-warm*.45f,0f,0f,0f,0f,0f,1f,0f)))
+        return ColorMatrixColorFilter(m)
+    }
+    private fun createBlurBackdrop(src:Bitmap,w:Int,h:Int,strength:Float):Bitmap{
+        val divisor=(8f+strength).toInt().coerceAtLeast(12);val sw=max(1,w/divisor);val sh=max(1,h/divisor)
+        val small=Bitmap.createBitmap(sw,sh,Bitmap.Config.ARGB_8888);val p=Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        Canvas(small).drawBitmap(src,null,RectF(0f,0f,sw.toFloat(),sh.toFloat()),p)
+        val result=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);Canvas(result).drawBitmap(small,null,RectF(0f,0f,w.toFloat(),h.toFloat()),p);small.recycle();return result
+    }
+
     private fun easeInOutCubic(value: Float): Float {
         val x = value.coerceIn(0f, 1f)
         return if (x < 0.5f) 4f * x * x * x else 1f - Math.pow((-2f * x + 2f).toDouble(), 3.0).toFloat() / 2f
     }
 
-    private fun drawBitmap(canvas: Canvas, bitmap: Bitmap, w: Int, h: Int, scale: Float, dx: Float = 0f, alpha: Int = 255, paint: Paint = framePaint) {
-        paint.alpha = alpha.coerceIn(0, 255)
-        frameMatrix.setScale(scale, scale, w / 2f, h / 2f)
-        frameMatrix.postTranslate(dx, 0f)
-        canvas.drawBitmap(bitmap, frameMatrix, paint)
+    private fun drawBitmap(canvas: Canvas, bitmap: Bitmap, w: Int, h: Int, scale: Float, dx: Float = 0f, alpha: Int = 255, paint: Paint = framePaint, dy: Float = 0f, rotation: Float = 0f) {
+        paint.alpha = alpha.coerceIn(0,255); frameMatrix.setScale(scale,scale,w/2f,h/2f)
+        if(rotation!=0f)frameMatrix.postRotate(rotation,w/2f,h/2f);frameMatrix.postTranslate(dx,dy);canvas.drawBitmap(bitmap,frameMatrix,paint)
     }
 
-    private fun drawScene(canvas: Canvas, bitmap: Bitmap, previous: Bitmap?, w: Int, h: Int, clip: Clip, local: Double, duration: Double) {
-        canvas.drawColor(Color.rgb(12, 15, 29))
+    private fun drawScene(canvas: Canvas, bitmap: Bitmap, previous: Bitmap?, w: Int, h: Int, clip: Clip, local: Double, duration: Double, bgMode:String,bgColor:Int,bgBlur:Float,bgImage:Bitmap?,blurred:Bitmap?) {
+        canvas.drawColor(bgColor)
+        when(bgMode) {
+            "image" -> if(bgImage!=null) { backgroundPaint.colorFilter=null; backgroundRect.set(0f,0f,w.toFloat(),h.toFloat()); canvas.drawBitmap(bgImage,null,backgroundRect,backgroundPaint) }
+            "blur" -> if(blurred!=null) { backgroundPaint.colorFilter=null; backgroundRect.set(0f,0f,w.toFloat(),h.toFloat()); canvas.drawBitmap(blurred,null,backgroundRect,backgroundPaint) }
+        }
+        framePaint.colorFilter=clip.visualFilter
         val transDuration = clip.transitionDuration
         val transitioning = previous != null && clip.transition != "none" && transDuration > 0.0 && local < transDuration
         val p = if (transitioning) easeInOutCubic((local / transDuration).toFloat()) else 1f
         val zoom = 1f + 0.07f * (local / duration.coerceAtLeast(0.1)).toFloat().coerceIn(0f, 1f)
+        val animDur=clip.json.optDouble("animDur",.6).coerceIn(.2,1.5).toFloat()
+        val inName=clip.json.optString("animIn","none").ifBlank{"none"}
+        val outName=clip.json.optString("animOut","none").ifBlank{"none"}
+        val combo=clip.json.optString("animCombo","none").ifBlank{"none"}
+        animationTransform(if(combo!="none")combo else inName,(local/animDur).toFloat().coerceIn(0f,1f),true,animInValues)
+        animationTransform(if(combo!="none")combo else outName,((duration-local)/animDur).toFloat().coerceIn(0f,1f),false,animOutValues)
+        val ascale=animInValues[0]*animOutValues[0]
+        val adx=animInValues[1]+animOutValues[1]; val ady=animInValues[2]+animOutValues[2]
+        val arot=animInValues[3]+animOutValues[3]; val aalpha=(animInValues[4]*animOutValues[4]).coerceIn(0f,1f)
         if (transitioning) {
             when (clip.transition) {
                 "fade" -> {
@@ -325,10 +393,12 @@ class Mp4Exporter(private val context: Context) {
                     burnPaint.shader = burnShader
                     canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), burnPaint)
                 }
-                else -> drawBitmap(canvas, bitmap, w, h, zoom)
+                else -> drawBitmap(canvas,bitmap,w,h,zoom*ascale,dx=adx,alpha=(aalpha*255).toInt(),dy=ady,rotation=arot)
             }
-        } else drawBitmap(canvas, bitmap, w, h, zoom)
+        } else drawBitmap(canvas,bitmap,w,h,zoom*ascale,dx=adx,alpha=(aalpha*255).toInt(),dy=ady,rotation=arot)
+        framePaint.colorFilter=null
 
+        framePaint.colorFilter=null
         scrimPaint.shader = scrimShader
         scrimPaint.alpha = if (transitioning) (p * 255).toInt().coerceAtLeast(100) else 255
         canvas.drawRect(0f, h * 0.48f, w.toFloat(), h.toFloat(), scrimPaint)

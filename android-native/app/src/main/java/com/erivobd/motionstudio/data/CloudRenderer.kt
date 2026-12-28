@@ -28,6 +28,7 @@ import java.net.URL
 import java.text.SimpleDateFormat
 import java.util.Locale
 import java.util.TimeZone
+import java.util.UUID
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
@@ -206,7 +207,7 @@ object CloudRenderer {
         onStatus("প্রজেক্ট ZIP প্রস্তুত হচ্ছে...")
         val zipFile = prepareProjectZip(context, loomText, styleId, aspectRatio, showCaptions, audioUri, sourceZipFile, bgmFile, mediaFiles)
         val jobStartedAt = System.currentTimeMillis()
-        val jobId = "job-$jobStartedAt"
+        val jobId = "job-$jobStartedAt-${UUID.randomUUID().toString().take(8)}"
         val safeBase = originalZipName.substringAfterLast('/').substringAfterLast('\\').substringBeforeLast('.', originalZipName).replace(Regex("[^\\p{L}\\p{N}._-]+"), "-").trim('-', '.', '_').take(72).ifBlank { "MotionStudio" }
         val outputName = "$safeBase.mp4"
         val assetName = "$jobId.zip"
@@ -329,7 +330,8 @@ object CloudRenderer {
                     if (assets != null) for (i in 0 until assets.length()) {
                         val asset = assets.optJSONObject(i) ?: continue
                         val name = asset.optString("name"); val urlValue = asset.optString("browser_download_url")
-                        if (name.endsWith(".mp4", true) && urlValue.isNotBlank()) add(RenderedVideo(asset.optLong("id"), name, asset.optLong("size"), urlValue, asset.optString("updated_at")))
+                        val internalJobAsset = name.matches(Regex("^job-[A-Za-z0-9-]+\\.mp4$", RegexOption.IGNORE_CASE))
+                        if (name.endsWith(".mp4", true) && !internalJobAsset && urlValue.isNotBlank()) add(RenderedVideo(asset.optLong("id"), name, asset.optLong("size"), urlValue, asset.optString("updated_at")))
                     }
                 }.sortedByDescending { it.updatedAt }
             }
@@ -376,11 +378,11 @@ object CloudRenderer {
             try {
                 if (c.responseCode !in 200..299) throw IOException("MP4 release lookup HTTP ${c.responseCode}")
                 val assets = JSONObject(responseBody(c)).optJSONArray("assets") ?: return@withNetworkRetry null
-                val acceptedNames = setOf(expectedOutputName.lowercase(Locale.ROOT), "$jobId.mp4".lowercase(Locale.ROOT))
+                val jobAssetName = "$jobId.mp4"
                 for (i in 0 until assets.length()) {
                     val asset = assets.optJSONObject(i) ?: continue
                     val name = asset.optString("name")
-                    if (name.lowercase(Locale.ROOT) in acceptedNames &&
+                    if (name.equals(jobAssetName, ignoreCase = true) &&
                         parseIsoUtcToMillis(asset.optString("updated_at")) >= dispatchTimeMs - 15_000L &&
                         asset.optLong("id") > 0L &&
                         asset.optString("browser_download_url").startsWith("https://")) {

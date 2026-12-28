@@ -1,7 +1,15 @@
+import assert from 'node:assert/strict';
+import { sanitizeBengaliHeadline } from './lib/bengali-text.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 
 const jobDir=path.resolve(process.argv[2]||process.env.JOB_DIR||'jobs/auto-direct');
+if(process.argv.includes('--self-test')){
+ const sample='স্টাক্সনেট ভাইরাস — ২০১০ সাল';
+ assert.equal(sanitizeBengaliHeadline(sample),sample,'Bengali headline sanitizer must preserve dependent vowel signs, virama, punctuation and digits exactly');
+ console.log('[preflight] PASS: Bengali Unicode headline sanitizer preserves exact sample');
+ process.exit(0);
+}
 const preparedDir=path.resolve(process.argv[3]||'prepared-project');
 const fail=message=>{console.error('[preflight] FAIL: '+message);process.exitCode=1;};
 const file=(base,relative)=>path.resolve(base,String(relative||'').replace(/^\/+/,''));

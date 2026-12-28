@@ -1,0 +1,9 @@
+/** Bengali-safe text normalization. Unicode marks are essential to Bengali grapheme clusters. */
+export function sanitizeBengaliHeadline(value) {
+  return String(value ?? '')
+    .normalize('NFC')
+    .replace(/\uFFFD/g, '')
+    .replace(/[^\p{L}\p{M}\p{N}\s।,.\-!?%৳$—–]/gu, ' ')
+    .replace(/\s+/gu, ' ')
+    .trim();
+}

@@ -49,7 +49,8 @@ async function coverrVideos(q){const k=String(process.env.COVERR_API_KEY||'').tr
 async function stockPhotos(q){const out=[],k=String(process.env.PIXABAY_API_KEY||'').trim(),u=String(process.env.UNSPLASH_ACCESS_KEY||'').trim();if(k)try{const j=await stockJson('https://pixabay.com/api/?key='+encodeURIComponent(k)+'&q='+encodeURIComponent(q)+'&image_type=photo&safesearch=true&per_page=8','Pixabay Photos');out.push(...(j.hits||[]).map(h=>({source:'pixabay-photo',kind:'image',title:h.tags||q,url:h.largeImageURL||h.webformatURL,width:Number(h.imageWidth||h.webformatWidth),height:Number(h.imageHeight||h.webformatHeight),credit:'Pixabay'})));}catch(e){log('Pixabay photo lookup:',e.message);}if(u)try{const j=await stockJson('https://api.unsplash.com/search/photos?client_id='+encodeURIComponent(u)+'&query='+encodeURIComponent(q)+'&per_page=8&orientation=landscape','Unsplash');out.push(...(j.results||[]).map(h=>({source:'unsplash-photo',kind:'image',title:h.alt_description||q,url:h.urls?.regular,width:Number(h.width),height:Number(h.height),credit:'Unsplash'})));}catch(e){log('Unsplash lookup:',e.message);}return out;}
 async function stockMedia(q,video,sceneTranscript=''){const rs=await Promise.allSettled(video?[pixabayVideos(q),coverrVideos(q)]:[stockPhotos(q)]);return rs.flatMap(r=>r.status==='fulfilled'?r.value:[]).map(c=>({...c,sceneTranscript,stockQuery:q})).filter(metadataQc);}
 function transcodeSceneVideo(input,target,sec,aspect){const w=aspect==='9:16'?1080:1920,h=aspect==='9:16'?1920:1080;run('ffmpeg',['-hide_banner','-loglevel','error','-y','-stream_loop','-1','-i',input,'-t',(Math.max(1,sec)+1).toFixed(3),'-an','-vf','scale='+w+':'+h+':force_original_aspect_ratio=increase,crop='+w+':'+h+',setsar=1','-r','30','-c:v','libx264','-preset','veryfast','-crf','20','-pix_fmt','yuv420p','-movflags','+faststart',target]);}
-function cueGroundedHeadline(v,t){const headline=groundedPhrase(sanitizeBengaliHeadline(v),t,2,4);return validBengaliHeadline(headline,2,4)?headline:makeHeadline(t);}
+function cuePhrase(value,transcript,min=2,max=4){const candidate=sanitizeBengaliHeadline(value),tokens=normalizedTokens(candidate),evidence=normalizedTokens(transcript);if(tokens.length<min||tokens.length>max)return '';for(let i=0;i<=evidence.length-tokens.length;i++)if(tokens.every((token,j)=>evidence[i+j]===token))return candidate;return '';}
+function cueGroundedHeadline(v,t){const headline=cuePhrase(v,t,2,4);return validBengaliHeadline(headline,2,4)?headline:makeHeadline(t);}
 
 
 const cfStats={generated:0,primary_flux2:0,fallback_flux1:0,failed:0,skipped_quota:0};let cfQuotaStopped=false;
@@ -199,7 +200,7 @@ function parseScript(raw,dur){
 
 function normalizedTokens(value){
  const normalized=String(value||'').normalize('NFKC').replace(/[০-৯]/g,d=>'০১২৩৪৫৬৭৮৯'.indexOf(d)).toLowerCase();
- return normalized.match(/[\p{L}\p{M}\p{N}%]+/gu)||[];
+ return normalized.match(/[\p{L}\p{M}\p{N}%\u200C\u200D]+/gu)||[];
 }
 function groundedPhrase(value,transcript,minWords=1,maxWords=Infinity){
  const raw=String(value||'').replace(/\uFFFD/g,'').replace(/\s+/g,' ').trim();
@@ -295,7 +296,7 @@ function fallbackImagePrompt(scene,globalTopic=''){
 }
 
 const EXPLAINER_TEMPLATES=['explainer-hero','explainer-checklist','explainer-comparison-bars','explainer-hub-spoke','explainer-layers','explainer-gauge','explainer-reviews','explainer-versus','explainer-reject','explainer-trophy'];
-function explainerHeadline(value, transcript){const h=groundedPhrase(sanitizeBengaliHeadline(value),transcript,2,4);return validBengaliHeadline(h,2,4)?h:'';}
+function explainerHeadline(value, transcript){const h=cuePhrase(value,transcript,2,4);return validBengaliHeadline(h,2,4)?h:'';}
 function offlineExplainerTemplate(transcript,index,previous){
  const t=String(transcript||'').toLowerCase();
  const rules=[
@@ -483,7 +484,7 @@ const prompt='Create a high-retention crimson investigative documentary edit pla
   let template=CRIMSON_CARD_TEMPLATES.includes(row.template)?row.template:crimsonFallbackTemplate(scene.transcript);
   const cardSource=row.cardData&&typeof row.cardData==='object'?row.cardData:row.data;
   const raw=cardSource&&typeof cardSource==='object'?safeSceneData(cardSource,scene.transcript):{};
-  const groundedTitle=groundedPhrase(sanitizeBengaliHeadline(row.title),scene.transcript,2,4);const data={...raw,headline,title:validBengaliHeadline(groundedTitle,2,4)?groundedTitle:headline,caseId:String(index+1).padStart(2,'0')};
+  const groundedTitle=cuePhrase(row.title,scene.transcript,2,4);const data={...raw,headline,title:validBengaliHeadline(groundedTitle,2,4)?groundedTitle:headline,caseId:String(index+1).padStart(2,'0')};
   const items=(Array.isArray(row.items)?row.items:[]).map(x=>groundedPhrase(x,scene.transcript,2,5)).filter(Boolean);
   const labels=(Array.isArray(row.labels)?row.labels:[]).map(x=>groundedPhrase(x,scene.transcript,2,5)).filter(Boolean);
   if(template==='crimson-live-counter'){

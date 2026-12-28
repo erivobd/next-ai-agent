@@ -228,7 +228,13 @@
     if (!acc) { reportApiError("cf_acc", "invalid", "Cloudflare Account ID সেভ করা নেই।"); throw new Error("Cloudflare Account ID প্রয়োজন"); }
     if (!token) { reportApiError("cf_tok", "invalid", "Cloudflare API Token সেভ করা নেই।"); throw new Error("Cloudflare API Token প্রয়োজন"); }
     const url = "https://api.cloudflare.com/client/v4/accounts/" + encodeURIComponent(acc) + "/ai/run/@cf/black-forest-labs/flux-1-schnell";
-    const r = await checked("cf_tok", url, "POST", { Authorization: "Bearer " + token, "Content-Type": "application/json" }, JSON.stringify({ prompt: "Dark cinematic documentary still, photorealistic, no text, no logos, no watermark. " + prompt, num_steps: 4 }));
+    let r;
+    try {
+      r = await checked("cf_tok", url, "POST", { Authorization: "Bearer " + token, "Content-Type": "application/json" }, JSON.stringify({ prompt: "Dark cinematic documentary still, photorealistic, no text, no logos, no watermark. " + prompt, num_steps: 4 }));
+    } catch (e) {
+      if (String(e.message).includes("HTTP 404")) reportApiError("cf_acc", 404, "Cloudflare Account ID ভুল অথবা account endpoint পাওয়া যায়নি।");
+      throw e;
+    }
     if (r.isBase64) return "data:image/png;base64," + r.body;
     const data = JSON.parse(r.body);
     const b64 = data.result?.image || data.result?.images?.[0];

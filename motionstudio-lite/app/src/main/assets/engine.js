@@ -543,8 +543,7 @@
       const title = button.dataset.pt || button.closest(".bg-\[\#141418\]")?.querySelector(".text-sm")?.textContent;
       const project = all.find(p => p.title === title);
       if (project?.clips?.length) {
-        state.clips = project.clips.map(c => ({ transition: "fade", transitionDuration: 0.45, ...c })); state.nextId = project.nextId || state.clips.length + 1;
-        state.selectedClipId = state.clips[0].id; state.aspect = project.aspect || "16:9";
+        state.clips=project.clips.map(c=>({transition:"fade",transitionDuration:.45,animIn:"none",animOut:"none",animCombo:"none",animDur:.6,filterPreset:"None",filterIntensity:100,brightness:0,contrast:0,saturation:0,warmth:0,...c}));state.nextId=project.nextId||state.clips.length+1;state.selectedClipId=state.clips[0].id;state.aspect=project.aspect||"16:9";state.res=project.res||"1080P";state.bgMode=project.bgMode||"color";state.bgColor=project.bgColor||"#0E1015";state.bgBlur=project.bgBlur||18;state.bgImageUrl=project.bgImageUrl||"";
         setTimeout(() => renderAllEditor(), 0);
       }
     }, true);

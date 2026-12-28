@@ -290,7 +290,7 @@ function fallbackImagePrompt(scene,globalTopic=''){
 }
 
 const EXPLAINER_TEMPLATES=['explainer-hero','explainer-checklist','explainer-comparison-bars','explainer-hub-spoke','explainer-layers','explainer-gauge','explainer-reviews','explainer-versus','explainer-reject','explainer-trophy'];
-function explainerHeadline(value, transcript){const h=sanitizeBengaliHeadline(value);return validBengaliHeadline(h,2,4)?h:'';}
+function explainerHeadline(value, transcript){const h=groundedPhrase(sanitizeBengaliHeadline(value),transcript,2,4);return validBengaliHeadline(h,2,4)?h:'';}
 function offlineExplainerTemplate(transcript,index,previous){
  const t=String(transcript||'').toLowerCase();
  const rules=[

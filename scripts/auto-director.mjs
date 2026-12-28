@@ -650,7 +650,9 @@ const prompt='You are a strict documentary footage editor. The ENTIRE VIDEO TRAN
   const s=plan[i];
   const sceneApproved=downloaded.filter(x=>x.sceneId===s.id&&approved.has(x.id));
   const selected=sceneApproved.find(x=>x.candidate.source==='user')||sceneApproved[0];
-  if(!selected){log('No archive/AI visual; using non-text cinematic fallback:',s.id);const fallback=await createGracefulFallbackImage(s,aspectRatio),target=path.join(mediaDir,s.id+'.png');fsSync.copyFileSync(fallback,target);const media='media/'+s.id+'.png';output.push({...s,template:'documentary-footage',media,credit:'Procedural fallback visual',kind:'image',data:{headline:s.headline,subtitle:s.subtitle,kicker:s.kicker,credit:'Procedural fallback visual'}});continue;}
+  if(!selected){
+   throw new Error('No verified archive, user, or generated visual for '+s.id+' ('+s.transcript.slice(0,140)+'). Refusing to publish a blank/placeholder scene. Check the scene-specific archive query and available media providers.');
+  }
   const ext=selected.candidate.kind==='video'?'.mp4':(selected.candidate.localPath?(path.extname(selected.candidate.localPath)||'.jpg'):(path.extname(selected.file)||'.jpg'));
   const target=path.join(mediaDir,s.id+ext);
   if(selected.candidate.kind==='video'){

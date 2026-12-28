@@ -78,6 +78,7 @@ export interface MainVideoProps {
   showCaptions?: boolean;
   renderMode?: 'documentary' | 'motion-explainer' | 'crimson_investigative' | 'standard';
   totalDurationSec?: number;
+  srtCueLocked?: boolean;
   fps?: number;
 }
 
@@ -92,6 +93,7 @@ export const MainVideo: React.FC<MainVideoProps> = ({
   showCaptions = true,
   renderMode = 'standard',
   totalDurationSec,
+  srtCueLocked = false,
 }) => {
   const { fps } = useVideoConfig();
 
@@ -158,7 +160,7 @@ export const MainVideo: React.FC<MainVideoProps> = ({
       {normalizedScenes.map((scene, index) => {
         const sceneStart = Math.max(0, Math.round(scene.startSec * fps));
         const end = Math.max(sceneStart + 1, Math.round(scene.endSec * fps));
-        const from = Math.max(0, sceneStart - (index > 0 ? SCENE_TRANSITION_FRAMES : 0));
+        const from = srtCueLocked ? sceneStart : Math.max(0, sceneStart - (index > 0 ? SCENE_TRANSITION_FRAMES : 0));
         const durationInFrames = Math.max(1, end - from);
         const active =
           scene.useAlt && scene.alt
@@ -190,7 +192,7 @@ export const MainVideo: React.FC<MainVideoProps> = ({
 
         return (
           <Sequence key={scene.id} from={from} durationInFrames={durationInFrames}>
-            {index === 0 ? <AbsoluteFill>
+            {index === 0 || srtCueLocked ? <AbsoluteFill>
               <SceneCamera>{renderedScene}</SceneCamera>
               {!isEditorialMedia && mediaManifest[scene.id] && (
                 <AbsoluteFill style={{ opacity: 0.58 }}>

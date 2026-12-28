@@ -25,7 +25,7 @@ class MotionLiteBridge(private val context: Context, private val webView: WebVie
             var status = 0; var responseBody = ""; var isBase64 = false
             try {
                 val parsed = URL(url)
-                require(parsed.protocol == "https" && parsed.host.lowercase() in allowedHosts) { "Blocked API host" }
+                require(parsed.protocol == "https" && allowedHosts.any { parsed.host.lowercase() == it || parsed.host.lowercase().endsWith("." + it) }) { "Blocked API host" }
                 val conn = (parsed.openConnection() as HttpURLConnection).apply {
                     requestMethod = method.uppercase(); connectTimeout = 20000; readTimeout = 60000; instanceFollowRedirects = true; doInput = true
                 }

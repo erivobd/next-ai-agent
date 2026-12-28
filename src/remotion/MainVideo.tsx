@@ -145,6 +145,15 @@ export const MainVideo: React.FC<MainVideoProps> = ({
       `}</style>
       {resolvedAudio && <Audio src={resolvedAudio} />}
       {bgmSrc && <Audio src={staticFile(bgmSrc)} volume={0.18} loop />}
+      {enableSfx && normalizedScenes.map((scene) => {
+        const rawData = scene.params?.data;
+        const data = rawData && typeof rawData === 'object' && !Array.isArray(rawData) ? rawData as Record<string, unknown> : {};
+        const cue = String(data.sfx || '').toLowerCase();
+        if (!['glitch','click','pop','slam','whoosh'].includes(cue)) return null;
+        return <Sequence key={'sfx-' + scene.id} from={Math.max(0, Math.round(scene.startSec * fps))} durationInFrames={Math.max(1, Math.ceil(fps * 0.5))}>
+          <Audio src={staticFile('sfx/' + cue + '.wav')} volume={0.42} />
+        </Sequence>;
+      })}
 
       {normalizedScenes.map((scene, index) => {
         const sceneStart = Math.max(0, Math.round(scene.startSec * fps));
@@ -166,6 +175,7 @@ export const MainVideo: React.FC<MainVideoProps> = ({
         const mappedMedia = mediaManifest[scene.id]?.file;
         const mediaSrc = mappedMedia;
         const isCrimsonFootage = renderMode === 'crimson_investigative' && sceneTemplateId.toLowerCase() === 'crimson-footage-hook';
+        const transitionKind: number | 'glitch-bar' | 'whip-zoom' = String(sceneData.transition || '') === 'glitch-bar' ? 'glitch-bar' : String(sceneData.transition || '') === 'whip-zoom' ? 'whip-zoom' : (index - 1) % 3;
         const isEditorialMedia = renderMode === 'documentary' || isCrimsonFootage || isProCinema || ['bizgist-editorial','documentary-pro','editorial-vox','vox-editorial','lemmino-noir','magnates-cinema','kurz-motion','fern-investigative','second-look-classic'].includes(styleId);
         const renderedScene = renderMode === 'documentary'
           ? <DocumentaryFootageScene src={mediaSrc} type={mediaManifest[scene.id]?.type} headline={String(sceneData.headline || sceneData.title || '')} />
@@ -190,7 +200,7 @@ export const MainVideo: React.FC<MainVideoProps> = ({
                 </AbsoluteFill>
               )}
             </AbsoluteFill> : (
-              <SceneTransition kind={renderMode === 'crimson_investigative' ? (String(sceneData.transition || 'whip-zoom') === 'glitch-bar' ? 'glitch-bar' : 'whip-zoom') : (index - 1) % 3}>
+              <SceneTransition kind={transitionKind}>
                 <AbsoluteFill>
               <SceneCamera>{renderedScene}</SceneCamera>
               {!isEditorialMedia && mediaManifest[scene.id] && (

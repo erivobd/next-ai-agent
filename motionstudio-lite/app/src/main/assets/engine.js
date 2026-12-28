@@ -359,7 +359,7 @@
     try {
       const title = document.getElementById("editorTitle")?.textContent || "নতুন প্রজেক্ট";
       const id = "p-" + (Date.now());
-      const project = { id, title, mode: state.studioMode, aspect: state.aspect, dur: fmtSec(state.clips.reduce((n, c) => n + c.duration, 0)), bg: "#171722", icon: "clapperboard", clips: state.clips, nextId: state.nextId };
+      const project={id,title,mode:state.studioMode,aspect:state.aspect,res:state.res,bgMode:state.bgMode,bgColor:state.bgColor,bgBlur:state.bgBlur,bgImageUrl:state.bgImageUrl,dur:fmtSec(state.clips.reduce((n,c)=>n+c.duration,0)),bg:"#171722",icon:"clapperboard",clips:state.clips,nextId:state.nextId};
       let all = JSON.parse(localStorage.getItem("ms_lite_projects") || "[]");
       const existing = all.findIndex(p => p.title === title);
       if (existing >= 0) all[existing] = { ...project, id: all[existing].id }; else all.unshift(project);
@@ -444,8 +444,7 @@
   async function startExport() {
     if (!native() || typeof native().exportProjectNative !== "function") { toast("নতুন Native MP4 exporter পাওয়া যায়নি"); return; }
     const title = document.getElementById("editorTitle").textContent || "MotionStudio Lite";
-    const width = state.aspect === "9:16" ? 720 : (state.res === "2K" ? 1920 : state.res === "720P" ? 1280 : 1920);
-    const height = state.aspect === "9:16" ? 1280 : (state.res === "2K" ? 1080 : state.res === "720P" ? 720 : 1080);
+    const base=state.aspect==="9:16"?[720,1280]:state.aspect==="1:1"?[720,720]:state.aspect==="4:3"?[960,720]:state.aspect==="3:4"?[720,960]:[1280,720];const factor=state.res==="720P"?1:1.5;const width=Math.round(base[0]*factor),height=Math.round(base[1]*factor);
     let cursor = 0;
     const clips = state.clips.map(c => {
       const duration = Math.max(0.1, Number(c.duration) || 5);
@@ -455,7 +454,7 @@
       const mediaType = c.mediaKind === "video" || /\.(mp4|webm|mov)(?:[?#]|$)/i.test(mediaUrl) ? "video" : "image";
       const clip = { startSec, endSec, mediaUrl, thumbUrl: c.thumbUrl || c.thumb || c.posterUrl || (mediaType === "image" ? mediaUrl : ""), mediaType,
         headline: c.headline || "", subline: c.sub || c.subtitle || "", style: c.style || c.filter || "documentary",
-        transition: c.transition || "fade", transitionDuration: Number(c.transitionDuration ?? 0.45), headlineColor: c.color === "gold" ? "#FFD166" : "#FFFFFF" };
+        transition: c.transition || "fade", transitionDuration: Number(c.transitionDuration ?? 0.45), animIn:c.animIn||"none",animOut:c.animOut||"none",animCombo:c.animCombo||"none",animDur:Number(c.animDur??.6),filterPreset:c.filterPreset||"None",filterIntensity:Number(c.filterIntensity??100),brightness:Number(c.brightness??0),contrast:Number(c.contrast??0),saturation:Number(c.saturation??0),warmth:Number(c.warmth??0),headlineColor:c.color==="gold"?"#FFD166":"#FFFFFF" };
       cursor = Math.max(cursor, endSec); return clip;
     });
     const audioFile = document.getElementById("audioFileInput")?.files?.[0] || window.__motionLiteAudioFile || null;
@@ -465,7 +464,7 @@
       probe.onloadedmetadata = () => { const d = Number(probe.duration) || 0; URL.revokeObjectURL(url); resolve(d); };
       probe.onerror = () => { URL.revokeObjectURL(url); resolve(0); }; probe.src = url;
     });
-    const manifest = { width, height, fps: 30, durationSec: Math.max(cursor, audioDuration), title, clips };
+    const manifest = { width,height,fps:30,durationSec:Math.max(cursor,audioDuration),title,clips,bgMode:state.bgMode||"color",bgColor:state.bgColor||"#0E1015",bgBlur:Number(state.bgBlur??18),bgImageUrl:state.bgImageUrl||"" };
     if (audioFile && native() && typeof native().saveTempAudioChunk === "function") {
       const bytes = await audioFile.arrayBuffer(), chunkBytes = 256 * 1024; let path = "";
       for (let offset = 0, chunkIndex = 0; offset < bytes.byteLength; offset += chunkBytes, chunkIndex++) {
@@ -533,8 +532,7 @@
       const all = window.__motionLiteSavedProjects || [];
       const project = all.find(p => p.title === button.dataset.pt);
       if (project?.clips?.length) {
-        state.clips = project.clips.map(c => ({ transition: "fade", transitionDuration: 0.45, ...c })); state.nextId = project.nextId || state.clips.length + 1;
-        state.selectedClipId = state.clips[0].id; state.aspect = project.aspect || "16:9";
+        state.clips=project.clips.map(c=>({transition:"fade",transitionDuration:.45,animIn:"none",animOut:"none",animCombo:"none",animDur:.6,filterPreset:"None",filterIntensity:100,brightness:0,contrast:0,saturation:0,warmth:0,...c}));state.nextId=project.nextId||state.clips.length+1;state.selectedClipId=state.clips[0].id;state.aspect=project.aspect||"16:9";state.res=project.res||"1080P";state.bgMode=project.bgMode||"color";state.bgColor=project.bgColor||"#0E1015";state.bgBlur=project.bgBlur||18;state.bgImageUrl=project.bgImageUrl||"";
         setTimeout(() => renderAllEditor(), 0);
       }
     }, true);
@@ -561,6 +559,7 @@
     el.style.borderRadius = "16px";
   }
 
+  window.MotionLiteProBridge = { getState:()=>state, getClip:()=>state.clips.find(c=>c.id===state.selectedClipId)||state.clips[0], renderPreview:()=>renderPreview(), pushHistory:()=>pushHistory(), persist:()=>persistProject() };
   function init() {
     styleToast();
     patchKeyPersistence();

@@ -12,8 +12,8 @@ android {
         applicationId = "com.erivobd.motionstudiolite"
         minSdk = 29
         targetSdk = 34
-        versionCode = 7
-        versionName = "2.2.2"
+        versionCode = 9
+        versionName = "2.3.0"
     }
     signingConfigs {
         create("release") {

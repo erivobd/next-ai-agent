@@ -68,17 +68,17 @@ jobs:
           cp "$APK" motionstudio-lite-release.apk
           cat > version.json <<'JSON'
           {
-            "versionCode": 7,
-            "versionName": "2.2.2",
+            "versionCode": 9,
+            "versionName": "2.3.0",
             "apkUrl": "https://github.com/erivobd/next-ai-agent/releases/download/lite-latest/motionstudio-lite-release.apk",
-            "notes": "ভয়েসওভার অডিও (MP3->AAC) মাক্সিং, স্টক ভিডিও ফুটেজ, সঠিক অডিও-সিঙ্ক দৈর্ঘ্য ও সাদা বাংলা হেডলাইন ফিক্স!"
+            "notes": "প্রো এডিটর পর্ব ১: ১৬টি ক্লিপ অ্যানিমেশন, ১২টি সিনেম্যাটিক কালার ফিল্টার, Brightness/Contrast অ্যাডজাস্ট, ৫টি Aspect Ratio, ব্লার ব্যাকগ্রাউন্ড ও 1080P এক্সপোর্ট!"
           }
           JSON
 
       - name: Upload signed APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: motionstudio-lite-v2.2.2
+          name: motionstudio-lite-v2.3.0
           path: |
             motionstudio-lite-release.apk
             version.json

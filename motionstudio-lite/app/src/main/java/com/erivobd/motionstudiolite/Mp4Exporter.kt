@@ -56,7 +56,7 @@ class Mp4Exporter(private val context: Context) {
         var clipIndex = 0
         var clipStart = 0.0
         val retrievers = HashMap<Int, MediaMetadataRetriever>()
-        val imageCache = HashMap<Int, Bitmap?>()
+        val imageCache = HashMap<Int, Bitmap?>()\n        val videoFiles = HashMap<Int, File>()
         try {
             codec.configure(mediaFormat, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
             codec.start()
@@ -151,7 +151,7 @@ class Mp4Exporter(private val context: Context) {
                 index >= 0 -> {
                     val buffer = codec.getOutputBuffer(index)
                     if (buffer != null && info.size > 0 && info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG == 0) {
-                        // The muxer is started by the format callback before encoded samples arrive.
+                        buffer.position(info.offset); buffer.limit(info.offset + info.size)
                         try { muxer.writeSampleData(0, buffer, info) } catch (_: Exception) { }
                     }
                     codec.releaseOutputBuffer(index, false)
@@ -187,8 +187,24 @@ class Mp4Exporter(private val context: Context) {
                 } catch (_: Exception) { null }
             }
             var frame = img
-            if (media.startsWith("content://") && clip.optString("mediaKind") == "video") {
-                val retriever = retrievers.getOrPut(index) { MediaMetadataRetriever().apply { setDataSource(context, Uri.parse(media)) } }
+            if (clip.optString("mediaKind") == "video" && (media.startsWith("content://") || media.startsWith("http"))) {
+                val retriever = retrievers.getOrPut(index) {
+                    MediaMetadataRetriever().apply {
+                        if (media.startsWith("content://")) setDataSource(context, Uri.parse(media))
+                        else {
+                            val host = Uri.parse(media).host.orEmpty().lowercase()
+                            require(listOf("pixabay.com", "pexels.com", "unsplash.com").any { host == it || host.endsWith("." + it) }) { "Unsupported video host" }
+                            val cached = File(context.cacheDir, "motion-video-$index.mp4")
+                            URL(media).openConnection().apply { connectTimeout = 20000; readTimeout = 60000 }.getInputStream().use { input ->
+                                FileOutputStream(cached).use { output ->
+                                    val buffer = ByteArray(64 * 1024); var total = 0L
+                                    while (true) { val n = input.read(buffer); if (n <= 0) break; total += n; require(total <= 180L * 1024L * 1024L) { "Video file too large" }; output.write(buffer, 0, n) }
+                                }
+                            }
+                            setDataSource(cached.absolutePath)
+                        }
+                    }
+                }
                 frame = try { retriever.getFrameAtTime((localSec * 1_000_000).toLong(), MediaMetadataRetriever.OPTION_CLOSEST_SYNC) } catch (_: Exception) { img }
             }
             if (frame != null) {

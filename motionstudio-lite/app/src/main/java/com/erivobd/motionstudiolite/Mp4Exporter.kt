@@ -135,19 +135,21 @@ class Mp4Exporter(private val context: Context) {
                     try { streamers[src] ?: ClipFrameStreamer(file, width, height).also { streamers[src] = it } }
                     catch (_: Exception) { videoFiles.remove(src)?.delete(); null }
                 }
-                val currentMotion = currentStreamer?.frameAt((sec - clip.start).coerceAtLeast(0.0))
+                val localSec = (sec - clip.start).coerceAtLeast(0.0)
+                val currentMotion = currentStreamer?.frameAt(localSec)
                 val bitmap = currentMotion ?: cache[src] ?: fallback(width, height).also { cache[src] = it }
-                val previousBitmap = if (clipIndex > 0) {
+                val needsPrevious = clipIndex > 0 && clip.transition != "none" && clip.transitionDuration > 0.0 && localSec < clip.transitionDuration
+                val previousSrc = if (clipIndex > 0) clips[clipIndex - 1].json.optString("mediaUrl", clips[clipIndex - 1].json.optString("imageDataUrlOrPath", "")) else ""
+                val previousBitmap = if (needsPrevious) {
                     val prev = clips[clipIndex - 1]
-                    val prevSrc = prev.json.optString("mediaUrl", prev.json.optString("imageDataUrlOrPath", ""))
-                    val previousStreamer = videoFiles[prevSrc]?.let { file ->
-                        try { streamers[prevSrc] ?: ClipFrameStreamer(file, width, height).also { streamers[prevSrc] = it } }
-                        catch (_: Exception) { videoFiles.remove(prevSrc)?.delete(); null }
+                    val previousStreamer = videoFiles[previousSrc]?.let { file ->
+                        try { streamers[previousSrc] ?: ClipFrameStreamer(file, width, height).also { streamers[previousSrc] = it } }
+                        catch (_: Exception) { videoFiles.remove(previousSrc)?.delete(); null }
                     }
                     previousStreamer?.frameAt((prev.end - prev.start).coerceAtLeast(0.0) - 1.0 / fps)
-                        ?: cache[prevSrc] ?: fallback(width, height).also { cache[prevSrc] = it }
+                        ?: cache[previousSrc] ?: fallback(width, height).also { cache[previousSrc] = it }
                 } else null
-                val keepStreamers = if (clipIndex > 0) setOf(src, clips[clipIndex - 1].json.optString("mediaUrl", clips[clipIndex - 1].json.optString("imageDataUrlOrPath", ""))) else setOf(src)
+                val keepStreamers = if (needsPrevious) setOf(src, previousSrc) else setOf(src)
                 streamers.keys.filter { it !in keepStreamers }.toList().forEach { key -> streamers.remove(key)?.close() }
                 val canvas = try { inputSurface.lockHardwareCanvas() } catch (_: Exception) { inputSurface.lockCanvas(null) }
                 try { drawScene(canvas, bitmap, previousBitmap, width, height, clip, (sec - clip.start).coerceAtLeast(0.0), clip.end - clip.start, bgMode, bgColor, bgBlur, bgImage, blurCache[src]) }

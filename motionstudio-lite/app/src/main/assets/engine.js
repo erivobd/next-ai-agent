@@ -466,7 +466,7 @@
       let previousEnd = 0;
       const lockedCues = cues.map((cue, index) => {
         const cueStart = index === 0 ? 0 : Number(cue.startSec);
-        const startSec = index === 0 ? 0 : Math.max(previousEnd, cueStart);
+        const startSec = index === 0 ? 0 : previousEnd;
         const endSec = Math.max(startSec + 0.05, Number(cue.endSec));
         previousEnd = endSec;
         return { ...cue, startSec, endSec };

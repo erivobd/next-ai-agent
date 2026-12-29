@@ -1126,7 +1126,7 @@
       scrollEl.scrollLeft = state.playheadSec * PX_PER_SEC;
     }
     scrollEl.addEventListener('pointerdown', event => {
-      if (event.target.closest('.trim-handle')) return;
+      if (event.target.closest('.trim-handle')) { pauseForScrub(); return; }
       timelineScrubbing = true; pauseForScrub();
       try { event.target.setPointerCapture(event.pointerId); } catch (_) {}
       scrubAtPointer(event);

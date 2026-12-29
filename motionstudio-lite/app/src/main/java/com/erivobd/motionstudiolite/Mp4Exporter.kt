@@ -50,6 +50,12 @@ class Mp4Exporter(private val context: Context) {
     private val animOutValues = FloatArray(5)
     private var burnShader: Shader? = null
     private var scrimShader: Shader? = null
+    private val effectPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val stickerPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val overlayPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    private val overlayBitmaps = LinkedHashMap<String, Bitmap>()
+    private var exportStickers = JSONArray()
+    private var exportOverlays = JSONArray()
     private data class TextBlock(val headline: StaticLayout, val subline: StaticLayout?, val headlinePaint: TextPaint, val sublinePaint: TextPaint, val pillPaint: Paint, val accentPaint: Paint)
     private fun export(raw: String, progress: (Int, String) -> Unit): Pair<String, String> {
         val job = JSONObject(raw)
@@ -71,6 +77,16 @@ class Mp4Exporter(private val context: Context) {
         val bgColor = try { Color.parseColor(job.optString("bgColor", "#0E1015")) } catch (_: Exception) { Color.rgb(14,16,21) }
         val bgBlur = job.optDouble("bgBlur",18.0).toFloat().coerceIn(4f,40f)
         val bgImageUrl = job.optString("bgImageUrl","")
+        exportStickers = job.optJSONArray("stickers") ?: JSONArray()
+        exportOverlays = job.optJSONArray("overlays") ?: JSONArray()
+        overlayBitmaps.clear()
+        for (index in 0 until exportOverlays.length()) {
+            val item = exportOverlays.optJSONObject(index) ?: continue
+            val source = item.optString("mediaUrl", "")
+            if (source.isNotBlank() && !overlayBitmaps.containsKey(source)) {
+                try { overlayBitmaps[source] = loadOverlayBitmap(source) } catch (_: Exception) { }
+            }
+        }
         scrimShader = LinearGradient(0f, height * 0.74f, 0f, height.toFloat(), Color.TRANSPARENT, 0xB8000000.toInt(), Shader.TileMode.CLAMP)
         burnShader = LinearGradient(0f, 0f, width.toFloat(), height.toFloat(), intArrayOf(0x00F59E0B, 0xCCFFF3C4.toInt(), 0x00F59E0B), null, Shader.TileMode.CLAMP)
         clips.forEach { it.textBlock = createTextBlock(it, width, height) }
@@ -153,7 +169,7 @@ class Mp4Exporter(private val context: Context) {
                 val keepStreamers = if (needsPrevious) setOf(src, previousSrc) else setOf(src)
                 streamers.keys.filter { it !in keepStreamers }.toList().forEach { key -> streamers.remove(key)?.close() }
                 val canvas = try { inputSurface.lockHardwareCanvas() } catch (_: Exception) { inputSurface.lockCanvas(null) }
-                try { drawScene(canvas, bitmap, previousBitmap, width, height, clip, (sec - clip.start).coerceAtLeast(0.0), clip.end - clip.start, bgMode, bgColor, bgBlur, bgImage, blurCache[src]) }
+                try { drawScene(canvas, bitmap, previousBitmap, width, height, clip, (sec - clip.start).coerceAtLeast(0.0), clip.end - clip.start, sec, bgMode, bgColor, bgBlur, bgImage, blurCache[src]) }
                 finally { inputSurface.unlockCanvasAndPost(canvas) }
                 drain(encoder, mediaMuxer, info, fps, outputVideoFrameIndex) { track ->
                     if (!muxStarted) { videoTrack = track; mediaMuxer.start(); muxStarted = true }
@@ -218,8 +234,10 @@ class Mp4Exporter(private val context: Context) {
             cache.values.distinct().forEach { if (!it.isRecycled) it.recycle() }
             blurCache.values.distinct().forEach { if (!it.isRecycled) it.recycle() }
             bgImage?.let { if (!it.isRecycled) it.recycle() }
+            overlayBitmaps.values.distinct().forEach { if (!it.isRecycled) it.recycle() }
+            overlayBitmaps.clear(); exportStickers = JSONArray(); exportOverlays = JSONArray()
             temp.delete(); audioTemp.delete(); tempAudioAac.delete()
-            File(context.cacheDir, "export_voiceover.bin").delete()
+            listOf("mp3", "wav", "m4a", "aac", "ogg", "opus", "bin").forEach { File(context.cacheDir, "export_voiceover.$it").delete() }
         }
     }
 
@@ -441,7 +459,7 @@ class Mp4Exporter(private val context: Context) {
         canvas.drawBitmap(bitmap, frameMatrix, paint)
     }
 
-    private fun drawScene(canvas: Canvas, bitmap: Bitmap, previous: Bitmap?, w: Int, h: Int, clip: Clip, local: Double, duration: Double, bgMode:String,bgColor:Int,bgBlur:Float,bgImage:Bitmap?,blurred:Bitmap?) {
+    private fun drawScene(canvas: Canvas, bitmap: Bitmap, previous: Bitmap?, w: Int, h: Int, clip: Clip, local: Double, duration: Double, projectSec: Double, bgMode:String,bgColor:Int,bgBlur:Float,bgImage:Bitmap?,blurred:Bitmap?) {
         canvas.drawColor(bgColor)
         when(bgMode) {
             "image" -> if(bgImage!=null) { backgroundPaint.colorFilter=null; drawBitmap(canvas,bgImage,w,h,1f,paint=backgroundPaint) }
@@ -460,7 +478,11 @@ class Mp4Exporter(private val context: Context) {
         animationTransform(if(combo!="none")combo else inName,(local/animDur).toFloat().coerceIn(0f,1f),true,animInValues)
         animationTransform(if(combo!="none")combo else outName,((duration-local)/animDur).toFloat().coerceIn(0f,1f),false,animOutValues)
         val ascale=animInValues[0]*animOutValues[0]
-        val adx=animInValues[1]+animOutValues[1]; val ady=animInValues[2]+animOutValues[2]
+        val effectType = clip.json.optString("effectType", "none")
+        val effectIntensity = (clip.json.optDouble("effectIntensity", 65.0) / 100.0).toFloat().coerceIn(0f, 1f)
+        val shakeDx = if (effectType == "shake") kotlin.math.sin(local * 15.0).toFloat() * w * 0.012f * effectIntensity else 0f
+        val shakeDy = if (effectType == "shake") kotlin.math.cos(local * 11.0).toFloat() * h * 0.009f * effectIntensity else 0f
+        val adx=animInValues[1]+animOutValues[1]+shakeDx; val ady=animInValues[2]+animOutValues[2]+shakeDy
         val arot=animInValues[3]+animOutValues[3]; val aalpha=(animInValues[4]*animOutValues[4]).coerceIn(0f,1f)
         if (transitioning) {
             when (clip.transition) {
@@ -498,6 +520,8 @@ class Mp4Exporter(private val context: Context) {
             scrimPaint.alpha = ((1f - kotlin.math.abs(2f * p - 1f)) * 255f).toInt().coerceIn(0, 255)
             canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), scrimPaint)
         }
+        drawEffectOverlay(canvas, effectType, effectIntensity, local, w, h)
+        drawStickerOverlays(canvas, projectSec, w, h)
         scrimPaint.shader = scrimShader
         scrimPaint.alpha = 255
         canvas.drawRect(0f, h * 0.74f, w.toFloat(), h.toFloat(), scrimPaint)
@@ -536,6 +560,177 @@ class Mp4Exporter(private val context: Context) {
         block.headline.draw(canvas)
         if (block.subline != null) { canvas.translate(0f, block.headline.height + gap); block.subline.draw(canvas) }
         canvas.restore()
+    }
+
+
+    private fun drawEffectOverlay(canvas: Canvas, type: String, intensity: Float, local: Double, w: Int, h: Int) {
+        if (type == "none" || intensity <= 0f) return
+        val t = local.toFloat()
+        effectPaint.shader = null
+        effectPaint.style = Paint.Style.FILL
+        when (type) {
+            "flash" -> {
+                val pulse = kotlin.math.max(0f, kotlin.math.sin(t * 7f)).let { it * it }
+                effectPaint.color = Color.argb((pulse * 72f * intensity).toInt().coerceIn(0, 90), 255, 235, 190)
+                canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), effectPaint)
+            }
+            "glitch" -> for (i in 0 until 3) {
+                if (kotlin.math.sin(t * 11f + i * 7f) > 0.82f) {
+                    effectPaint.color = if (i % 2 == 0) Color.argb((52f * intensity).toInt(), 0, 220, 255) else Color.argb((58f * intensity).toInt(), 255, 35, 65)
+                    val top = (i * 137f + ((t * 90f).toInt() % h).toFloat()).coerceIn(0f, h - 2f)
+                    canvas.drawRect(0f, top, w * (if (i == 1) 0.72f else 1f), top + h * 0.012f, effectPaint)
+                }
+            }
+            "vhs" -> {
+                effectPaint.color = Color.argb((34f * intensity).toInt(), 0, 0, 0)
+                var y = 0
+                val step = (h / 42).coerceAtLeast(5)
+                while (y < h) { canvas.drawRect(0f, y.toFloat(), w.toFloat(), y + 1f, effectPaint); y += step }
+                effectPaint.color = Color.argb((22f * intensity).toInt(), 220, 95, 50)
+                canvas.drawRect(0f, 0f, w * 0.025f, h.toFloat(), effectPaint)
+                canvas.drawRect(w * 0.975f, 0f, w.toFloat(), h.toFloat(), effectPaint)
+            }
+            "old_film", "vignette" -> {
+                val strength = if (type == "old_film") 0.38f else 0.75f
+                effectPaint.shader = RadialGradient(w / 2f, h / 2f, max(w, h) * 0.72f, intArrayOf(Color.TRANSPARENT, Color.argb((255f * strength * intensity).toInt(), 0, 0, 0)), null, Shader.TileMode.CLAMP)
+                canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), effectPaint)
+                effectPaint.shader = null
+                if (type == "old_film") {
+                    effectPaint.color = Color.argb((20f * intensity).toInt(), 255, 194, 112)
+                    canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), effectPaint)
+                    for (i in 0 until 2) {
+                        val x = (kotlin.math.sin(t * 1.3f + i * 17f) * 0.5f + 0.5f) * w
+                        effectPaint.color = Color.argb((70f * intensity).toInt(), 255, 235, 190)
+                        canvas.drawRect(x, 0f, x + 1.5f, h.toFloat(), effectPaint)
+                    }
+                }
+            }
+            "film_grain" -> for (i in 0 until 120) {
+                val seed = (i * 7919L + (t * 24f).toLong() * 104729L) % 100003L
+                val x = (seed % 997L).toFloat() / 997f * w
+                val y = ((seed * 13L) % 991L).toFloat() / 991f * h
+                effectPaint.color = Color.argb((17f * intensity).toInt(), 255, 255, 255)
+                canvas.drawCircle(x, y, 1.2f, effectPaint)
+            }
+            "light_leak" -> {
+                effectPaint.shader = LinearGradient(0f, 0f, w.toFloat(), h.toFloat(), intArrayOf(Color.argb((76f * intensity).toInt(), 245, 158, 11), Color.TRANSPARENT, Color.argb((58f * intensity).toInt(), 225, 29, 72)), floatArrayOf(0f, 0.48f, 1f), Shader.TileMode.CLAMP)
+                canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), effectPaint)
+                effectPaint.shader = null
+            }
+            "letterbox" -> {
+                effectPaint.color = Color.BLACK
+                canvas.drawRect(0f, 0f, w.toFloat(), h * 0.11f, effectPaint)
+                canvas.drawRect(0f, h * 0.89f, w.toFloat(), h.toFloat(), effectPaint)
+            }
+            "rain" -> {
+                effectPaint.color = Color.argb((95f * intensity).toInt(), 190, 220, 255)
+                effectPaint.strokeWidth = (w * 0.0014f).coerceAtLeast(1f)
+                effectPaint.style = Paint.Style.STROKE
+                for (i in 0 until 55) {
+                    val x = ((i * 97L + (t * 130f).toLong()) % w).toFloat()
+                    val y = ((i * 173L + (t * 420f).toLong()) % h).toFloat()
+                    canvas.drawLine(x, y, x - w * 0.008f, y + h * 0.035f, effectPaint)
+                }
+                effectPaint.style = Paint.Style.FILL
+            }
+            "snow" -> {
+                effectPaint.color = Color.argb((140f * intensity).toInt(), 255, 255, 255)
+                for (i in 0 until 35) {
+                    val x = ((i * 137f + kotlin.math.sin(t + i) * 20f) % w.toFloat() + w) % w
+                    val y = ((i * 211f + t * 38f * (1 + i % 3)) % h.toFloat() + h) % h
+                    canvas.drawCircle(x, y, (w * 0.003f * (1 + i % 3)).coerceAtLeast(1.5f), effectPaint)
+                }
+            }
+        }
+        effectPaint.shader = null
+        effectPaint.style = Paint.Style.FILL
+    }
+
+    private fun drawStickerOverlays(canvas: Canvas, projectSec: Double, w: Int, h: Int) {
+        for (i in 0 until exportStickers.length()) {
+            val item = exportStickers.optJSONObject(i) ?: continue
+            if (projectSec >= item.optDouble("startSec", 0.0) && projectSec <= item.optDouble("endSec", Double.MAX_VALUE)) drawSticker(canvas, item, w, h)
+        }
+        for (i in 0 until exportOverlays.length()) {
+            val item = exportOverlays.optJSONObject(i) ?: continue
+            if (projectSec < item.optDouble("startSec", 0.0) || projectSec > item.optDouble("endSec", Double.MAX_VALUE)) continue
+            val bitmap = overlayBitmaps[item.optString("mediaUrl")] ?: continue
+            val cx = item.optDouble("x", 0.78).toFloat() * w
+            val cy = item.optDouble("y", 0.24).toFloat() * h
+            val tw = item.optDouble("scale", 0.32).toFloat().coerceIn(0.05f, 0.9f) * w
+            val th = tw * bitmap.height / bitmap.width.toFloat()
+            val rect = RectF(cx - tw / 2f, cy - th / 2f, cx + tw / 2f, cy + th / 2f)
+            val radius = item.optDouble("cornerRadius", 12.0).toFloat().coerceIn(0f, 60f) * h / 720f
+            overlayPaint.alpha = (item.optDouble("opacity", 1.0).toFloat().coerceIn(0f, 1f) * 255f).toInt()
+            val path = Path().apply { addRoundRect(rect, radius, radius, Path.Direction.CW) }
+            val save = canvas.save()
+            canvas.clipPath(path)
+            canvas.drawBitmap(bitmap, null, rect, overlayPaint)
+            canvas.restoreToCount(save)
+        }
+    }
+
+    private fun drawSticker(canvas: Canvas, item: JSONObject, w: Int, h: Int) {
+        val category = item.optString("category", "")
+        val type = item.optString("type", "")
+        val text = item.optString("text", type)
+        val cx = item.optDouble("x", 0.5).toFloat() * w
+        val cy = item.optDouble("y", 0.35).toFloat() * h
+        val size = (minOf(w, h) * 0.18f * item.optDouble("scale", 1.0).toFloat()).coerceIn(24f, minOf(w, h) * 0.8f)
+        val alpha = (item.optDouble("opacity", 1.0).toFloat().coerceIn(0f, 1f) * 255f).toInt()
+        val save = canvas.save()
+        canvas.translate(cx, cy)
+        canvas.rotate(item.optDouble("rotation", 0.0).toFloat())
+        stickerPaint.alpha = alpha
+        if (category == "badges") {
+            val badgeWidth = max(size * 1.5f, size * text.length * 0.12f)
+            val rect = RectF(-badgeWidth / 2f, -size * 0.28f, badgeWidth / 2f, size * 0.28f)
+            stickerPaint.color = when (type) { "YES!" -> Color.rgb(21, 128, 61); "NO!" -> Color.rgb(185, 28, 28); else -> Color.rgb(91, 92, 230) }
+            stickerPaint.style = Paint.Style.FILL
+            canvas.drawRoundRect(rect, size * 0.16f, size * 0.16f, stickerPaint)
+            val tp = TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply { color = Color.WHITE; this.alpha = alpha; textSize = size * 0.25f; typeface = Typeface.create("sans-serif-black", Typeface.BOLD); textAlign = Paint.Align.CENTER }
+            canvas.drawText(text, 0f, tp.textSize * 0.34f, tp)
+        } else if (category == "emojis") {
+            val tp = TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply { color = Color.WHITE; this.alpha = alpha; textSize = size * 0.95f; textAlign = Paint.Align.CENTER }
+            canvas.drawText(text, 0f, tp.textSize * 0.34f, tp)
+        } else {
+            val p = Path()
+            stickerPaint.style = Paint.Style.STROKE
+            stickerPaint.strokeWidth = size * 0.085f
+            stickerPaint.strokeCap = Paint.Cap.ROUND
+            stickerPaint.strokeJoin = Paint.Join.ROUND
+            when (type) {
+                "arrow_right" -> { stickerPaint.color = Color.rgb(225,29,72); p.moveTo(-size*.45f,0f); p.lineTo(size*.45f,0f); p.moveTo(size*.15f,-size*.27f); p.lineTo(size*.45f,0f); p.lineTo(size*.15f,size*.27f) }
+                "arrow_up" -> { stickerPaint.color = Color.rgb(225,29,72); p.moveTo(0f,size*.45f); p.lineTo(0f,-size*.45f); p.moveTo(-size*.27f,-size*.15f); p.lineTo(0f,-size*.45f); p.lineTo(size*.27f,-size*.15f) }
+                "circle_red" -> { stickerPaint.color = Color.rgb(225,29,72); p.addCircle(0f,0f,size*.37f,Path.Direction.CW) }
+                "red_x" -> { stickerPaint.color = Color.rgb(225,29,72); p.moveTo(-size*.32f,-size*.32f); p.lineTo(size*.32f,size*.32f); p.moveTo(size*.32f,-size*.32f); p.lineTo(-size*.32f,size*.32f) }
+                "green_check" -> { stickerPaint.color = Color.rgb(34,197,94); p.moveTo(-size*.38f,0f); p.lineTo(-size*.08f,size*.28f); p.lineTo(size*.42f,-size*.35f) }
+                "highlight_box" -> { stickerPaint.color = Color.rgb(250,204,21); p.addRect(-size*.42f,-size*.35f,size*.42f,size*.35f,Path.Direction.CW) }
+                "star" -> { stickerPaint.style = Paint.Style.FILL; stickerPaint.color = Color.rgb(250,204,21); for (i in 0 until 10) { val a = -Math.PI/2 + i*Math.PI/5; val r = if (i%2==0) size*.42f else size*.19f; val px = kotlin.math.cos(a).toFloat()*r; val py = kotlin.math.sin(a).toFloat()*r; if(i==0)p.moveTo(px,py) else p.lineTo(px,py) }; p.close() }
+                "bubble" -> { stickerPaint.color = Color.WHITE; p.addRoundRect(RectF(-size*.42f,-size*.32f,size*.42f,size*.28f),size*.1f,size*.1f,Path.Direction.CW); p.moveTo(-size*.18f,size*.28f); p.lineTo(-size*.32f,size*.43f); p.lineTo(-size*.30f,size*.25f) }
+                else -> { canvas.restoreToCount(save); return }
+            }
+            canvas.drawPath(p, stickerPaint)
+        }
+        canvas.restoreToCount(save)
+    }
+
+    private fun loadOverlayBitmap(source: String): Bitmap {
+        val bytes = when {
+            source.startsWith("data:image/") -> Base64.getDecoder().decode(source.substringAfter("base64,"))
+            source.startsWith("content://") -> context.contentResolver.openInputStream(Uri.parse(source))!!.use { it.readBytes() }
+            source.startsWith("file://") -> File(Uri.parse(source).path!!).readBytes()
+            source.startsWith("/") -> File(source).readBytes()
+            else -> error("Overlay image URI invalid")
+        }
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        var sample = 1
+        while (max(bounds.outWidth, bounds.outHeight) / (sample * 2) >= 720) sample *= 2
+        return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply {
+            inSampleSize = sample
+            inPreferredConfig = Bitmap.Config.ARGB_8888
+        }) ?: error("Overlay image decode failed")
     }
 
     private fun createTextBlock(clip: Clip, width: Int, height: Int): TextBlock? {

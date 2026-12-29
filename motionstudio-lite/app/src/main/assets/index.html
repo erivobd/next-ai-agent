@@ -1055,6 +1055,12 @@
         layer.style.background = 'radial-gradient(ellipse at center, rgba(255,243,196,' + (Math.sin(p * Math.PI) * 0.66) + '), rgba(245,158,11,' + (Math.sin(p * Math.PI) * 0.42) + '), transparent 78%)';
       }
     }
+    function updateLowerThirdFade(sec) {
+      let start = 0, active = state.clips[state.clips.length - 1];
+      for (const clip of state.clips) { if (sec < start + clip.duration) { active = clip; break; } start += clip.duration; }
+      const lower = document.getElementById('previewLowerThird');
+      if (lower) lower.style.opacity = state.playing ? String(Math.max(0, Math.min(1, (sec - start) / 0.25))) : '1';
+    }
     function syncClipAtTime(sec) {
       document.getElementById('curTimeLabel').textContent = fmtSec(sec);
       let acc = 0;
@@ -1070,6 +1076,7 @@
         acc += c.duration;
       }
       updatePreviewTransition(sec);
+      updateLowerThirdFade(sec);
     }
     scrollEl.addEventListener('scroll', () => { if (!state.playing) { state.playheadSec = Math.min(getTotal(), Math.max(0, scrollEl.scrollLeft / PX_PER_SEC)); syncVoiceoverTime(); syncClipAtTime(state.playheadSec); } }, { passive: true });
     function tickPlay(ts) {

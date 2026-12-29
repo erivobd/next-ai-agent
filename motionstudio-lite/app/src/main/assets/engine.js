@@ -373,7 +373,7 @@
         const found = await searchAll(query, "video");
         const candidate = found.find(x => x.kind === "video" && x.full && !negative.test((x.title + " " + x.tags).toLowerCase()));
         if (candidate) {
-          try { const ready = await hydrateResult({ ...candidate }); media = ready.mediaUrl; kind = "video"; source = ready.source; }
+          try { const ready = await hydrateResult({ ...candidate }); media = ready.mediaUrl; kind = "video"; source = ready.source; thumb = ready.thumb || ""; }
           catch (_) {}
         }
       }

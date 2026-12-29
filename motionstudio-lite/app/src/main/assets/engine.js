@@ -422,6 +422,7 @@
         color: crimson ? "crimson" : explainer ? "gold" : "white", headlineColor: explainer ? "#F59E0B" : "#FFFFFF",
         subtitleAccent: explainer ? "gold" : "crimson", source, duration, zoom: 108, panX: 0, sfx: "none",
         filter: "normal", filterPreset, filterIntensity, animIn, animOut: "none", animCombo: "none", animDur: 0.65,
+        effectType: /(crimson|ক্রিমসন)/i.test(mode) ? "film_grain" : "vignette", effectIntensity: /(crimson|ক্রিমসন)/i.test(mode) ? 35 : 40,
         bg, bgStartHex: bg, bgEndHex: "#090b12", icon: kind === "video" ? "video" : "image",
         mediaUrl: media, thumbUrl: thumb, mediaKind: kind, imageDataUrlOrPath: media, startSec: start, endSec: end
       });
@@ -433,7 +434,8 @@
     try {
       const title = document.getElementById("editorTitle")?.textContent || "নতুন প্রজেক্ট";
       const id = "p-" + (Date.now());
-      const project={id,title,mode:state.studioMode,aspect:state.aspect,res:state.res,projectDurationSec:state.projectDurationSec||state.clips.reduce((n,c)=>n+c.duration,0),duration:state.projectDurationSec||state.clips.reduce((n,c)=>n+c.duration,0),audioDurationSec:state.audioDurationSec||0,bgMode:state.bgMode,bgColor:state.bgColor,bgBlur:state.bgBlur,bgImageUrl:state.bgImageUrl,dur:fmtSec(state.projectDurationSec||state.clips.reduce((n,c)=>n+c.duration,0)),bg:"#171722",icon:"clapperboard",clips:state.clips,nextId:state.nextId};
+      const phase2=window.MotionLiteEffectsBridge?.getData?.()||{stickers:[],overlays:[]};
+      const project={id,title,mode:state.studioMode,aspect:state.aspect,res:state.res,projectDurationSec:state.projectDurationSec||state.clips.reduce((n,c)=>n+c.duration,0),duration:state.projectDurationSec||state.clips.reduce((n,c)=>n+c.duration,0),audioDurationSec:state.audioDurationSec||0,bgMode:state.bgMode,bgColor:state.bgColor,bgBlur:state.bgBlur,bgImageUrl:state.bgImageUrl,dur:fmtSec(state.projectDurationSec||state.clips.reduce((n,c)=>n+c.duration,0)),bg:"#171722",icon:"clapperboard",clips:state.clips,nextId:state.nextId,stickers:phase2.stickers,overlays:phase2.overlays};
       let all = JSON.parse(localStorage.getItem("ms_lite_projects") || "[]");
       const existing = all.findIndex(p => p.title === title);
       if (existing >= 0) all[existing] = { ...project, id: all[existing].id }; else all.unshift(project);
@@ -569,7 +571,7 @@
       const mediaType = c.mediaKind === "video" || /\.(mp4|webm|mov)(?:[?#]|$)/i.test(mediaUrl) ? "video" : "image";
       const clip = { startSec, endSec, mediaUrl, thumbUrl: c.thumbUrl || c.thumb || c.posterUrl || (mediaType === "image" ? mediaUrl : ""), mediaType,
         headline: c.headline || "", subline: c.sub || c.subtitle || "", style: c.style || c.filter || "documentary",
-        transition: c.transition || "fade", transitionDuration: Number(c.transitionDuration ?? 0.45), animIn:c.animIn||"none",animOut:c.animOut||"none",animCombo:c.animCombo||"none",animDur:Number(c.animDur??.6),filterPreset:c.filterPreset||"None",filterIntensity:Number(c.filterIntensity??100),brightness:Number(c.brightness??0),contrast:Number(c.contrast??0),saturation:Number(c.saturation??0),warmth:Number(c.warmth??0),headlineColor:c.color==="gold"?"#FFD166":"#FFFFFF",subtitleAccent:c.subtitleAccent||(c.color==="gold"?"gold":"crimson") };
+        transition: c.transition || "fade", transitionDuration: Number(c.transitionDuration ?? 0.45), animIn:c.animIn||"none",animOut:c.animOut||"none",animCombo:c.animCombo||"none",animDur:Number(c.animDur??.6),filterPreset:c.filterPreset||"None",filterIntensity:Number(c.filterIntensity??100),brightness:Number(c.brightness??0),contrast:Number(c.contrast??0),saturation:Number(c.saturation??0),warmth:Number(c.warmth??0),effectType:c.effectType||"none",effectIntensity:Number(c.effectIntensity??65),headlineColor:c.color==="gold"?"#FFD166":"#FFFFFF",subtitleAccent:c.subtitleAccent||(c.color==="gold"?"gold":"crimson") };
       cursor = Math.max(cursor, endSec); return clip;
     });
     const audioFile = document.getElementById("audioFileInput")?.files?.[0] || window.__motionLiteAudioFile || null;
@@ -577,7 +579,8 @@
     if (clips.length) clips[clips.length - 1].endSec = Math.max(Number(clips[clips.length - 1].endSec) || 0, audioDuration || 0);
     const manifestDurationSec = Math.max(audioDuration || 0, Number(clips[clips.length - 1]?.endSec) || 0);
     if (clips.length) clips[clips.length - 1].endSec = manifestDurationSec;
-    const manifest = { width,height,fps:30,durationSec:Math.max(audioDuration || 0, Number(clips[clips.length - 1]?.endSec) || 0),title,clips,resolution:state.res||"1080P",bgMode:state.bgMode||"color",bgColor:state.bgColor||"#0E1015",bgBlur:Number(state.bgBlur??18),bgImageUrl:state.bgImageUrl||"",studioMode:state.studioMode||"Documentary" };
+    const phase2=window.MotionLiteEffectsBridge?.getData?.()||{stickers:[],overlays:[]};
+    const manifest = { width,height,fps:60,durationSec:Math.max(audioDuration || 0, Number(clips[clips.length - 1]?.endSec) || 0),title,clips,stickers:phase2.stickers||[],overlays:phase2.overlays||[],resolution:state.res||"1080P",bgMode:state.bgMode||"color",bgColor:state.bgColor||"#0E1015",bgBlur:Number(state.bgBlur??18),bgImageUrl:state.bgImageUrl||"",studioMode:state.studioMode||"Documentary" };
     if (audioFile && native() && typeof native().saveTempAudioChunk === "function") {
       const bytes = await audioFile.arrayBuffer(), chunkBytes = 256 * 1024; let path = "";
       for (let offset = 0, chunkIndex = 0; offset < bytes.byteLength; offset += chunkBytes, chunkIndex++) {
@@ -648,7 +651,7 @@
       const all = window.__motionLiteSavedProjects || [];
       const project = all.find(p => p.title === button.dataset.pt);
       if (project?.clips?.length) {
-        state.clips=project.clips.map(c=>({transition:"fade",transitionDuration:.45,animIn:"none",animOut:"none",animCombo:"none",animDur:.6,filterPreset:"None",filterIntensity:100,brightness:0,contrast:0,saturation:0,warmth:0,...c}));state.nextId=project.nextId||state.clips.length+1;state.selectedClipId=state.clips[0].id;state.aspect=project.aspect||"16:9";state.res=project.res||"1080P";state.bgMode=project.bgMode||"color";state.bgColor=project.bgColor||"#0E1015";state.bgBlur=project.bgBlur||18;state.bgImageUrl=project.bgImageUrl||"";
+        state.clips=project.clips.map(c=>({transition:"fade",transitionDuration:.45,animIn:"none",animOut:"none",animCombo:"none",animDur:.6,filterPreset:"None",filterIntensity:100,brightness:0,contrast:0,saturation:0,warmth:0,...c}));state.nextId=project.nextId||state.clips.length+1;state.selectedClipId=state.clips[0].id;state.aspect=project.aspect||"16:9";state.res=project.res||"1080P";state.bgMode=project.bgMode||"color";state.bgColor=project.bgColor||"#0E1015";state.bgBlur=project.bgBlur||18;state.bgImageUrl=project.bgImageUrl||"";window.MotionLiteEffectsBridge?.restore?.(project);
         setTimeout(() => renderAllEditor(), 0);
       }
     }, true);

@@ -77,10 +77,11 @@ class Mp4Exporter(private val context: Context) {
         val temp = File(context.cacheDir, "mslite-" + System.currentTimeMillis() + ".mp4")
         val audioTemp = File(context.cacheDir, "mslite-audio-" + System.currentTimeMillis())
         val audioPath = resolveAudioPath(job, audioTemp)
-        val extractedAudioDuration = audioDurationSeconds(audioPath)
-        val duration = max(job.optDouble("durationSec", clips.maxOf { it.end }), extractedAudioDuration).coerceIn(0.1, 3600.0)
-        if (clips.isNotEmpty()) clips.last().end = max(clips.last().end, duration)
-        val frames = max(1, kotlin.math.ceil(duration * fps).toInt())
+        val manifestDurationSec = job.optDouble("durationSec", clips.maxOf { it.end })
+        val realAudioDurationSec = audioDurationSeconds(audioPath)
+        val finalDurationSec = maxOf(manifestDurationSec, realAudioDurationSec).coerceIn(0.1, 3600.0)
+        if (clips.isNotEmpty()) clips.last().end = maxOf(clips.last().end, finalDurationSec)
+        val frames = max(1, kotlin.math.ceil(finalDurationSec * fps).toInt())
         val cache = LinkedHashMap<String, Bitmap>()
         val videoFiles = LinkedHashMap<String, File>()
         val streamers = LinkedHashMap<String, ClipFrameStreamer>(4, 0.75f, true)
@@ -186,7 +187,7 @@ class Mp4Exporter(private val context: Context) {
             encoder.stop(); encoder.release(); codec = null
             inputSurface.release(); input = null
             progress(94, "অডিও ও ফাইল প্রস্তুত হচ্ছে")
-            val finalVideo = if (audioPath.isNotBlank()) muxAacAudio(temp, audioPath, duration, tempAudioAac) else temp
+            val finalVideo = if (audioPath.isNotBlank()) muxAacAudio(temp, audioPath, finalDurationSec, tempAudioAac) else temp
             checkCancel()
             progress(97, "গ্যালারিতে সেভ হচ্ছে")
             val title = job.optString("title", "MotionStudio-Lite").replace(Regex("[^\\p{L}\\p{N} _-]"), "").trim().ifBlank { "MotionStudio-Lite" }.take(70)

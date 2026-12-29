@@ -69,17 +69,17 @@ jobs:
           cp "$APK" motionstudio-lite-release.apk
           cat > version.json <<'JSON'
           {
-            "versionCode": 9,
-            "versionName": "2.3.0",
+            "versionCode": 10,
+            "versionName": "2.3.1",
             "apkUrl": "https://github.com/erivobd/next-ai-agent/releases/download/lite-latest/motionstudio-lite-release.apk",
-            "notes": "প্রো এডিটর পর্ব ১: ১৬টি ক্লিপ অ্যানিমেশন, ১২টি সিনেম্যাটিক কালার ফিল্টার, Brightness/Contrast অ্যাডজাস্ট, ৫টি Aspect Ratio, ব্লার ব্যাকগ্রাউন্ড ও 1080P এক্সপোর্ট!"
+            "notes": "মাখনের মতো স্মুথ ফুল-ফ্রেম স্টক ভিডিও এক্সপোর্ট, ১:১ সম্পূর্ণ অডিও-SRT সিঙ্ক ও জিরো-ব্ল্যাংক সিন ফিক্স!"
           }
           JSON
 
       - name: Upload signed APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: motionstudio-lite-v2.3.0
+          name: motionstudio-lite-v2.3.1
           path: |
             motionstudio-lite-release.apk
             version.json
@@ -94,6 +94,6 @@ jobs:
             gh release upload lite-latest motionstudio-lite-release.apk version.json --clobber
           else
             gh release create lite-latest motionstudio-lite-release.apk version.json \
-              --title "MotionStudio Lite 2.2.2" \
-              --notes "MotionStudio Lite 2.2.2. Voiceover AAC, stock video motion, accurate video timing and headline rendering fixes."
+              --title "MotionStudio Lite 2.3.1" \
+              --notes "MotionStudio Lite 2.3.1. Smooth full-frame stock video streaming, exact SRT/audio duration sync, and blank-scene fallback fixes."
           fi

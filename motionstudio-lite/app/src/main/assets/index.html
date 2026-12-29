@@ -1107,7 +1107,7 @@
       state.playheadSec = Math.max(0, Math.min(getTotal(), Number(seconds) || 0));
       syncVoiceoverTime(); syncClipAtTime(state.playheadSec);
       document.getElementById('curTimeLabel').textContent = fmtSec(state.playheadSec);
-      scheduleProjectSave();
+      window.MotionLiteProBridge?.persist();
     }
     function pauseForScrub() { if (state.playing) stopPlayback(); else { voiceoverAudio?.pause(); syncVoiceoverTime(); } }
     let timelineScrubbing = false;

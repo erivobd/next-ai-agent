@@ -211,7 +211,7 @@
 
   function parseSrt(text) {
     const normalized = text.replace(/\r/g, "").trim();
-    const regex = /(?:^|\n)\s*(?:\d+\s*\n)?(\d{2}):(\d{2}):(\d{2})[,.](\d{3})\s*-->\s*(\d{2}):(\d{2}):(\d{2})[,.](\d{3})\s*\n([\s\S]*?)(?=\n\s*\n|$)/g;
+    const regex = /(?:^|\n)\s*(?:\d+\s*\n)?(\d{2}):(\d{2}):(\d{2})[,.](\d{3})\s*-->\s*(\d{2}):(\d{2}):(\d{2})[,.](\d{3})\s*\n([\s\S]*?)(?=\n\s*(?:\d+\s*\n)?\d{2}:\d{2}:\d{2}[,.]\d{3}\s*-->|$)/g;
     const cues = []; let m;
     while ((m = regex.exec(normalized))) {
       const start = +m[1] * 3600 + +m[2] * 60 + +m[3] + +m[4] / 1000;

@@ -129,7 +129,21 @@
       const keyId = owner === "pixabay" ? "pixabay" : owner === "pexels" ? "pexels" : "unsplash";
       item.mediaUrl = await fetchImage(item.full, keyId);
     } else item.mediaUrl = item.full;
+    if (!item.thumb && item.kind === "image") item.thumb = item.mediaUrl;
     return item;
+  }
+
+  async function findFallbackPhoto(query) {
+    const broad = safeQuery(query + " documentary photo");
+    let photos = await searchAll(broad, "image");
+    if (!photos.length) photos = await searchAll("cinematic documentary landscape history architecture", "image");
+    for (const photo of photos) {
+      try {
+        const ready = await hydrateResult({ ...photo });
+        if (ready.mediaUrl && ready.thumb) return ready;
+      } catch (_) {}
+    }
+    return null;
   }
 
   function stockCard(item, i) {
@@ -337,20 +351,31 @@
       const s = scenes[i];
       const start = Number(s.startSec ?? i * 5);
       const end = Number(s.endSec ?? start + 5);
-      const duration = Math.max(1.5, Math.min(20, end - start));
+      const duration = Math.max(0.1, end - start);
       const query = safeQuery(s.stockQuery || s.headlineBn || "documentary cinematic");
-      let media = null, kind = "image", source = "Cloudflare FLUX";
+      let media = null, kind = "image", source = "Cloudflare FLUX", thumb = "";
       if (s.mediaPreference !== "ai_image") {
         const wanted = s.mediaPreference === "stock_video" ? "video" : "image";
         const found = await searchAll(query, wanted);
-        const candidate = found.find(x => !negative.test((x.title + " " + x.tags).toLowerCase()));
+        const candidate = found.find(x => !negative.test((x.title + " " + x.tags).toLowerCase()) && x.full);
         if (candidate) {
-          try { const ready = await hydrateResult({ ...candidate }); media = ready.mediaUrl; kind = ready.kind; source = ready.source; } catch (_) {}
+          try {
+            const ready = await hydrateResult({ ...candidate });
+            media = ready.mediaUrl; kind = ready.kind; source = ready.source; thumb = ready.thumb || (kind === "image" ? media : "");
+          } catch (_) {}
         }
       }
-      if (!media) { media = await makeFlux(s.imagePrompt || s.headlineBn || query); kind = "image"; source = "Cloudflare FLUX"; }
+      if (!media || !thumb) {
+        const photo = await findFallbackPhoto(query);
+        if (photo) {
+          if (!media) { media = photo.mediaUrl; kind = "image"; source = photo.source; }
+          if (!thumb) thumb = photo.thumb || photo.mediaUrl;
+        }
+      }
+      if (!media) { media = await makeFlux(s.imagePrompt || s.headlineBn || query); kind = "image"; source = "Cloudflare FLUX"; thumb = media; }
+      if (!thumb) thumb = kind === "image" ? media : await makeFlux("Photorealistic documentary still for " + query);
       const bg = i % 2 ? "#17202b" : "#211a27";
-      clips.push({ id: i + 1, label: String(s.headlineBn || "Scene").slice(0, 14), headline: s.headlineBn || "", headlineBn: s.headlineBn || "", sub: "", subtitle: "", color: "white", headlineColor: "#FFFFFF", source, duration, zoom: 108, panX: 0, sfx: "none", filter: "normal", bg, bgStartHex: bg, bgEndHex: "#090b12", icon: "image", mediaUrl: media, mediaKind: kind, imageDataUrlOrPath: media, startSec: start, endSec: end });
+      clips.push({ id: i + 1, label: String(s.headlineBn || "Scene").slice(0, 14), headline: s.headlineBn || "", headlineBn: s.headlineBn || "", sub: "", subtitle: "", color: "white", headlineColor: "#FFFFFF", source, duration, zoom: 108, panX: 0, sfx: "none", filter: "normal", bg, bgStartHex: bg, bgEndHex: "#090b12", icon: kind === "video" ? "video" : "image", mediaUrl: media, thumbUrl: thumb, mediaKind: kind, imageDataUrlOrPath: media, startSec: start, endSec: end });
     }
     return clips;
   }
@@ -388,9 +413,24 @@
     try {
       const cues = await getScriptInput();
       if (!cues.length) throw new Error("স্ক্রিপ্ট খালি");
-      const scenes = await geminiScenes(cues);
-      const alignedScenes = scenes.slice(0, cues.length).map((scene, index) => ({
-        ...scene, startSec: cues[index].startSec, endSec: cues[index].endSec
+      const audioFile = document.getElementById("audioFileInput")?.files?.[0] || window.__motionLiteAudioFile || null;
+      const audioDurationSec = audioFile ? await new Promise(resolve => {
+        const probe = new Audio(), url = URL.createObjectURL(audioFile);
+        probe.onloadedmetadata = () => { const d = Number(probe.duration) || 0; URL.revokeObjectURL(url); resolve(d); };
+        probe.onerror = () => { URL.revokeObjectURL(url); resolve(0); }; probe.src = url;
+      }) : 0;
+      let previousEnd = 0;
+      const lockedCues = cues.map((cue, index) => {
+        const cueStart = index === 0 ? 0 : Number(cue.startSec);
+        const startSec = index > 0 && cueStart >= previousEnd && cueStart - previousEnd <= 0.25 ? previousEnd : cueStart;
+        const endSec = Math.max(startSec + 0.05, Number(cue.endSec));
+        previousEnd = endSec;
+        return { ...cue, startSec, endSec };
+      });
+      if (lockedCues.length) lockedCues[lockedCues.length - 1].endSec = Math.max(lockedCues[lockedCues.length - 1].endSec, audioDurationSec || 0);
+      const scenes = await geminiScenes(lockedCues);
+      const alignedScenes = scenes.slice(0, lockedCues.length).map((scene, index) => ({
+        ...scene, startSec: lockedCues[index].startSec, endSec: lockedCues[index].endSec
       }));
       if (alignedScenes.length !== cues.length) throw new Error("Gemini সব SRT cue-এর scene তৈরি করেনি");
       const clips = await assembleScenes(alignedScenes);
@@ -464,7 +504,8 @@
       probe.onloadedmetadata = () => { const d = Number(probe.duration) || 0; URL.revokeObjectURL(url); resolve(d); };
       probe.onerror = () => { URL.revokeObjectURL(url); resolve(0); }; probe.src = url;
     });
-    const manifest = { width,height,fps:30,durationSec:Math.max(cursor,audioDuration),title,clips,resolution:state.res||"1080P",bgMode:state.bgMode||"color",bgColor:state.bgColor||"#0E1015",bgBlur:Number(state.bgBlur??18),bgImageUrl:state.bgImageUrl||"" };
+    if (clips.length) clips[clips.length - 1].endSec = Math.max(Number(clips[clips.length - 1].endSec) || 0, audioDuration || 0);
+    const manifest = { width,height,fps:30,durationSec:Math.max(audioDuration || 0, Number(clips[clips.length - 1]?.endSec) || 0),title,clips,resolution:state.res||"1080P",bgMode:state.bgMode||"color",bgColor:state.bgColor||"#0E1015",bgBlur:Number(state.bgBlur??18),bgImageUrl:state.bgImageUrl||"" };
     if (audioFile && native() && typeof native().saveTempAudioChunk === "function") {
       const bytes = await audioFile.arrayBuffer(), chunkBytes = 256 * 1024; let path = "";
       for (let offset = 0, chunkIndex = 0; offset < bytes.byteLength; offset += chunkBytes, chunkIndex++) {

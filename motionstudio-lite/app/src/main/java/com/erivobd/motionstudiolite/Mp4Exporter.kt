@@ -38,7 +38,7 @@ class Mp4Exporter(private val context: Context) {
         }.start()
     }
 
-    private data class Clip(val json: JSONObject, val start: Double, val end: Double, val transition: String, val transitionDuration: Double, val visualFilter: ColorFilter?, var textBlock: TextBlock? = null)
+    private data class Clip(val json: JSONObject, val start: Double, var end: Double, val transition: String, val transitionDuration: Double, val visualFilter: ColorFilter?, var textBlock: TextBlock? = null)
     private val framePaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val previousPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     private val scrimPaint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -66,8 +66,6 @@ class Mp4Exporter(private val context: Context) {
             cursor = max(cursor, end)
             Clip(j, start, max(start + 0.1, end), j.optString("transition", "fade"), j.optDouble("transitionDuration", 0.45).coerceIn(0.0, 2.0), createClipColorFilter(j))
         }
-        val duration = job.optDouble("durationSec", clips.maxOf { it.end }).coerceIn(0.1, 3600.0)
-        val frames = max(1, kotlin.math.ceil(duration * fps).toInt())
         val resolution = job.optString("resolution", "720P")
         val bgMode = job.optString("bgMode", "color")
         val bgColor = try { Color.parseColor(job.optString("bgColor", "#0E1015")) } catch (_: Exception) { Color.rgb(14,16,21) }
@@ -78,8 +76,14 @@ class Mp4Exporter(private val context: Context) {
         clips.forEach { it.textBlock = createTextBlock(it, width) }
         val temp = File(context.cacheDir, "mslite-" + System.currentTimeMillis() + ".mp4")
         val audioTemp = File(context.cacheDir, "mslite-audio-" + System.currentTimeMillis())
+        val audioPath = resolveAudioPath(job, audioTemp)
+        val extractedAudioDuration = audioDurationSeconds(audioPath)
+        val duration = max(job.optDouble("durationSec", clips.maxOf { it.end }), extractedAudioDuration).coerceIn(0.1, 3600.0)
+        if (clips.isNotEmpty()) clips.last().end = max(clips.last().end, duration)
+        val frames = max(1, kotlin.math.ceil(duration * fps).toInt())
         val cache = LinkedHashMap<String, Bitmap>()
-        val motionCache = LinkedHashMap<String, List<Bitmap>>()
+        val videoFiles = LinkedHashMap<String, File>()
+        val streamers = LinkedHashMap<String, ClipFrameStreamer>(4, 0.75f, true)
         val blurCache = LinkedHashMap<String, Bitmap>()
         var bgImage: Bitmap? = null
         val tempAudioAac = File(context.cacheDir, "mslite-audio-" + System.currentTimeMillis() + ".m4a")
@@ -95,13 +99,10 @@ class Mp4Exporter(private val context: Context) {
                 val clip = clips.firstOrNull { it.json.optString("mediaUrl", it.json.optString("imageDataUrlOrPath", "")) == source }
                 val isVideo = clip?.json?.optString("mediaType") == "video" || Regex("\\.(mp4|webm|mov)(?:[?#]|$)", RegexOption.IGNORE_CASE).containsMatchIn(source)
                 if (isVideo) {
-                    val extracted = try { loadVideoFrames(source, width, height, index) } catch (_: Exception) { emptyList() }
-                    if (extracted.isNotEmpty()) motionCache[source] = extracted
+                    try { videoFiles[source] = downloadVideoFile(source, index) } catch (_: Exception) { }
                 }
                 val thumb = clip?.json?.optString("thumbUrl").orEmpty().ifBlank { source }
-                cache[source] = try { if (motionCache[source].isNullOrEmpty()) loadBitmap(thumb, width, height) else motionCache[source]!!.first() } catch (_: Exception) {
-                    try { loadBitmap(thumb, width, height) } catch (_: Exception) { fallback(width, height) }
-                }
+                cache[source] = try { loadBitmap(thumb, width, height) } catch (_: Exception) { fallback(width, height) }
                 progress(5 + (index + 1) * 15 / max(1, sources.size), "মিডিয়া প্রস্তুত হচ্ছে")
             }
             if (bgMode == "image" && bgImageUrl.isNotBlank()) bgImage = try { loadBitmap(bgImageUrl,width,height) } catch (_:Exception) { null }
@@ -130,17 +131,22 @@ class Mp4Exporter(private val context: Context) {
                 val clipIndex = clips.indexOfLast { sec >= it.start && sec < it.end }.let { if (it < 0) clips.lastIndex else it }
                 val clip = clips[clipIndex]
                 val src = clip.json.optString("mediaUrl", clip.json.optString("imageDataUrlOrPath", ""))
-                val clipFrames = motionCache[src]
-                val currentMotion = if (!clipFrames.isNullOrEmpty()) {
-                    val fraction = ((sec - clip.start) / (clip.end - clip.start).coerceAtLeast(0.1)).coerceIn(0.0, 0.999)
-                    clipFrames[(fraction * clipFrames.size).toInt().coerceIn(0, clipFrames.lastIndex)]
-                } else null
+                val currentStreamer = videoFiles[src]?.let { file ->
+                    streamers[src] ?: ClipFrameStreamer(file, width, height).also { streamers[src] = it }
+                }
+                val currentMotion = currentStreamer?.frameAt((sec - clip.start).coerceAtLeast(0.0))
                 val bitmap = currentMotion ?: cache[src] ?: fallback(width, height).also { cache[src] = it }
                 val previousBitmap = if (clipIndex > 0) {
                     val prev = clips[clipIndex - 1]
                     val prevSrc = prev.json.optString("mediaUrl", prev.json.optString("imageDataUrlOrPath", ""))
-                    motionCache[prevSrc]?.lastOrNull() ?: cache[prevSrc] ?: fallback(width, height).also { cache[prevSrc] = it }
+                    val previousStreamer = videoFiles[prevSrc]?.let { file ->
+                        streamers[prevSrc] ?: ClipFrameStreamer(file, width, height).also { streamers[prevSrc] = it }
+                    }
+                    previousStreamer?.frameAt((prev.end - prev.start).coerceAtLeast(0.0) - 1.0 / fps)
+                        ?: cache[prevSrc] ?: fallback(width, height).also { cache[prevSrc] = it }
                 } else null
+                val keepStreamers = if (clipIndex > 0) setOf(src, clips[clipIndex - 1].json.optString("mediaUrl", clips[clipIndex - 1].json.optString("imageDataUrlOrPath", ""))) else setOf(src)
+                streamers.keys.filter { it !in keepStreamers }.toList().forEach { key -> streamers.remove(key)?.close() }
                 val canvas = try { inputSurface.lockHardwareCanvas() } catch (_: Exception) { inputSurface.lockCanvas(null) }
                 try { drawScene(canvas, bitmap, previousBitmap, width, height, clip, (sec - clip.start).coerceAtLeast(0.0), clip.end - clip.start, bgMode, bgColor, bgBlur, bgImage, blurCache[src]) }
                 finally { inputSurface.unlockCanvasAndPost(canvas) }
@@ -176,15 +182,6 @@ class Mp4Exporter(private val context: Context) {
             encoder.stop(); encoder.release(); codec = null
             inputSurface.release(); input = null
             progress(94, "অডিও ও ফাইল প্রস্তুত হচ্ছে")
-            val audioPath = when {
-                job.optString("audioFilePath").isNotBlank() -> job.optString("audioFilePath")
-                job.optString("audioUri").startsWith("content://") -> job.optString("audioUri")
-                job.optString("audioBase64").isNotBlank() -> {
-                    val encoded = job.optString("audioBase64")
-                    audioTemp.writeBytes(Base64.getDecoder().decode(encoded.substringAfter("base64,", encoded))); audioTemp.absolutePath
-                }
-                else -> ""
-            }
             val finalVideo = if (audioPath.isNotBlank()) muxAacAudio(temp, audioPath, duration, tempAudioAac) else temp
             checkCancel()
             progress(97, "গ্যালারিতে সেভ হচ্ছে")
@@ -211,8 +208,9 @@ class Mp4Exporter(private val context: Context) {
             try { codec?.stop() } catch (_: Exception) {}
             try { codec?.release() } catch (_: Exception) {}
             try { input?.release() } catch (_: Exception) {}
+            streamers.values.toList().forEach { try { it.close() } catch (_: Exception) {} }
+            videoFiles.values.distinct().forEach { it.delete() }
             cache.values.distinct().forEach { if (!it.isRecycled) it.recycle() }
-            motionCache.values.flatten().distinct().forEach { if (!it.isRecycled) it.recycle() }
             blurCache.values.distinct().forEach { if (!it.isRecycled) it.recycle() }
             bgImage?.let { if (!it.isRecycled) it.recycle() }
             temp.delete(); audioTemp.delete(); tempAudioAac.delete()
@@ -264,8 +262,8 @@ class Mp4Exporter(private val context: Context) {
         return result
     }
 
-    private fun loadVideoFrames(source: String, width: Int, height: Int, index: Int): List<Bitmap> {
-        val file = File(context.cacheDir, "export_clip_" + index + ".mp4")
+    private fun downloadVideoFile(source: String, index: Int): File {
+        val file = File(context.cacheDir, "export_clip_" + index + "-" + System.currentTimeMillis() + ".mp4")
         if (source.startsWith("http://") || source.startsWith("https://")) {
             val c = URL(source).openConnection() as HttpURLConnection
             try {
@@ -275,21 +273,100 @@ class Mp4Exporter(private val context: Context) {
             } finally { c.disconnect() }
         } else if (source.startsWith("content://")) context.contentResolver.openInputStream(Uri.parse(source))!!.use { input -> file.outputStream().use { input.copyTo(it) } }
         else if (source.startsWith("file://")) File(Uri.parse(source).path!!).copyTo(file, true) else File(source).copyTo(file, true)
-        val retriever = MediaMetadataRetriever(); val frames = ArrayList<Bitmap>()
-        try {
+        return file
+    }
+
+    private inner class ClipFrameStreamer(private val file: File, outputWidth: Int, outputHeight: Int) : AutoCloseable {
+        private val retriever = MediaMetadataRetriever()
+        private val frameWidth = minOf(640, outputWidth).coerceAtLeast(2)
+        private val frameHeight = minOf(360, outputHeight).coerceAtLeast(2)
+        private val totalDurationMs: Long
+        private val totalSourceFrames: Long
+        private val sourceFps: Double
+        private var batchStart = -1L
+        private var batch = emptyList<Bitmap>()
+        private var fallbackBitmap: Bitmap? = null
+        private var batchApiAvailable = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
+
+        init {
             retriever.setDataSource(file.absolutePath)
-            val durationMs = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
-            if (durationMs <= 0L) return emptyList()
-            for (i in 0 until 10) {
-                val raw = retriever.getFrameAtTime(durationMs * 1000L * i / 10L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC) ?: continue
-                val scaled = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-                val scale = max(width.toFloat() / raw.width, height.toFloat() / raw.height)
-                val dw = raw.width * scale; val dh = raw.height * scale
-                Canvas(scaled).drawBitmap(raw, null, RectF((width - dw) / 2f, (height - dh) / 2f, (width + dw) / 2f, (height + dh) / 2f), Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
-                raw.recycle(); frames.add(scaled)
+            totalDurationMs = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull()?.coerceAtLeast(1L) ?: 1L
+            val metadataFrames = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_FRAME_COUNT)?.toLongOrNull() ?: 0L
+            totalSourceFrames = metadataFrames.takeIf { it > 0L } ?: (totalDurationMs * 24L / 1000L).coerceAtLeast(1L)
+            sourceFps = if (metadataFrames > 0L && totalDurationMs > 0L) metadataFrames.toDouble() * 1000.0 / totalDurationMs.toDouble() else 24.0
+        }
+
+        fun frameAt(outputTimeInClip: Double): Bitmap? {
+            val frameIndex = ((outputTimeInClip.coerceAtLeast(0.0) * sourceFps).toLong() % totalSourceFrames).coerceAtLeast(0L)
+            if (batchApiAvailable) {
+                val requestedBatchStart = (frameIndex / 15L) * 15L
+                if (requestedBatchStart != batchStart) {
+                    recycleBatch()
+                    try {
+                        val count = minOf(15L, totalSourceFrames - requestedBatchStart).toInt().coerceAtLeast(1)
+                        val params = MediaMetadataRetriever.BitmapParams().apply { setPreferredConfig(Bitmap.Config.RGB_565) }
+                        val decoded = retriever.getFramesAtIndex(requestedBatchStart, count, params)
+                        batch = decoded.map { raw -> scaleFrame(raw) }
+                        batchStart = requestedBatchStart
+                    } catch (_: Exception) {
+                        batchApiAvailable = false
+                        recycleBatch()
+                    }
+                }
+                batch.getOrNull((frameIndex - batchStart).toInt())?.let { return it }
             }
-        } finally { retriever.release(); file.delete() }
-        return frames
+            val timeUs = (frameIndex.toDouble() * 1_000_000.0 / sourceFps).toLong().coerceIn(0L, totalDurationMs * 1000L)
+            val raw = try { retriever.getFrameAtTime(timeUs, MediaMetadataRetriever.OPTION_CLOSEST) } catch (_: Exception) { null }
+            if (raw == null) return fallbackBitmap
+            val scaled = scaleFrame(raw)
+            fallbackBitmap?.let { if (!it.isRecycled) it.recycle() }
+            fallbackBitmap = scaled
+            return scaled
+        }
+
+        private fun scaleFrame(raw: Bitmap): Bitmap {
+            val scaled = Bitmap.createBitmap(frameWidth, frameHeight, Bitmap.Config.RGB_565)
+            val scale = max(frameWidth.toFloat() / raw.width, frameHeight.toFloat() / raw.height)
+            val dw = raw.width * scale; val dh = raw.height * scale
+            Canvas(scaled).drawBitmap(raw, null, RectF((frameWidth - dw) / 2f, (frameHeight - dh) / 2f, (frameWidth + dw) / 2f, (frameHeight + dh) / 2f), Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG))
+            if (!raw.isRecycled) raw.recycle()
+            return scaled
+        }
+
+        private fun recycleBatch() {
+            batch.forEach { if (!it.isRecycled) it.recycle() }
+            batch = emptyList(); batchStart = -1L
+        }
+
+        override fun close() {
+            recycleBatch()
+            fallbackBitmap?.let { if (!it.isRecycled) it.recycle() }
+            fallbackBitmap = null
+            retriever.release()
+        }
+    }
+
+    private fun resolveAudioPath(job: JSONObject, audioTemp: File): String = when {
+        job.optString("audioFilePath").isNotBlank() -> job.optString("audioFilePath")
+        job.optString("audioUri").startsWith("content://") -> job.optString("audioUri")
+        job.optString("audioBase64").isNotBlank() -> {
+            val encoded = job.optString("audioBase64")
+            audioTemp.writeBytes(Base64.getDecoder().decode(encoded.substringAfter("base64,", encoded)))
+            audioTemp.absolutePath
+        }
+        else -> ""
+    }
+
+    private fun audioDurationSeconds(audioPath: String): Double {
+        if (audioPath.isBlank()) return 0.0
+        val extractor = MediaExtractor()
+        return try {
+            if (audioPath.startsWith("content://")) extractor.setDataSource(context, Uri.parse(audioPath), null) else extractor.setDataSource(audioPath)
+            (0 until extractor.trackCount).mapNotNull { index ->
+                val format = extractor.getTrackFormat(index)
+                if (format.getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true && format.containsKey(MediaFormat.KEY_DURATION)) format.getLong(MediaFormat.KEY_DURATION) / 1_000_000.0 else null
+            }.maxOrNull() ?: 0.0
+        } catch (_: Exception) { 0.0 } finally { extractor.release() }
     }
 
     private fun fallback(width: Int, height: Int): Bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also { bitmap ->
@@ -345,7 +422,9 @@ class Mp4Exporter(private val context: Context) {
     }
 
     private fun drawBitmap(canvas: Canvas, bitmap: Bitmap, w: Int, h: Int, scale: Float, dx: Float = 0f, alpha: Int = 255, paint: Paint = framePaint, dy: Float = 0f, rotation: Float = 0f) {
-        paint.alpha = alpha.coerceIn(0,255); frameMatrix.setScale(scale,scale,w/2f,h/2f)
+        paint.alpha = alpha.coerceIn(0,255)
+        val fit = max(w.toFloat() / bitmap.width, h.toFloat() / bitmap.height)
+        frameMatrix.setScale(scale * fit, scale * fit, w / 2f, h / 2f)
         if(rotation!=0f)frameMatrix.postRotate(rotation,w/2f,h/2f);frameMatrix.postTranslate(dx,dy);canvas.drawBitmap(bitmap,frameMatrix,paint)
     }
 
@@ -400,7 +479,12 @@ class Mp4Exporter(private val context: Context) {
         } else drawBitmap(canvas,bitmap,w,h,zoom*ascale,dx=adx,alpha=(aalpha*255).toInt(),dy=ady,rotation=arot)
         framePaint.colorFilter=null
 
-        framePaint.colorFilter=null
+        if (transitioning && clip.transition == "dip_black") {
+            scrimPaint.shader = null
+            scrimPaint.color = Color.BLACK
+            scrimPaint.alpha = ((1f - kotlin.math.abs(2f * p - 1f)) * 255f).toInt().coerceIn(0, 255)
+            canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), scrimPaint)
+        }
         scrimPaint.shader = scrimShader
         scrimPaint.alpha = if (transitioning) (p * 255).toInt().coerceAtLeast(100) else 255
         canvas.drawRect(0f, h * 0.48f, w.toFloat(), h.toFloat(), scrimPaint)

@@ -88,6 +88,7 @@
     <input id="galleryFileInput" type="file" accept="video/*,image/*" class="hidden" />
     <input id="srtFileInput" type="file" accept=".srt,text/plain" class="hidden" />
     <input id="audioFileInput" type="file" accept="audio/*" class="hidden" />
+    <audio id="voiceoverAudio" class="hidden" preload="metadata"></audio>
 
     <!-- ==================== MAIN SHELL (HOME / PROJECTS / SETTINGS) ==================== -->
     <div id="view-main" class="flex flex-col h-full bg-[#08080a]">
@@ -290,12 +291,13 @@
         <div id="previewBox" class="relative w-full h-full rounded-[22px] overflow-hidden bg-[#101015] border border-[#292933] shadow-xl flex items-center justify-center">
           <div id="previewVisual" class="gpu-layer w-full h-full flex flex-col items-center justify-center relative"></div>
           <div id="previewTransitionLayer" class="hidden absolute inset-0 pointer-events-none z-[2] overflow-hidden"></div>
-          <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/15 pointer-events-none"></div>
+          <div class="absolute inset-x-0 bottom-0 h-[26%] bg-gradient-to-t from-black/70 via-black/20 to-transparent pointer-events-none z-[3]"></div>
           <div id="previewSourcePill" class="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full bg-black/55 backdrop-blur text-[10px] text-white/90 border border-white/10">Cloudflare FLUX</div>
           <div id="previewSfxBadge" class="hidden absolute top-2.5 right-2.5 px-2 py-0.5 rounded-full bg-[#a5b4fc] text-[#111318] text-[10px] font-bold">⚡ WHOOSH</div>
-          <div class="absolute bottom-3.5 left-3.5 right-3.5 flex flex-col items-start gap-1.5 pointer-events-none">
-            <div id="previewHeadline" class="px-2.5 py-1 rounded-xl font-bold text-[14.5px] leading-snug shadow-lg"></div>
-            <div id="previewSubtitle" class="hidden px-2.5 py-0.5 rounded-lg bg-black/75 text-white text-[11px] leading-snug max-w-[95%]"></div>
+          <div id="previewLowerThird" class="absolute bottom-[7%] left-1/2 -translate-x-1/2 w-[78%] flex flex-col items-start gap-1.5 pointer-events-none z-[4] rounded-[10px] bg-[rgba(10,12,18,0.72)] backdrop-blur-md border border-white/10 px-3 py-2 shadow-lg">
+            <div id="previewAccent" class="absolute left-0 top-2 bottom-2 w-1 rounded-full bg-rose-600"></div>
+            <div id="previewHeadline" class="w-full font-bold text-white text-[clamp(12px,3.8vh,22px)] leading-snug drop-shadow"></div>
+            <div id="previewSubtitle" class="hidden w-full text-white/90 text-[clamp(10px,2.6vh,15px)] leading-snug"></div>
           </div>
         </div>
       </div>
@@ -681,7 +683,14 @@
     document.querySelectorAll('.st-mode-btn').forEach(b => b.addEventListener('click', () => { state.studioMode = b.dataset.sm; renderStudioControls(); }));
     document.getElementById('directScriptInput').addEventListener('input', e => { document.getElementById('charCountLabel').textContent = `${e.target.value.length} অক্ষর`; });
     document.getElementById('pickAudioBtn').addEventListener('click', () => document.getElementById('audioFileInput').click());
-    document.getElementById('audioFileInput').addEventListener('change', e => { if (e.target.files?.[0]) document.getElementById('audioFileName').textContent = e.target.files[0].name; });
+    document.getElementById('audioFileInput').addEventListener('change', e => {
+      const file = e.target.files?.[0]; if (!file) return;
+      const audio = document.getElementById('voiceoverAudio');
+      if (audio.dataset.objectUrl) URL.revokeObjectURL(audio.dataset.objectUrl);
+      const url = URL.createObjectURL(file); audio.dataset.objectUrl = url; audio.src = url; audio.load();
+      window.__motionLiteAudioFile = file;
+      document.getElementById('audioFileName').textContent = file.name;
+    });
     document.getElementById('pickSrtBtn').addEventListener('click', () => document.getElementById('srtFileInput').click());
     document.getElementById('srtFileInput').addEventListener('change', e => { if (e.target.files?.[0]) document.getElementById('srtFileName').textContent = e.target.files[0].name; });
     document.getElementById('startAutoEditBtn').addEventListener('click', () => {
@@ -1067,11 +1076,68 @@
       if (!state.lastTs) state.lastTs = ts;
       state.playheadSec += Math.min(0.05, (ts - state.lastTs) / 1000); state.lastTs = ts;
       if (state.playheadSec >= getTotal()) { state.playheadSec = 0; scrollEl.scrollLeft = 0; stopPlayback(); syncClipAtTime(0); return; }
+      if (voiceoverAudio?.src && !voiceoverAudio.paused && Math.abs(voiceoverAudio.currentTime - state.playheadSec) > 0.18) voiceoverAudio.currentTime = state.playheadSec;
       scrollEl.scrollLeft = state.playheadSec * PX_PER_SEC; syncClipAtTime(state.playheadSec);
       state.rafId = requestAnimationFrame(tickPlay);
     }
-    function stopPlayback() { state.playing = false; state.lastTs = 0; if (state.rafId) cancelAnimationFrame(state.rafId); document.getElementById('playIcon').setAttribute('data-lucide', 'play'); if (window.lucide) lucide.createIcons(); }
-    document.getElementById('playPauseBtn').addEventListener('click', () => { if (state.playing) { stopPlayback(); return; } state.playing = true; state.lastTs = 0; document.getElementById('playIcon').setAttribute('data-lucide', 'pause'); if (window.lucide) lucide.createIcons(); state.rafId = requestAnimationFrame(tickPlay); });
+    const voiceoverAudio = document.getElementById('voiceoverAudio');
+    function syncVoiceoverTime() {
+      if (!voiceoverAudio || !Number.isFinite(voiceoverAudio.duration)) return;
+      const target = Math.max(0, state.playheadSec);
+      if (Math.abs(voiceoverAudio.currentTime - target) > 0.12) voiceoverAudio.currentTime = Math.min(target, Math.max(0, voiceoverAudio.duration - 0.02));
+    }
+    function stopPlayback() {
+      state.playing = false; state.lastTs = 0;
+      if (state.rafId) cancelAnimationFrame(state.rafId);
+      voiceoverAudio?.pause(); syncVoiceoverTime();
+      document.getElementById('playIcon').setAttribute('data-lucide', 'play');
+      if (window.lucide) lucide.createIcons();
+    }
+    function startPlayback() {
+      state.playing = true; state.lastTs = 0; syncVoiceoverTime();
+      if (voiceoverAudio?.src) voiceoverAudio.play().catch(() => {});
+      document.getElementById('playIcon').setAttribute('data-lucide', 'pause');
+      if (window.lucide) lucide.createIcons();
+      state.rafId = requestAnimationFrame(tickPlay);
+    }
+    document.getElementById('playPauseBtn').addEventListener('click', () => { if (state.playing) stopPlayback(); else startPlayback(); });
+    function seekPlayhead(seconds) {
+      state.playheadSec = Math.max(0, Math.min(getTotal(), Number(seconds) || 0));
+      syncVoiceoverTime(); syncClipAtTime(state.playheadSec);
+      document.getElementById('curTimeLabel').textContent = fmtSec(state.playheadSec);
+      scheduleProjectSave();
+    }
+    function pauseForScrub() { if (state.playing) stopPlayback(); else { voiceoverAudio?.pause(); syncVoiceoverTime(); } }
+    let timelineScrubbing = false;
+    function scrubAtPointer(event) {
+      const rect = scrollEl.getBoundingClientRect();
+      const seconds = (scrollEl.scrollLeft + event.clientX - rect.left - rect.width / 2) / PX_PER_SEC;
+      seekPlayhead(seconds);
+      scrollEl.scrollLeft = state.playheadSec * PX_PER_SEC;
+    }
+    scrollEl.addEventListener('pointerdown', event => {
+      if (event.target.closest('.trim-handle')) return;
+      timelineScrubbing = true; pauseForScrub(); scrubAtPointer(event);
+    }, { capture: true });
+    scrollEl.addEventListener('pointermove', event => { if (timelineScrubbing && (event.buttons || event.pointerType === 'touch')) scrubAtPointer(event); }, { capture: true });
+    const endTimelineScrub = () => { if (!timelineScrubbing) return; timelineScrubbing = false; pauseForScrub(); };
+    scrollEl.addEventListener('pointerup', endTimelineScrub, { capture: true });
+    scrollEl.addEventListener('pointercancel', endTimelineScrub, { capture: true });
+    document.getElementById('previewBox').addEventListener('click', event => {
+      if (event.target.closest('button')) return;
+      if (state.playing) stopPlayback(); else startPlayback();
+      const feedback = document.getElementById('previewPlayFeedback');
+      if (feedback) { feedback.textContent = state.playing ? 'Ⅱ' : '▶'; feedback.classList.remove('opacity-0'); feedback.classList.add('opacity-100'); clearTimeout(feedback._timer); feedback._timer = setTimeout(() => { feedback.classList.remove('opacity-100'); feedback.classList.add('opacity-0'); }, 420); }
+    });
+    window.MotionLitePlaybackBridge = {
+      getState: () => state,
+      pause: pauseForScrub,
+      seek: seekPlayhead,
+      toggle: () => state.playing ? stopPlayback() : startPlayback(),
+      play: startPlayback,
+      getTotal: () => getTotal(),
+      syncAudio: syncVoiceoverTime
+    };
 
     // Home / Nav / Misc
     document.getElementById('homeNewVideoBtn').addEventListener('click', () => switchMainTab('studio'));

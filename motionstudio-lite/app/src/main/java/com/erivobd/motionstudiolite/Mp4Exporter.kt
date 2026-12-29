@@ -132,7 +132,8 @@ class Mp4Exporter(private val context: Context) {
                 val clip = clips[clipIndex]
                 val src = clip.json.optString("mediaUrl", clip.json.optString("imageDataUrlOrPath", ""))
                 val currentStreamer = videoFiles[src]?.let { file ->
-                    streamers[src] ?: ClipFrameStreamer(file, width, height).also { streamers[src] = it }
+                    try { streamers[src] ?: ClipFrameStreamer(file, width, height).also { streamers[src] = it } }
+                    catch (_: Exception) { videoFiles.remove(src)?.delete(); null }
                 }
                 val currentMotion = currentStreamer?.frameAt((sec - clip.start).coerceAtLeast(0.0))
                 val bitmap = currentMotion ?: cache[src] ?: fallback(width, height).also { cache[src] = it }
@@ -140,7 +141,8 @@ class Mp4Exporter(private val context: Context) {
                     val prev = clips[clipIndex - 1]
                     val prevSrc = prev.json.optString("mediaUrl", prev.json.optString("imageDataUrlOrPath", ""))
                     val previousStreamer = videoFiles[prevSrc]?.let { file ->
-                        streamers[prevSrc] ?: ClipFrameStreamer(file, width, height).also { streamers[prevSrc] = it }
+                        try { streamers[prevSrc] ?: ClipFrameStreamer(file, width, height).also { streamers[prevSrc] = it } }
+                        catch (_: Exception) { videoFiles.remove(prevSrc)?.delete(); null }
                     }
                     previousStreamer?.frameAt((prev.end - prev.start).coerceAtLeast(0.0) - 1.0 / fps)
                         ?: cache[prevSrc] ?: fallback(width, height).also { cache[prevSrc] = it }
@@ -264,22 +266,25 @@ class Mp4Exporter(private val context: Context) {
 
     private fun downloadVideoFile(source: String, index: Int): File {
         val file = File(context.cacheDir, "export_clip_" + index + "-" + System.currentTimeMillis() + ".mp4")
-        if (source.startsWith("http://") || source.startsWith("https://")) {
-            val c = URL(source).openConnection() as HttpURLConnection
-            try {
-                c.connectTimeout = 20000; c.readTimeout = 60000; c.instanceFollowRedirects = true
-                c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/124.0 Mobile Safari/537.36")
-                c.inputStream.use { input -> file.outputStream().use { input.copyTo(it) } }
-            } finally { c.disconnect() }
-        } else if (source.startsWith("content://")) context.contentResolver.openInputStream(Uri.parse(source))!!.use { input -> file.outputStream().use { input.copyTo(it) } }
-        else if (source.startsWith("file://")) File(Uri.parse(source).path!!).copyTo(file, true) else File(source).copyTo(file, true)
-        return file
+        try {
+            if (source.startsWith("http://") || source.startsWith("https://")) {
+                val c = URL(source).openConnection() as HttpURLConnection
+                try {
+                    c.connectTimeout = 20000; c.readTimeout = 60000; c.instanceFollowRedirects = true
+                    c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/124.0 Mobile Safari/537.36")
+                    c.inputStream.use { input -> file.outputStream().use { input.copyTo(it) } }
+                } finally { c.disconnect() }
+            } else if (source.startsWith("content://")) context.contentResolver.openInputStream(Uri.parse(source))!!.use { input -> file.outputStream().use { input.copyTo(it) } }
+            else if (source.startsWith("file://")) File(Uri.parse(source).path!!).copyTo(file, true) else File(source).copyTo(file, true)
+            return file
+        } catch (e: Exception) { file.delete(); throw e }
     }
 
     private inner class ClipFrameStreamer(private val file: File, outputWidth: Int, outputHeight: Int) : AutoCloseable {
         private val retriever = MediaMetadataRetriever()
-        private val frameWidth = minOf(640, outputWidth).coerceAtLeast(2)
-        private val frameHeight = minOf(360, outputHeight).coerceAtLeast(2)
+        private val frameScale = minOf(640f / outputWidth, 640f / outputHeight, 1f)
+        private val frameWidth = (outputWidth * frameScale).toInt().coerceAtLeast(2)
+        private val frameHeight = (outputHeight * frameScale).toInt().coerceAtLeast(2)
         private val totalDurationMs: Long
         private val totalSourceFrames: Long
         private val sourceFps: Double

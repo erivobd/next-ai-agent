@@ -1082,9 +1082,10 @@
     function tickPlay(ts) {
       if (!state.playing) return;
       if (!state.lastTs) state.lastTs = ts;
-      state.playheadSec += Math.min(0.05, (ts - state.lastTs) / 1000); state.lastTs = ts;
+      const frameDelta = Math.max(0, Math.min(0.25, (ts - state.lastTs) / 1000)); state.lastTs = ts;
+      if (voiceoverAudio?.src && !voiceoverAudio.paused && Number.isFinite(voiceoverAudio.duration)) state.playheadSec = voiceoverAudio.currentTime;
+      else state.playheadSec += frameDelta;
       if (state.playheadSec >= getTotal()) { state.playheadSec = 0; scrollEl.scrollLeft = 0; stopPlayback(); syncClipAtTime(0); return; }
-      if (voiceoverAudio?.src && !voiceoverAudio.paused && Math.abs(voiceoverAudio.currentTime - state.playheadSec) > 0.18) voiceoverAudio.currentTime = state.playheadSec;
       scrollEl.scrollLeft = state.playheadSec * PX_PER_SEC; syncClipAtTime(state.playheadSec);
       state.rafId = requestAnimationFrame(tickPlay);
     }

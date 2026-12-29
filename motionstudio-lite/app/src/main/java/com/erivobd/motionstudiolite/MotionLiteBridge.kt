@@ -38,7 +38,12 @@ class MotionLiteBridge(private val context: Context, private val webView: WebVie
                 if (method.uppercase() !in setOf("GET", "HEAD") && body.isNotEmpty()) { conn.doOutput = true; conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) } }
                 status = conn.responseCode
                 val bytes = (if (status >= 400) conn.errorStream else conn.inputStream)?.use { it.readBytes() } ?: ByteArray(0)
-                if (conn.contentType.orEmpty().startsWith("image/")) { mimeType = conn.contentType.substringBefore(";"); responseBody = Base64.getEncoder().encodeToString(bytes); isBase64 = true } else responseBody = bytes.toString(Charsets.UTF_8)
+                val contentType = conn.contentType.orEmpty().substringBefore(";").trim().lowercase()
+                if (contentType.startsWith("image/") || contentType in setOf("application/octet-stream", "application/binary", "binary/octet-stream")) {
+                    mimeType = if (contentType.startsWith("image/")) contentType else "image/png"
+                    responseBody = Base64.getEncoder().encodeToString(bytes)
+                    isBase64 = true
+                } else responseBody = bytes.toString(Charsets.UTF_8)
                 conn.disconnect()
             } catch (e: Exception) { status = -1; responseBody = JSONObject().put("nativeError", e.message ?: "Network request failed").toString() }
             val result = JSONObject().put("reqId", reqId).put("status", status).put("body", responseBody).put("isBase64", isBase64).put("mimeType", mimeType)
@@ -48,8 +53,9 @@ class MotionLiteBridge(private val context: Context, private val webView: WebVie
     @JavascriptInterface fun getAppVersionCode(): Int = try { if (Build.VERSION.SDK_INT >= 28) context.packageManager.getPackageInfo(context.packageName, 0).longVersionCode.toInt() else context.packageManager.getPackageInfo(context.packageName, 0).versionCode } catch (_: Exception) { 0 }
     @JavascriptInterface fun getAppVersionName(): String = try { context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "" } catch (_: Exception) { "" }
     @JavascriptInterface fun downloadAndInstallUpdate(apkUrl: String) { val activity = context as? Activity ?: return; UpdateInstaller.downloadAndInstall(activity, webView, apkUrl) }
-    @JavascriptInterface fun saveTempAudioChunk(base64Chunk: String, reset: Boolean): String {
-        val file = File(context.cacheDir, "export_voiceover.bin")
+    @JavascriptInterface fun saveTempAudioChunk(base64Chunk: String, reset: Boolean, fileExtension: String): String {
+        val extension = fileExtension.lowercase().removePrefix(".").takeIf { it in setOf("mp3", "wav", "m4a", "aac", "ogg", "opus") } ?: "mp3"
+        val file = File(context.cacheDir, "export_voiceover." + extension)
         synchronized(file.absolutePath.intern()) {
             if (reset) file.delete()
             FileOutputStream(file, true).use { it.write(Base64.getDecoder().decode(base64Chunk)); it.fd.sync() }

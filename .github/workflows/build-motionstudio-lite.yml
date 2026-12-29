@@ -40,6 +40,7 @@ jobs:
         run: |
           node --check motionstudio-lite/app/src/main/assets/engine.js
           node --check motionstudio-lite/app/src/main/assets/pro-tools.js
+          node --check motionstudio-lite/app/src/main/assets/effects-stickers.js
           node --check motionstudio-lite/app/src/main/assets/firebase-vault.js
           node --check motionstudio-lite/app/src/main/assets/updater.js
 
@@ -69,17 +70,17 @@ jobs:
           cp "$APK" motionstudio-lite-release.apk
           cat > version.json <<'JSON'
           {
-            "versionCode": 12,
-            "versionName": "2.4.1",
+            "versionCode": 13,
+            "versionName": "2.5.0",
             "apkUrl": "https://github.com/erivobd/next-ai-agent/releases/download/lite-latest/motionstudio-lite-release.apk",
-            "notes": "সম্পূর্ণ ৬৮ সেকেন্ড ১:১ SRT-অডিও সিঙ্ক ফিক্স, Cloudflare FLUX AI ইমেজ জেনারেশন এবং নিখুঁত স্টক ফুটেজ ম্যাচিং!"
+            "notes": "প্রো এডিটর পর্ব ২: ১২টি ভিডিও ইফেক্ট (Glitch, VHS, Film Grain, Vignette, Light Leak, Rain, Snow), ড্র্যাগ করা যায় এমন স্টিকার/শেপ/ব্যাজ ও ছবি/লোগো Overlay (PiP)!"
           }
           JSON
 
       - name: Upload signed APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: motionstudio-lite-v2.4.1
+          name: motionstudio-lite-v2.5.0
           path: |
             motionstudio-lite-release.apk
             version.json
@@ -94,6 +95,6 @@ jobs:
             gh release upload lite-latest motionstudio-lite-release.apk version.json --clobber
           else
             gh release create lite-latest motionstudio-lite-release.apk version.json \
-              --title "MotionStudio Lite 2.4.1" \
-              --notes "MotionStudio Lite 2.4.1. Exact SRT timestamp lock and full voiceover duration, Cloudflare FLUX AI image generation, and more precise stock footage matching."
+              --title "MotionStudio Lite 2.5.0" \
+              --notes "MotionStudio Lite 2.5.0. Pro Editor Suite Phase 2: 12 video effects, draggable vector stickers and badges, and image overlay PiP."
           fi

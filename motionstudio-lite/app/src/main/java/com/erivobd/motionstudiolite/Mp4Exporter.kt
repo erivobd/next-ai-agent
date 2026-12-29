@@ -312,7 +312,7 @@ class Mp4Exporter(private val context: Context) {
                     try {
                         val count = minOf(15L, totalSourceFrames - requestedBatchStart).toInt().coerceAtLeast(1)
                         val params = MediaMetadataRetriever.BitmapParams().apply { setPreferredConfig(Bitmap.Config.RGB_565) }
-                        val decoded = retriever.getFramesAtIndex(requestedBatchStart, count, params)
+                        val decoded = retriever.getFramesAtIndex(requestedBatchStart.toInt(), count, params)
                         batch = decoded.map { raw -> scaleFrame(raw) }
                         batchStart = requestedBatchStart
                     } catch (_: Exception) {

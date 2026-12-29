@@ -1087,6 +1087,7 @@
       const target = Math.max(0, state.playheadSec);
       if (Math.abs(voiceoverAudio.currentTime - target) > 0.12) voiceoverAudio.currentTime = Math.min(target, Math.max(0, voiceoverAudio.duration - 0.02));
     }
+    voiceoverAudio.addEventListener('loadedmetadata', () => syncVoiceoverTime());
     function stopPlayback() {
       state.playing = false; state.lastTs = 0;
       if (state.rafId) cancelAnimationFrame(state.rafId);

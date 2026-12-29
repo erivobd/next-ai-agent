@@ -406,7 +406,7 @@ class Mp4Exporter(private val context: Context) {
         val p=j.optString("filterPreset","None");val i=(j.optDouble("filterIntensity",100.0)/100.0).toFloat().coerceIn(0f,1f)
         val b=j.optDouble("brightness",0.0).toFloat()/100f;val c=j.optDouble("contrast",0.0).toFloat()/100f;val s=j.optDouble("saturation",0.0).toFloat()/100f;val w=j.optDouble("warmth",0.0).toFloat()/100f
         var ps=1f;var pc=1f;var pb=0f;var pw=0f;var mono=false
-        when(p){"Fresh"->{ps=1.12f;pb=0.035f};"Vivid"->{ps=1.55f;pc=1.12f};"Golden Hour"->{ps=1.22f;pw=0.18f};"Teal & Orange"->{ps=1.28f;pc=1.16f;pw=0.08f};"Warm"->pw=0.2f;"Cool"->pw=-0.18f;"Midnight"->{pb=-0.2f;pc=1.2f;ps=0.88f};"Vintage"->{pw=0.22f;ps=0.78f;pc=0.92f};"Polaroid"->{pw=0.12f;pb=0.08f;ps=1.08f};"Mono"->mono=true;"Clean"->{pc=1.04f;ps=1.04f}}
+        when(p){"Fresh"->{ps=1.12f;pb=0.035f};"Vivid"->{ps=1.55f;pc=1.12f};"Golden Hour"->{ps=1.22f;pw=0.18f};"Teal & Orange","teal_orange"->{ps=1.28f;pc=1.16f;pw=0.08f};"Warm"->pw=0.2f;"Cool"->pw=-0.18f;"Midnight"->{pb=-0.2f;pc=1.2f;ps=0.88f};"Vintage"->{pw=0.22f;ps=0.78f;pc=0.92f};"Polaroid"->{pw=0.12f;pb=0.08f;ps=1.08f};"Mono"->mono=true;"Clean"->{pc=1.04f;ps=1.04f}}
         val sat=(1f+s)*(1f+(ps-1f)*i);val con=(1f+c)*(1f+(pc-1f)*i);val bright=b+pb*i;val warm=w+pw*i
         if(p=="None"&&b==0f&&c==0f&&s==0f&&w==0f)return null
         val m=ColorMatrix();m.setSaturation(if(mono)0f else sat.coerceIn(0f,3f));val off=(0.5f*(1f-con)+bright)*255f
@@ -432,9 +432,11 @@ class Mp4Exporter(private val context: Context) {
         paint.isFilterBitmap = true
         val baseScale = max(w.toFloat() / bitmap.width, h.toFloat() / bitmap.height)
         val fullBleedScale = baseScale * scale.coerceAtLeast(0.01f)
-        frameMatrix.setScale(fullBleedScale, fullBleedScale, w / 2f, h / 2f)
+        frameMatrix.setScale(fullBleedScale, fullBleedScale)
+        val left = (w - bitmap.width * fullBleedScale) / 2f + dx
+        val top = (h - bitmap.height * fullBleedScale) / 2f + dy
+        frameMatrix.postTranslate(left, top)
         if (rotation != 0f) frameMatrix.postRotate(rotation, w / 2f, h / 2f)
-        frameMatrix.postTranslate(dx, dy)
         canvas.drawBitmap(bitmap, frameMatrix, paint)
     }
 
@@ -539,7 +541,7 @@ class Mp4Exporter(private val context: Context) {
         val headline = clip.json.optString("headline", clip.json.optString("headlineBn", ""))
         if (headline.isBlank()) return null
         val subline = clip.json.optString("subline", clip.json.optString("subtitle", clip.json.optString("sub", "")))
-        val maxWidth = (width * 0.78f).toInt().coerceAtLeast(80)
+        val maxWidth = (width * 0.70f).toInt().coerceAtLeast(80)
         val fontSize = height * 0.038f
         val headlinePaint = TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
             color = Color.WHITE

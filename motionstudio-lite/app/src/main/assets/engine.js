@@ -478,6 +478,7 @@
 
   async function startAutoEdit() {
     const btn = document.getElementById("startAutoEditBtn");
+    window.MotionLiteEffectsBridge?.clear?.();
     btn.disabled = true; btn.textContent = "AI দৃশ্য তৈরি হচ্ছে…";
     try {
       const cues = await getScriptInput();

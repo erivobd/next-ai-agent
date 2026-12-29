@@ -414,7 +414,7 @@
     try {
       const title = document.getElementById("editorTitle")?.textContent || "নতুন প্রজেক্ট";
       const id = "p-" + (Date.now());
-      const project={id,title,mode:state.studioMode,aspect:state.aspect,res:state.res,bgMode:state.bgMode,bgColor:state.bgColor,bgBlur:state.bgBlur,bgImageUrl:state.bgImageUrl,dur:fmtSec(state.clips.reduce((n,c)=>n+c.duration,0)),bg:"#171722",icon:"clapperboard",clips:state.clips,nextId:state.nextId};
+      const project={id,title,mode:state.studioMode,aspect:state.aspect,res:state.res,projectDurationSec:state.projectDurationSec||state.clips.reduce((n,c)=>n+c.duration,0),audioDurationSec:state.audioDurationSec||0,bgMode:state.bgMode,bgColor:state.bgColor,bgBlur:state.bgBlur,bgImageUrl:state.bgImageUrl,dur:fmtSec(state.projectDurationSec||state.clips.reduce((n,c)=>n+c.duration,0)),bg:"#171722",icon:"clapperboard",clips:state.clips,nextId:state.nextId};
       let all = JSON.parse(localStorage.getItem("ms_lite_projects") || "[]");
       const existing = all.findIndex(p => p.title === title);
       if (existing >= 0) all[existing] = { ...project, id: all[existing].id }; else all.unshift(project);
@@ -544,7 +544,7 @@
       const mediaType = c.mediaKind === "video" || /\.(mp4|webm|mov)(?:[?#]|$)/i.test(mediaUrl) ? "video" : "image";
       const clip = { startSec, endSec, mediaUrl, thumbUrl: c.thumbUrl || c.thumb || c.posterUrl || (mediaType === "image" ? mediaUrl : ""), mediaType,
         headline: c.headline || "", subline: c.sub || c.subtitle || "", style: c.style || c.filter || "documentary",
-        transition: c.transition || "fade", transitionDuration: Number(c.transitionDuration ?? 0.45), animIn:c.animIn||"none",animOut:c.animOut||"none",animCombo:c.animCombo||"none",animDur:Number(c.animDur??.6),filterPreset:c.filterPreset||"None",filterIntensity:Number(c.filterIntensity??100),brightness:Number(c.brightness??0),contrast:Number(c.contrast??0),saturation:Number(c.saturation??0),warmth:Number(c.warmth??0),headlineColor:c.color==="gold"?"#FFD166":"#FFFFFF" };
+        transition: c.transition || "fade", transitionDuration: Number(c.transitionDuration ?? 0.45), animIn:c.animIn||"none",animOut:c.animOut||"none",animCombo:c.animCombo||"none",animDur:Number(c.animDur??.6),filterPreset:c.filterPreset||"None",filterIntensity:Number(c.filterIntensity??100),brightness:Number(c.brightness??0),contrast:Number(c.contrast??0),saturation:Number(c.saturation??0),warmth:Number(c.warmth??0),headlineColor:c.color==="gold"?"#FFD166":"#FFFFFF",subtitleAccent:c.subtitleAccent||(c.color==="gold"?"gold":"crimson") };
       cursor = Math.max(cursor, endSec); return clip;
     });
     const audioFile = document.getElementById("audioFileInput")?.files?.[0] || window.__motionLiteAudioFile || null;

@@ -489,7 +489,16 @@
         clip.transition = index === 0 ? "none" : transitionSet[(index - 1) % transitionSet.length];
       });
       const projectDuration = Math.max(audioDurationSec || 0, Number(clips[clips.length - 1]?.endSec) || 0);
-      if (clips.length) { clips[0].startSec = 0; clips[clips.length - 1].endSec = projectDuration; clips[clips.length - 1].duration = projectDuration - clips[clips.length - 1].startSec; }
+      if (clips.length) {
+        clips[0].startSec = 0;
+        let timelineCursor = 0;
+        clips.forEach((clip, index) => {
+          clip.startSec = timelineCursor;
+          if (index === clips.length - 1) clip.endSec = projectDuration;
+          clip.duration = Math.max(0.05, Number(clip.endSec) - timelineCursor);
+          timelineCursor = clip.startSec + clip.duration;
+        });
+      }
       state.audioDurationSec = audioDurationSec; state.projectDurationSec = projectDuration;
       state.clips = clips; state.nextId = clips.length + 1; state.selectedClipId = clips[0].id;
       state.history = []; state.redoStack = []; state.playheadSec = 0;

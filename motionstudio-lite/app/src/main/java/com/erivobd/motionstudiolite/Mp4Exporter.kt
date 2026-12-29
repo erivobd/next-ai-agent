@@ -50,7 +50,7 @@ class Mp4Exporter(private val context: Context) {
     private val animOutValues = FloatArray(5)
     private var burnShader: Shader? = null
     private var scrimShader: Shader? = null
-    private data class TextBlock(val headline: StaticLayout, val subline: StaticLayout?, val headlinePaint: TextPaint, val sublinePaint: TextPaint)
+    private data class TextBlock(val headline: StaticLayout, val subline: StaticLayout?, val headlinePaint: TextPaint, val sublinePaint: TextPaint, val pillPaint: Paint, val accentPaint: Paint)
     private fun export(raw: String, progress: (Int, String) -> Unit): Pair<String, String> {
         val job = JSONObject(raw)
         val width = even(job.optInt("width", 1280).coerceIn(320, 1920))
@@ -71,9 +71,9 @@ class Mp4Exporter(private val context: Context) {
         val bgColor = try { Color.parseColor(job.optString("bgColor", "#0E1015")) } catch (_: Exception) { Color.rgb(14,16,21) }
         val bgBlur = job.optDouble("bgBlur",18.0).toFloat().coerceIn(4f,40f)
         val bgImageUrl = job.optString("bgImageUrl","")
-        scrimShader = LinearGradient(0f, height * 0.5f, 0f, height.toFloat(), Color.TRANSPARENT, 0xE8050711.toInt(), Shader.TileMode.CLAMP)
+        scrimShader = LinearGradient(0f, height * 0.74f, 0f, height.toFloat(), Color.TRANSPARENT, 0xB8000000.toInt(), Shader.TileMode.CLAMP)
         burnShader = LinearGradient(0f, 0f, width.toFloat(), height.toFloat(), intArrayOf(0x00F59E0B, 0xCCFFF3C4.toInt(), 0x00F59E0B), null, Shader.TileMode.CLAMP)
-        clips.forEach { it.textBlock = createTextBlock(it, width) }
+        clips.forEach { it.textBlock = createTextBlock(it, width, height) }
         val temp = File(context.cacheDir, "mslite-" + System.currentTimeMillis() + ".mp4")
         val audioTemp = File(context.cacheDir, "mslite-audio-" + System.currentTimeMillis())
         val audioPath = resolveAudioPath(job, audioTemp)
@@ -284,7 +284,7 @@ class Mp4Exporter(private val context: Context) {
 
     private inner class ClipFrameStreamer(private val file: File, outputWidth: Int, outputHeight: Int) : AutoCloseable {
         private val retriever = MediaMetadataRetriever()
-        private val frameScale = minOf(640f / outputWidth, 640f / outputHeight, 1f)
+        private val frameScale = minOf(640f / max(outputWidth, outputHeight), 1f)
         private val frameWidth = (outputWidth * frameScale).toInt().coerceAtLeast(2)
         private val frameHeight = (outputHeight * frameScale).toInt().coerceAtLeast(2)
         private val totalDurationMs: Long
@@ -366,14 +366,12 @@ class Mp4Exporter(private val context: Context) {
 
     private fun audioDurationSeconds(audioPath: String): Double {
         if (audioPath.isBlank()) return 0.0
-        val extractor = MediaExtractor()
+        val retriever = MediaMetadataRetriever()
         return try {
-            if (audioPath.startsWith("content://")) extractor.setDataSource(context, Uri.parse(audioPath), null) else extractor.setDataSource(audioPath)
-            (0 until extractor.trackCount).mapNotNull { index ->
-                val format = extractor.getTrackFormat(index)
-                if (format.getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true && format.containsKey(MediaFormat.KEY_DURATION)) format.getLong(MediaFormat.KEY_DURATION) / 1_000_000.0 else null
-            }.maxOrNull() ?: 0.0
-        } catch (_: Exception) { 0.0 } finally { extractor.release() }
+            if (audioPath.startsWith("content://")) retriever.setDataSource(context, Uri.parse(audioPath))
+            else retriever.setDataSource(audioPath)
+            (retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L) / 1000.0
+        } catch (_: Exception) { 0.0 } finally { try { retriever.release() } catch (_: Exception) {} }
     }
 
     private fun fallback(width: Int, height: Int): Bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also { bitmap ->
@@ -429,10 +427,15 @@ class Mp4Exporter(private val context: Context) {
     }
 
     private fun drawBitmap(canvas: Canvas, bitmap: Bitmap, w: Int, h: Int, scale: Float, dx: Float = 0f, alpha: Int = 255, paint: Paint = framePaint, dy: Float = 0f, rotation: Float = 0f) {
+        if (bitmap.isRecycled || bitmap.width <= 0 || bitmap.height <= 0) return
         paint.alpha = alpha.coerceIn(0,255)
-        val fit = max(w.toFloat() / bitmap.width, h.toFloat() / bitmap.height)
-        frameMatrix.setScale(scale * fit, scale * fit, w / 2f, h / 2f)
-        if(rotation!=0f)frameMatrix.postRotate(rotation,w/2f,h/2f);frameMatrix.postTranslate(dx,dy);canvas.drawBitmap(bitmap,frameMatrix,paint)
+        paint.isFilterBitmap = true
+        val baseScale = max(w.toFloat() / bitmap.width, h.toFloat() / bitmap.height)
+        val fullBleedScale = baseScale * scale.coerceAtLeast(0.01f)
+        frameMatrix.setScale(fullBleedScale, fullBleedScale, w / 2f, h / 2f)
+        if (rotation != 0f) frameMatrix.postRotate(rotation, w / 2f, h / 2f)
+        frameMatrix.postTranslate(dx, dy)
+        canvas.drawBitmap(bitmap, frameMatrix, paint)
     }
 
     private fun drawScene(canvas: Canvas, bitmap: Bitmap, previous: Bitmap?, w: Int, h: Int, clip: Clip, local: Double, duration: Double, bgMode:String,bgColor:Int,bgBlur:Float,bgImage:Bitmap?,blurred:Bitmap?) {
@@ -442,7 +445,7 @@ class Mp4Exporter(private val context: Context) {
             "blur" -> if(blurred!=null) { backgroundPaint.colorFilter=null; backgroundRect.set(0f,0f,w.toFloat(),h.toFloat()); canvas.drawBitmap(blurred,null,backgroundRect,backgroundPaint) }
         }
         framePaint.colorFilter=clip.visualFilter
-        val contentScale = if (bgMode == "color") 1f else 0.88f
+        val contentScale = 1f
         val transDuration = clip.transitionDuration
         val transitioning = previous != null && clip.transition != "none" && transDuration > 0.0 && local < transDuration
         val p = if (transitioning) easeInOutCubic((local / transDuration).toFloat()) else 1f
@@ -493,39 +496,72 @@ class Mp4Exporter(private val context: Context) {
             canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), scrimPaint)
         }
         scrimPaint.shader = scrimShader
-        scrimPaint.alpha = if (transitioning) (p * 255).toInt().coerceAtLeast(100) else 255
-        canvas.drawRect(0f, h * 0.48f, w.toFloat(), h.toFloat(), scrimPaint)
+        scrimPaint.alpha = 255
+        canvas.drawRect(0f, h * 0.74f, w.toFloat(), h.toFloat(), scrimPaint)
         val block = clip.textBlock ?: return
-        val textAlpha = if (transitioning) p else 1f
+        val fadeIn = (local / 0.25).toFloat().coerceIn(0f, 1f)
+        val textAlpha = (fadeIn * (if (transitioning) p else 1f) * 255f).toInt().coerceIn(0, 255)
         block.headlinePaint.color = Color.WHITE
         block.headlinePaint.colorFilter = null
-        block.headlinePaint.alpha = (textAlpha * 255).toInt().coerceIn(0, 255)
+        block.headlinePaint.alpha = textAlpha
         block.sublinePaint.color = Color.WHITE
         block.sublinePaint.colorFilter = null
-        block.sublinePaint.alpha = (textAlpha * 255).toInt().coerceIn(0, 255)
-        val total = block.headline.height + (block.subline?.height ?: 0)
-        val maxWidth = (w * 0.88f).toInt()
-        canvas.save(); canvas.translate((w - maxWidth) / 2f, h * 0.76f - total / 2f)
+        block.sublinePaint.alpha = textAlpha
+        val gap = (h * 0.012f)
+        val totalTextHeight = block.headline.height + (block.subline?.let { gap.toInt() + it.height } ?: 0)
+        val padX = (w * 0.022f).coerceAtLeast(12f)
+        val padY = (h * 0.018f).coerceAtLeast(9f)
+        val pillWidth = minOf(w * 0.78f, maxOf(block.headline.width.toFloat(), block.subline?.width?.toFloat() ?: 0f) + padX * 2f + 12f)
+        val pillHeight = totalTextHeight + padY * 2f
+        val left = (w - pillWidth) / 2f
+        val bottom = h * 0.93f
+        val top = bottom - pillHeight
+        block.pillPaint.alpha = textAlpha
+        block.accentPaint.alpha = textAlpha
+        canvas.drawRoundRect(left, top, left + pillWidth, bottom, 10f, 10f, block.pillPaint)
+        val accent = when (clip.json.optString("subtitleAccent", "")) {
+            "gold" -> Color.rgb(245, 158, 11)
+            "crimson" -> Color.rgb(225, 29, 72)
+            else -> if (clip.json.optString("headlineColor") == "#FFD166") Color.rgb(245, 158, 11) else Color.rgb(225, 29, 72)
+        }
+        block.accentPaint.color = accent
+        canvas.drawRoundRect(left + 1f, top + 7f, left + 5f, bottom - 7f, 2f, 2f, block.accentPaint)
+        val textLeft = left + padX + 9f
+        val textTop = top + padY
+        canvas.save()
+        canvas.translate(textLeft, textTop)
         block.headline.draw(canvas)
-        if (block.subline != null) { canvas.translate(0f, block.headline.height + w * 0.012f); block.subline.draw(canvas) }
+        if (block.subline != null) { canvas.translate(0f, block.headline.height + gap); block.subline.draw(canvas) }
         canvas.restore()
     }
 
-    private fun createTextBlock(clip: Clip, width: Int): TextBlock? {
+    private fun createTextBlock(clip: Clip, width: Int, height: Int): TextBlock? {
         val headline = clip.json.optString("headline", clip.json.optString("headlineBn", ""))
         if (headline.isBlank()) return null
         val subline = clip.json.optString("subline", clip.json.optString("subtitle", clip.json.optString("sub", "")))
-        val maxWidth = (width * 0.88f).toInt()
+        val maxWidth = (width * 0.78f).toInt().coerceAtLeast(80)
+        val fontSize = height * 0.038f
         val headlinePaint = TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
-            color = try { Color.parseColor(clip.json.optString("headlineColor", "#FFFFFF")) } catch (_: Exception) { Color.WHITE }
-            textSize = width * 0.052f; typeface = Typeface.create("sans-serif", Typeface.BOLD); setShadowLayer(3f, 0f, 2f, Color.BLACK)
+            color = Color.WHITE
+            colorFilter = null
+            textSize = fontSize
+            typeface = Typeface.create("sans-serif", Typeface.BOLD)
+            setShadowLayer(2f, 0f, 1f, Color.BLACK)
         }
         val headlineLayout = StaticLayout.Builder.obtain(headline, 0, headline.length, headlinePaint, maxWidth)
-            .setAlignment(Layout.Alignment.ALIGN_CENTER).setIncludePad(false).build()
-        val subPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; textSize = width * 0.027f; setShadowLayer(2f, 0f, 1f, Color.BLACK) }
+            .setAlignment(Layout.Alignment.ALIGN_CENTER).setIncludePad(false).setMaxLines(2).build()
+        val subPaint = TextPaint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
+            color = Color.WHITE
+            colorFilter = null
+            textSize = fontSize * 0.68f
+            typeface = Typeface.create("sans-serif", Typeface.NORMAL)
+            setShadowLayer(1.5f, 0f, 1f, Color.BLACK)
+        }
         val subLayout = if (subline.isNotBlank()) StaticLayout.Builder.obtain(subline, 0, subline.length, subPaint, maxWidth)
-            .setAlignment(Layout.Alignment.ALIGN_CENTER).setIncludePad(false).build() else null
-        return TextBlock(headlineLayout, subLayout, headlinePaint, subPaint)
+            .setAlignment(Layout.Alignment.ALIGN_CENTER).setIncludePad(false).setMaxLines(1).build() else null
+        val pillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(184, 10, 12, 18); style = Paint.Style.FILL }
+        val accentPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(225, 29, 72); style = Paint.Style.FILL }
+        return TextBlock(headlineLayout, subLayout, headlinePaint, subPaint, pillPaint, accentPaint)
     }
 
     private fun muxAacAudio(video: File, audioPath: String, durationSec: Double, aacTemp: File): File {

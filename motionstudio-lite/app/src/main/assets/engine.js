@@ -351,9 +351,11 @@
     const aiTarget = cfReady ? Math.max(0, Math.round(scenes.length * 0.45)) : 0;
     const concept = /(underground|bunker|nuclear|centrifuge|malware|cyber|code|secret|destroy|explosion|dramatic|finale|historical|ancient|war room|underground|গোপন|পারমাণবিক|সেন্ট্রিফিউজ|ম্যালওয়্যার|সাইবার|ধ্বংস|যুদ্ধ|ইতিহাস|বাংকার)/i;
     const aiIndices = new Set();
-    scenes.forEach((scene, i) => { if (aiIndices.size < aiTarget && concept.test([scene.headlineBn, scene.stockQuery, scene.imagePrompt].join(" "))) aiIndices.add(i); });
+    const conceptIndices = new Set(scenes.map((scene, i) => concept.test([scene.headlineBn, scene.stockQuery, scene.imagePrompt].join(" ")) ? i : -1).filter(i => i >= 0));
+    for (let i = 0; aiIndices.size < aiTarget && i < scenes.length; i += 2) if (conceptIndices.has(i)) aiIndices.add(i);
+    for (let i = 1; aiIndices.size < aiTarget && i < scenes.length; i += 2) if (conceptIndices.has(i)) aiIndices.add(i);
     for (let i = 0; aiIndices.size < aiTarget && i < scenes.length; i += 2) aiIndices.add(i);
-    for (let i = 0; aiIndices.size < aiTarget && i < scenes.length; i++) aiIndices.add(i);
+    for (let i = 1; aiIndices.size < aiTarget && i < scenes.length; i += 2) aiIndices.add(i);
     const mode = String(state.studioMode || "");
     const filterPreset = /(crimson|ক্রিমসন)/i.test(mode) ? "Midnight" : /(explainer|এক্সপ্লেইনার)/i.test(mode) ? "Vivid" : "teal_orange";
     const filterIntensity = /(crimson|ক্রিমসন)/i.test(mode) ? 50 : /(explainer|এক্সপ্লেইনার)/i.test(mode) ? 35 : 45;

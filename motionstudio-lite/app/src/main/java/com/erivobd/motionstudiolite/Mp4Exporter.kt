@@ -596,7 +596,7 @@ class Mp4Exporter(private val context: Context) {
                 canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), effectPaint)
                 effectPaint.shader = null
                 if (type == "old_film") {
-                    effectPaint.color = Color.argb((20f * intensity).toInt(), 255, 194, 112)
+                    effectPaint.color = Color.argb(((18f + kotlin.math.sin(t * 13f) * 8f) * intensity).toInt(), 255, 194, 112)
                     canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), effectPaint)
                     for (i in 0 until 2) {
                         val x = (kotlin.math.sin(t * 1.3f + i * 17f) * 0.5f + 0.5f) * w
@@ -613,7 +613,8 @@ class Mp4Exporter(private val context: Context) {
                 canvas.drawCircle(x, y, 1.2f, effectPaint)
             }
             "light_leak" -> {
-                effectPaint.shader = LinearGradient(0f, 0f, w.toFloat(), h.toFloat(), intArrayOf(Color.argb((76f * intensity).toInt(), 245, 158, 11), Color.TRANSPARENT, Color.argb((58f * intensity).toInt(), 225, 29, 72)), floatArrayOf(0f, 0.48f, 1f), Shader.TileMode.CLAMP)
+                val phase = 0.5f + kotlin.math.sin(t * 0.65f) * 0.25f
+                effectPaint.shader = LinearGradient(w * phase, 0f, w * (1f - phase), h.toFloat(), intArrayOf(Color.argb((76f * intensity).toInt(), 245, 158, 11), Color.TRANSPARENT, Color.argb((58f * intensity).toInt(), 225, 29, 72)), floatArrayOf(0f, 0.48f, 1f), Shader.TileMode.CLAMP)
                 canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), effectPaint)
                 effectPaint.shader = null
             }

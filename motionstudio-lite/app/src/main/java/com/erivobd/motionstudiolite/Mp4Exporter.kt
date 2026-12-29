@@ -441,7 +441,7 @@ class Mp4Exporter(private val context: Context) {
     private fun drawScene(canvas: Canvas, bitmap: Bitmap, previous: Bitmap?, w: Int, h: Int, clip: Clip, local: Double, duration: Double, bgMode:String,bgColor:Int,bgBlur:Float,bgImage:Bitmap?,blurred:Bitmap?) {
         canvas.drawColor(bgColor)
         when(bgMode) {
-            "image" -> if(bgImage!=null) { backgroundPaint.colorFilter=null; backgroundRect.set(0f,0f,w.toFloat(),h.toFloat()); canvas.drawBitmap(bgImage,null,backgroundRect,backgroundPaint) }
+            "image" -> if(bgImage!=null) { backgroundPaint.colorFilter=null; drawBitmap(canvas,bgImage,w,h,1f,paint=backgroundPaint) }
             "blur" -> if(blurred!=null) { backgroundPaint.colorFilter=null; backgroundRect.set(0f,0f,w.toFloat(),h.toFloat()); canvas.drawBitmap(blurred,null,backgroundRect,backgroundPaint) }
         }
         framePaint.colorFilter=clip.visualFilter
@@ -557,7 +557,7 @@ class Mp4Exporter(private val context: Context) {
             typeface = Typeface.create("sans-serif", Typeface.NORMAL)
             setShadowLayer(1.5f, 0f, 1f, Color.BLACK)
         }
-        val subLayout = if (subline.isNotBlank()) StaticLayout.Builder.obtain(subline, 0, subline.length, subPaint, maxWidth)
+        val subLayout = if (subline.isNotBlank() && headlineLayout.lineCount < 2) StaticLayout.Builder.obtain(subline, 0, subline.length, subPaint, maxWidth)
             .setAlignment(Layout.Alignment.ALIGN_CENTER).setIncludePad(false).setMaxLines(1).build() else null
         val pillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(184, 10, 12, 18); style = Paint.Style.FILL }
         val accentPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.rgb(225, 29, 72); style = Paint.Style.FILL }

@@ -414,7 +414,7 @@
     try {
       const title = document.getElementById("editorTitle")?.textContent || "নতুন প্রজেক্ট";
       const id = "p-" + (Date.now());
-      const project={id,title,mode:state.studioMode,aspect:state.aspect,res:state.res,projectDurationSec:state.projectDurationSec||state.clips.reduce((n,c)=>n+c.duration,0),audioDurationSec:state.audioDurationSec||0,bgMode:state.bgMode,bgColor:state.bgColor,bgBlur:state.bgBlur,bgImageUrl:state.bgImageUrl,dur:fmtSec(state.projectDurationSec||state.clips.reduce((n,c)=>n+c.duration,0)),bg:"#171722",icon:"clapperboard",clips:state.clips,nextId:state.nextId};
+      const project={id,title,mode:state.studioMode,aspect:state.aspect,res:state.res,projectDurationSec:state.projectDurationSec||state.clips.reduce((n,c)=>n+c.duration,0),duration:state.projectDurationSec||state.clips.reduce((n,c)=>n+c.duration,0),audioDurationSec:state.audioDurationSec||0,bgMode:state.bgMode,bgColor:state.bgColor,bgBlur:state.bgBlur,bgImageUrl:state.bgImageUrl,dur:fmtSec(state.projectDurationSec||state.clips.reduce((n,c)=>n+c.duration,0)),bg:"#171722",icon:"clapperboard",clips:state.clips,nextId:state.nextId};
       let all = JSON.parse(localStorage.getItem("ms_lite_projects") || "[]");
       const existing = all.findIndex(p => p.title === title);
       if (existing >= 0) all[existing] = { ...project, id: all[existing].id }; else all.unshift(project);

@@ -210,15 +210,18 @@
   }
 
   function parseSrt(text) {
-    const normalized = text.replace(/\r/g, "").trim();
-    const regex = /(?:^|\n)\s*(?:\d+\s*\n)?(\d{2}):(\d{2}):(\d{2})[,.](\d{3})\s*-->\s*(\d{2}):(\d{2}):(\d{2})[,.](\d{3})\s*\n([\s\S]*?)(?=\n\s*(?:\d+\s*\n)?\d{2}:\d{2}:\d{2}[,.]\d{3}\s*-->|$)/g;
-    const cues = []; let m;
-    while ((m = regex.exec(normalized))) {
-      const start = +m[1] * 3600 + +m[2] * 60 + +m[3] + +m[4] / 1000;
-      const end = +m[5] * 3600 + +m[6] * 60 + +m[7] + +m[8] / 1000;
-      const text = m[9].replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim();
-      if (end > start && text) cues.push({ startSec: start, endSec: end, text });
-    }
+    const normalized = String(text || "").replace(/\r/g, "");
+    const timestampRegex = /(\d{2}):(\d{2}):(\d{2})[,.](\d{3})\s*-->\s*(\d{2}):(\d{2}):(\d{2})[,.](\d{3})/g;
+    const matches = [...normalized.matchAll(timestampRegex)];
+    const cues = matches.map((match, index) => {
+      const startSec = Number(match[1]) * 3600 + Number(match[2]) * 60 + Number(match[3]) + Number(match[4]) / 1000;
+      const endSec = Number(match[5]) * 3600 + Number(match[6]) * 60 + Number(match[7]) + Number(match[8]) / 1000;
+      const nextIndex = matches[index + 1]?.index ?? normalized.length;
+      const cueText = normalized.slice(match.index + match[0].length, nextIndex)
+        .replace(/^\s*\d+\s*/, "")
+        .replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim();
+      return { startSec, endSec, text: cueText };
+    }).filter(cue => cue.endSec > cue.startSec && cue.text);
     return cues;
   }
 
@@ -299,7 +302,7 @@
   async function geminiScenes(cues) {
     const key = getKey("gemini");
     if (!key) { reportGeminiKeyError("invalid", "Gemini API key সেভ করা নেই।"); throw new Error("Gemini API key প্রয়োজন"); }
-    const prompt = "You are a documentary video editor. Return ONLY valid JSON with {scenes:[{startSec:number,endSec:number,headlineBn:string,mediaPreference:'stock_video'|'stock_photo'|'ai_image',stockQuery:string,imagePrompt:string}]}. Preserve every input cue exact startSec and endSec, one scene per cue, no merged or changed timestamps. Use natural concise Bengali headlines. Queries must describe cinematic real-world documentary footage. Never request biology, microscope, medical lab, music studio, recording studio or audio equipment visuals. For each cue: " + JSON.stringify(cues);
+    const prompt = "You are a precise documentary footage researcher and video editor. Return ONLY valid JSON: {scenes:[{startSec:number,endSec:number,headlineBn:string,mediaPreference:'stock_video'|'stock_photo'|'ai_image',stockQuery:string,imagePrompt:string}]}. Produce exactly one scene per input cue in the same order. Copy cue timestamps exactly; do not merge, split, reorder, shorten, or invent timestamps. Write concise natural Bengali headlines. IMPORTANT stockQuery rules: write 3-7 concrete literal English words describing the actual visible subject and setting, suitable for Pixabay/Pexels search. Match the cue's real domain and physical object; use specific nouns plus setting/material/action. Never use vague single verbs, abstract concepts, metaphors, generic adjectives, or misleading phrases. Examples: use 'industrial computer server room' for data-centre/computer infrastructure, NOT 'fake monitor'; use 'industrial steel turbine machinery' for factory turbines, NOT 'spinning'; use 'nuclear reactor control room', 'Roman stone amphitheatre ruins', 'cargo ship ocean aerial', 'submarine sonar control console', 'tropical rainforest river canopy'. Do not return medical/ECG imagery for technology, music studios for sound-related history, or wind turbines for factory machinery. Never request biology, microscope, medical lab, music studio, recording studio or audio equipment visuals unless explicitly the subject. imagePrompt must be a detailed photorealistic documentary image prompt for the exact scene subject, with no text/logos/watermarks. For each cue: " + JSON.stringify(cues);
     let candidates = await discoverGeminiModels(key);
     if (workingGeminiModel) candidates = [workingGeminiModel, ...candidates.filter(name => name !== workingGeminiModel)];
     let lastFailure = null;
@@ -338,17 +341,24 @@
       if (String(e.message).includes("HTTP 404")) reportApiError("cf_acc", 404, "Cloudflare Account ID ভুল অথবা account endpoint পাওয়া যায়নি।");
       throw e;
     }
-    if (r.isBase64) return "data:image/png;base64," + r.body;
-    const data = JSON.parse(r.body);
-    const b64 = data.result?.image || data.result?.images?.[0];
-    if (!b64) throw new Error("Cloudflare FLUX image পাওয়া যায়নি");
-    return "data:image/png;base64," + b64;
+    if (r.isBase64) {
+      const mime = String(r.mimeType || "image/png").startsWith("image/") ? r.mimeType : "image/png";
+      if (!r.body) throw new Error("Cloudflare FLUX binary image response খালি");
+      return "data:" + mime + ";base64," + String(r.body).replace(/^data:[^,]*;base64,/i, "");
+    }
+    let data;
+    try { data = JSON.parse(r.body || "{}"); }
+    catch (e) { throw new Error("Cloudflare FLUX JSON parse ব্যর্থ: " + e.message); }
+    const rawImage = data.result?.image || data.result?.images?.[0] || data.image;
+    const b64 = typeof rawImage === "string" ? rawImage.replace(/^data:image\/[^;]+;base64,/i, "").replace(/\s/g, "") : "";
+    if (!b64) throw new Error("Cloudflare FLUX image পাওয়া যায়নি: " + String(data.errors?.[0]?.message || data.message || "empty image payload"));
+    return "data:image/jpeg;base64," + b64;
   }
 
   async function assembleScenes(scenes) {
     const clips = [];
     const cfReady = !!(getKey("cf_acc") && getKey("cf_tok"));
-    const aiTarget = cfReady ? Math.max(0, Math.round(scenes.length * 0.45)) : 0;
+    const aiTarget = cfReady && scenes.length ? Math.max(1, Math.round(scenes.length * 0.45)) : 0;
     const concept = /(underground|bunker|nuclear|centrifuge|malware|cyber|code|secret|destroy|explosion|dramatic|finale|historical|ancient|war room|underground|গোপন|পারমাণবিক|সেন্ট্রিফিউজ|ম্যালওয়্যার|সাইবার|ধ্বংস|যুদ্ধ|ইতিহাস|বাংকার)/i;
     const aiIndices = new Set();
     const conceptIndices = new Set(scenes.map((scene, i) => concept.test([scene.headlineBn, scene.stockQuery, scene.imagePrompt].join(" ")) ? i : -1).filter(i => i >= 0));
@@ -367,9 +377,13 @@
       const query = safeQuery(s.stockQuery || s.headlineBn || "documentary cinematic");
       let media = null, kind = "image", source = "Stock photo", thumb = "";
       const wantsAi = aiIndices.has(i);
+      const autoEditButton = document.getElementById("startAutoEditBtn");
       if (wantsAi) {
+        if (autoEditButton) autoEditButton.textContent = "AI ইমেজ তৈরি হচ্ছে... (" + (i + 1) + "/" + scenes.length + ")";
         try { media = await makeFlux(s.imagePrompt || s.headlineBn || query); kind = "image"; source = "Cloudflare FLUX"; thumb = media; }
-        catch (e) { console.warn("FLUX scene fallback", e); }
+        catch (e) { console.error("Cloudflare FLUX failed for scene " + (i + 1) + "; falling back to stock media:", e); }
+      } else if (autoEditButton) {
+        autoEditButton.textContent = "স্টক ফুটেজ খোঁজা হচ্ছে... (" + (i + 1) + "/" + scenes.length + ")";
       }
       if (!media) {
         const found = await searchAll(query, "video");
@@ -384,7 +398,10 @@
         if (photo) { media = photo.mediaUrl; kind = "image"; source = photo.source; thumb = photo.thumb || photo.mediaUrl; }
       }
       if (!media && cfReady) {
-        try { media = await makeFlux(s.imagePrompt || s.headlineBn || query); kind = "image"; source = "Cloudflare FLUX"; thumb = media; } catch (_) {}
+        try {
+          if (autoEditButton) autoEditButton.textContent = "AI ইমেজ তৈরি হচ্ছে... (" + (i + 1) + "/" + scenes.length + ")";
+          media = await makeFlux(s.imagePrompt || s.headlineBn || query); kind = "image"; source = "Cloudflare FLUX"; thumb = media;
+        } catch (e) { console.error("Cloudflare FLUX retry failed for scene " + (i + 1) + ":", e); }
       }
       if (!media) {
         const label = String(s.headlineBn || "Documentary scene").replace(/[<>&"]/g, " ").slice(0, 70);
@@ -465,15 +482,15 @@
       if (!cues.length) throw new Error("স্ক্রিপ্ট খালি");
       const audioFile = document.getElementById("audioFileInput")?.files?.[0] || window.__motionLiteAudioFile || null;
       const audioDurationSec = await waitForAudioDuration(audioFile);
-      let previousEnd = 0;
-      const lockedCues = cues.map((cue, index) => {
-        const cueStart = index === 0 ? 0 : Number(cue.startSec);
-        const startSec = index === 0 ? 0 : previousEnd;
-        const endSec = Math.max(startSec + 0.05, Number(cue.endSec));
-        previousEnd = endSec;
+      const srtCues = cues;
+      const lockedCues = srtCues.map((cue, index) => {
+        const startSec = index === 0 ? 0 : Number(cue.startSec);
+        const nextStartSec = index < srtCues.length - 1 ? Number(srtCues[index + 1].startSec) : NaN;
+        const endSec = Number.isFinite(nextStartSec)
+          ? Math.max(startSec + 0.05, nextStartSec)
+          : Math.max(Number(cue.endSec), audioDurationSec || 0, startSec + 0.05);
         return { ...cue, startSec, endSec };
       });
-      if (lockedCues.length) lockedCues[lockedCues.length - 1].endSec = Math.max(lockedCues[lockedCues.length - 1].endSec, audioDurationSec || 0);
       const scenes = await geminiScenes(lockedCues);
       const alignedScenes = scenes.slice(0, lockedCues.length).map((scene, index) => ({
         ...scene, startSec: lockedCues[index].startSec, endSec: lockedCues[index].endSec
@@ -491,16 +508,13 @@
         clip.transition = index === 0 ? "none" : transitionSet[(index - 1) % transitionSet.length];
       });
       const projectDuration = Math.max(audioDurationSec || 0, Number(clips[clips.length - 1]?.endSec) || 0);
-      if (clips.length) {
-        clips[0].startSec = 0;
-        let timelineCursor = 0;
-        clips.forEach((clip, index) => {
-          clip.startSec = timelineCursor;
-          if (index === clips.length - 1) clip.endSec = projectDuration;
-          clip.duration = Math.max(0.05, Number(clip.endSec) - timelineCursor);
-          timelineCursor = clip.startSec + clip.duration;
-        });
-      }
+      clips.forEach((clip, index) => {
+        clip.startSec = Number(lockedCues[index].startSec);
+        clip.endSec = index === clips.length - 1
+          ? Math.max(Number(lockedCues[index].endSec), audioDurationSec || 0)
+          : Number(lockedCues[index].endSec);
+        clip.duration = Math.max(0.05, clip.endSec - clip.startSec);
+      });
       state.audioDurationSec = audioDurationSec; state.projectDurationSec = projectDuration;
       state.clips = clips; state.nextId = clips.length + 1; state.selectedClipId = clips[0].id;
       state.history = []; state.redoStack = []; state.playheadSec = 0;
@@ -561,15 +575,18 @@
     const audioFile = document.getElementById("audioFileInput")?.files?.[0] || window.__motionLiteAudioFile || null;
     const audioDuration = await waitForAudioDuration(audioFile);
     if (clips.length) clips[clips.length - 1].endSec = Math.max(Number(clips[clips.length - 1].endSec) || 0, audioDuration || 0);
-    const finalProjectDuration = Math.max(audioDuration || 0, Number(clips[clips.length - 1]?.endSec) || 0, Number(state.projectDurationSec) || 0);
-    if (clips.length) clips[clips.length - 1].endSec = finalProjectDuration;
-    const manifest = { width,height,fps:30,durationSec:finalProjectDuration,title,clips,resolution:state.res||"1080P",bgMode:state.bgMode||"color",bgColor:state.bgColor||"#0E1015",bgBlur:Number(state.bgBlur??18),bgImageUrl:state.bgImageUrl||"",studioMode:state.studioMode||"Documentary" };
+    const manifestDurationSec = Math.max(audioDuration || 0, Number(clips[clips.length - 1]?.endSec) || 0);
+    if (clips.length) clips[clips.length - 1].endSec = manifestDurationSec;
+    const manifest = { width,height,fps:30,durationSec:Math.max(audioDuration || 0, Number(clips[clips.length - 1]?.endSec) || 0),title,clips,resolution:state.res||"1080P",bgMode:state.bgMode||"color",bgColor:state.bgColor||"#0E1015",bgBlur:Number(state.bgBlur??18),bgImageUrl:state.bgImageUrl||"",studioMode:state.studioMode||"Documentary" };
     if (audioFile && native() && typeof native().saveTempAudioChunk === "function") {
       const bytes = await audioFile.arrayBuffer(), chunkBytes = 256 * 1024; let path = "";
       for (let offset = 0, chunkIndex = 0; offset < bytes.byteLength; offset += chunkBytes, chunkIndex++) {
         const slice = new Uint8Array(bytes, offset, Math.min(chunkBytes, bytes.byteLength - offset)); let binary = "";
         for (let i = 0; i < slice.length; i += 0x8000) binary += String.fromCharCode(...slice.subarray(i, Math.min(i + 0x8000, slice.length)));
-        path = native().saveTempAudioChunk(btoa(binary), chunkIndex === 0);
+        const extensionFromName = String(audioFile.name || "").match(/\.([a-z0-9]+)$/i)?.[1]?.toLowerCase();
+        const extensionFromType = ({ "audio/mpeg":"mp3", "audio/mp3":"mp3", "audio/wav":"wav", "audio/x-wav":"wav", "audio/mp4":"m4a", "audio/aac":"aac", "audio/ogg":"ogg", "audio/opus":"opus" })[String(audioFile.type || "").toLowerCase()];
+        const audioExtension = ["mp3","wav","m4a","aac","ogg","opus"].includes(extensionFromName) ? extensionFromName : (extensionFromType || "mp3");
+        path = native().saveTempAudioChunk(btoa(binary), chunkIndex === 0, audioExtension);
       }
       if (path) manifest.audioFilePath = path;
     } else if (window.__motionLiteAudioUri) manifest.audioUri = window.__motionLiteAudioUri;

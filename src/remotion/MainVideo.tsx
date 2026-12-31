@@ -15,11 +15,11 @@ const SceneTransition: React.FC<{ kind: number | 'glitch-bar' | 'whip-zoom' | 'c
   const whipCut = kind === 'whip-zoom';
   const transitionFrames = glitch ? 5 : SCENE_TRANSITION_FRAMES;
   const progress = interpolate(frame, [0, transitionFrames], [0, 1], {
-    extrapolateLeft: 'clamp', extrapolateRight: 'clamp', easing: Easing.bezier(0.22, 1, 0.36, 1),
+    extrapolateLeft: 'clamp', extrapolateRight: 'clamp', easing: Easing.out(Easing.cubic),
   });
   const scale = 1.03 - 0.03 * progress;
   const flash = kind === 1 ? Math.sin(Math.PI * progress) : 0;
-  const whip = whipCut ? (1-progress)*110 : 0;
+  const whip = whipCut ? (1-progress)*70 : 0;
   return (
     <AbsoluteFill style={{
       opacity: progress,
@@ -47,23 +47,26 @@ const SceneTransition: React.FC<{ kind: number | 'glitch-bar' | 'whip-zoom' | 'c
   );
 };
 
-const SceneCamera: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+const SceneCamera: React.FC<{ children: React.ReactNode; disableZoom?: boolean }> = ({ children, disableZoom = false }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
   const progress = interpolate(frame, [0, fps * 3], [0, 1], {
     extrapolateLeft: 'clamp', extrapolateRight: 'clamp', easing: Easing.bezier(0.22, 1, 0.36, 1),
   });
-  return <AbsoluteFill style={{ transform: 'scale(' + (1.035 - 0.035 * progress) + ') translateX(' + ((progress - 0.5) * 0.5) + '%)', transformOrigin: 'center center' }}>{children}</AbsoluteFill>;
+  return <AbsoluteFill style={{ transform: disableZoom ? 'none' : 'scale(' + (1 + 0.07 * progress) + ') translateX(' + ((progress - 0.5) * 0.25) + '%)', transformOrigin: 'center center' }}>{children}</AbsoluteFill>;
 };
 
 const DocumentaryFootageScene: React.FC<{src?:string;type?:'video'|'image';headline:string;startFrom?:number}> = ({src,type,headline,startFrom=0}) => {
   const frame=useCurrentFrame();
   const {fps}=useVideoConfig();
-  const zoom=1.025+0.075*interpolate(frame,[0,fps*5],[0,1],{extrapolateRight:'clamp',easing:Easing.bezier(0.22,1,0.36,1)});
+  const zoom=1.0+0.07*interpolate(frame,[0,fps*5],[0,1],{extrapolateRight:'clamp',easing:Easing.out(Easing.cubic)});
   return <AbsoluteFill style={{background:'#17211c'}}>
     {src && type==='video' ? <OffthreadVideo src={staticFile(src)} startFrom={startFrom} muted style={{width:'100%',height:'100%',objectFit:'cover'}} /> : src ? <Img src={staticFile(src)} style={{width:'100%',height:'100%',objectFit:'cover',transform:'scale('+zoom+')'}} /> : <AbsoluteFill style={{background:'linear-gradient(135deg,#263b31,#101b16)'}}/>}
     <AbsoluteFill style={{background:'linear-gradient(180deg,rgba(0,0,0,.04) 35%,rgba(0,0,0,.82) 100%)'}} />
-    <div style={{position:'absolute',left:'6%',right:'6%',bottom:'8%',color:'#fff',fontFamily:'"Hind Siliguri","Noto Sans Bengali",sans-serif',fontSize:'clamp(28px,5.2vw,78px)',lineHeight:1.18,fontWeight:900,textShadow:'0 3px 18px #000',maxWidth:'90%'}}>{headline}</div>
+    <div style={{position:'absolute',left:'6%',right:'6%',bottom:'8%',display:'flex',alignItems:'stretch',gap:18,maxWidth:'90%'}}>
+      <div style={{width:5,flexShrink:0,background:'#D6A84B',boxShadow:'0 2px 14px rgba(0,0,0,.8)'}} />
+      <div style={{color:'#fff',fontFamily:'"Hind Siliguri","Noto Sans Bengali",sans-serif',fontSize:'clamp(28px,5.2vw,78px)',lineHeight:1.18,fontWeight:900,textShadow:'0 3px 18px rgba(0,0,0,.95)',filter:'drop-shadow(0 4px 10px rgba(0,0,0,.85))'}}>{headline}</div>
+    </div>
   </AbsoluteFill>;
 };
 
@@ -90,7 +93,7 @@ export const MainVideo: React.FC<MainVideoProps> = ({
   enableSfx = false,
   bgmSrc,
   mediaManifest = {},
-  showCaptions = true,
+  showCaptions = false,
   renderMode = 'standard',
   totalDurationSec,
   srtCueLocked = false,
@@ -145,15 +148,19 @@ export const MainVideo: React.FC<MainVideoProps> = ({
         @font-face{font-family:'Noto Sans Bengali';src:url(${staticFile('fonts/NotoSansBengali-Regular.ttf')}) format('truetype');font-weight:400;font-display:swap}
         @font-face{font-family:'Noto Sans Bengali';src:url(${staticFile('fonts/NotoSansBengali-Bold.ttf')}) format('truetype');font-weight:700;font-display:swap}
       `}</style>
-      {resolvedAudio && <Audio src={resolvedAudio} />}
-      {bgmSrc && <Audio src={staticFile(bgmSrc)} volume={0.18} loop />}
+      {resolvedAudio && <Audio src={resolvedAudio} volume={1.0} />}
+      {bgmSrc && <Audio src={staticFile(bgmSrc)} volume={(f) => {
+        const fadeIn = Math.min(1, Math.max(0, f / (fps * 1.2)));
+        const fadeOut = Math.min(1, Math.max(0, (totalSec * fps - f) / (fps * 2.5)));
+        return 0.055 * fadeIn * fadeOut;
+      }} />}
       {enableSfx && normalizedScenes.map((scene) => {
         const rawData = scene.params?.data;
         const data = rawData && typeof rawData === 'object' && !Array.isArray(rawData) ? rawData as Record<string, unknown> : {};
         const cue = String(data.sfx || '').toLowerCase();
-        if (!['glitch','click','pop','slam','whoosh'].includes(cue)) return null;
-        return <Sequence key={'sfx-' + scene.id} from={Math.max(0, Math.round(scene.startSec * fps))} durationInFrames={Math.max(1, Math.ceil(fps * 0.5))}>
-          <Audio src={staticFile('sfx/' + cue + '.wav')} volume={0.42} />
+        if (!['glitch','click','pop','slam','whoosh','highlight','stamp','slap','tick'].includes(cue)) return null;
+        return <Sequence key={'sfx-' + scene.id} from={Math.max(0, Math.round(scene.startSec * fps) - 2)} durationInFrames={28}>
+          <Audio src={staticFile('sfx/' + cue + '.wav')} volume={0.2} />
         </Sequence>;
       })}
 
@@ -177,8 +184,9 @@ export const MainVideo: React.FC<MainVideoProps> = ({
         const mappedMedia = mediaManifest[scene.id]?.file;
         const mediaSrc = mappedMedia;
         const isCrimsonFootage = renderMode === 'crimson_investigative' && sceneTemplateId.toLowerCase() === 'crimson-footage-hook';
-        const transitionKind: number | 'glitch-bar' | 'whip-zoom' | 'crossfade' = renderMode === 'documentary' ? 'crossfade' : String(sceneData.transition || '') === 'glitch-bar' ? 'glitch-bar' : String(sceneData.transition || '') === 'whip-zoom' ? 'whip-zoom' : (index - 1) % 3;
+        const transitionKind: number | 'glitch-bar' | 'whip-zoom' | 'crossfade' = renderMode === 'documentary' ? 'whip-zoom' : String(sceneData.transition || '') === 'glitch-bar' ? 'glitch-bar' : String(sceneData.transition || '') === 'whip-zoom' ? 'whip-zoom' : (index - 1) % 3;
         const isEditorialMedia = renderMode === 'documentary' || isCrimsonFootage || isProCinema || ['bizgist-editorial','documentary-pro','editorial-vox','vox-editorial','lemmino-noir','magnates-cinema','kurz-motion','fern-investigative','second-look-classic'].includes(styleId);
+        const disableCameraZoom = /(?:map|x-?ray|radar-map)/i.test(sceneTemplateId);
         const renderedScene = renderMode === 'documentary'
           ? <DocumentaryFootageScene src={mediaSrc} type={mediaManifest[scene.id]?.type} startFrom={mediaManifest[scene.id]?.startFrom} headline={String(sceneData.headline || sceneData.title || '')} />
           : renderMode === 'crimson_investigative'
@@ -193,7 +201,7 @@ export const MainVideo: React.FC<MainVideoProps> = ({
         return (
           <Sequence key={scene.id} from={from} durationInFrames={durationInFrames}>
             {index === 0 || srtCueLocked ? <AbsoluteFill>
-              <SceneCamera>{renderedScene}</SceneCamera>
+              <SceneCamera disableZoom={disableCameraZoom}>{renderedScene}</SceneCamera>
               {!isEditorialMedia && mediaManifest[scene.id] && (
                 <AbsoluteFill style={{ opacity: 0.58 }}>
                   {mediaManifest[scene.id].type === 'video'

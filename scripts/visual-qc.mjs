@@ -52,21 +52,24 @@ export async function runMandatoryVisualQc({root,scenes,log=console.log}){
  const apiKey=String(process.env.GEMINI_API_KEY||'').trim();
  if(!apiKey)throw Error('GEMINI_API_KEY missing: mandatory visual QC cannot fail open');
  const mediaScenes=scenes.filter(s=>s&&s.media);
- const hashes=new Map();
- for(const s of mediaScenes){const f=path.resolve(root,s.media);const b=await fs.readFile(f);const hash=createHash('sha256').update(b).digest('hex');if(hashes.has(hash))throw Error('Duplicate media reuse detected: '+s.id+' duplicates '+hashes.get(hash));hashes.set(hash,s.id)}
+ const hashes=new Map(),duplicateOf=new Map();
+ for(const scene of mediaScenes){const file=path.resolve(root,scene.media),bytes=await fs.readFile(file),hash=createHash('sha256').update(bytes).digest('hex');if(hashes.has(hash))duplicateOf.set(scene.id,hashes.get(hash));else hashes.set(hash,scene.id)}
  let report=[];
  for(let offset=0;offset<mediaScenes.length;offset+=6){
   const batch=mediaScenes.slice(offset,offset+6),rows=await inspectBatch(batch,apiKey,root,log);
   for(const row of rows){
-   if(row.pass){log('[visual-qc-final] '+row.scene.id+' PASS');report.push({sceneId:row.scene.id,verdict:'PASS',reason:row.reason});continue}
-   log('[visual-qc-final] '+row.scene.id+' REJECT ('+row.reason+') -> FLUX replacement');
+   const duplicate=duplicateOf.get(row.scene.id),passed=row.pass&&!duplicate,reason=duplicate?'exact duplicate of '+duplicate:row.reason;
+   if(passed){log('[visual-qc-final] '+row.scene.id+' PASS');report.push({sceneId:row.scene.id,verdict:'PASS',reason:row.reason});continue}
+   log('[visual-qc-final] '+row.scene.id+' REJECT ('+reason+') -> FLUX replacement');
    await fluxReplacement(row.scene,root);
    const retry=await inspectBatch([row.scene],apiKey,root,log);
    if(!retry[0]?.pass)throw Error('Final FLUX replacement did not pass Gemini Vision for '+row.scene.id+': '+(retry[0]?.reason||'no verdict'));
    log('[visual-qc-final] '+row.scene.id+' REPLACED -> PASS');
-   report.push({sceneId:row.scene.id,verdict:'PASS',replaced:true,reason:row.reason});
+   report.push({sceneId:row.scene.id,verdict:'PASS',replaced:true,reason});
   }
  }
+ const finalHashes=new Set();
+ for(const scene of mediaScenes){const bytes=await fs.readFile(path.resolve(root,scene.media)),hash=createHash('sha256').update(bytes).digest('hex');if(finalHashes.has(hash))throw Error('Duplicate media remains after replacement: '+scene.id);finalHashes.add(hash)}
  await fs.writeFile(path.join(root,'visual-qc-report.json'),JSON.stringify({passed:report.length,total:mediaScenes.length,failOpen:false,scenes:report},null,2)+'\n');
  if(report.length!==mediaScenes.length)throw Error('Visual QC coverage mismatch');
  log('[visual-qc-final] '+report.length+'/'+mediaScenes.length+' media scenes passed; fail-open=false');

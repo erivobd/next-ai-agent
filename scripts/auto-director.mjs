@@ -453,6 +453,36 @@ async function stockVisionQcBatch(items){
  return results;
 }
 
+
+async function retryRejectedStock(rows,scenes,videoPreference,downloaded,approved){
+ const rejected=new Map();
+ for(const row of rows||[])if(!row.pass&&row.correctedQuery&&!rejected.has(row.item.sceneId))rejected.set(row.item.sceneId,row.correctedQuery);
+ if(!rejected.size)return;
+ const existing=new Set(downloaded.map(x=>x.candidate.url).filter(Boolean)),retryItems=[];
+ for(const [sceneId,query] of rejected){
+  const scene=scenes.find(x=>x.id===sceneId);if(!scene)continue;
+  const literal=String(query).replace(/[^A-Za-z0-9 -]/g,' ').trim().split(/\s+/).slice(0,6).join(' ');
+  if(literal.length<4)continue;
+  log('[vision-qc] '+sceneId+' retry 1/2 with corrected literal stock query: '+literal);
+  const candidates=await stockMedia(literal,Boolean(videoPreference.get(sceneId)),scene.transcript);
+  let n=0;
+  for(const candidate of candidates){
+   if(n>=2||!candidate.url||existing.has(candidate.url))continue;
+   existing.add(candidate.url);
+   const ext=candidate.kind==='video'?'.mp4':'.jpg',file=path.join(root,'.qc',sceneId+'-retry-'+(++n)+ext);
+   try{
+    await fs.mkdir(path.dirname(file),{recursive:true});
+    await downloadCandidate(candidate,file);
+    if(!fsSync.existsSync(file)||fsSync.statSync(file).size<=4096)throw Error('Downloaded retry asset is empty');
+    retryItems.push({id:sceneId+'-RETRY'+n,sceneId,candidate,file,expectedVisualDescription:scene.imagePrompt||''});
+   }catch(error){log('[vision-qc] retry asset rejected '+sceneId+': '+error.message)}
+  }
+ }
+ if(!retryItems.length)return;
+ const retryResults=await stockVisionQcBatch(retryItems);
+ for(const row of retryResults){if(row.pass){downloaded.push(row.item);approved.add(row.item.id);log('[vision-qc] '+row.item.sceneId+' retry 1/2 PASS');}else log('[vision-qc] '+row.item.sceneId+' retry 1/2 REJECT ('+row.reason+') -> FLUX retry 2/2');}
+}
+
 function officialArchiveAsset(candidate){
  try{
   const host=new URL(candidate.url).hostname.toLowerCase();
@@ -574,6 +604,7 @@ async function renderCrimsonMode({scenes,transcript,dur,aspectRatio,images}){
  const approved=new Set();
  const visionResults=await stockVisionQcBatch(downloaded);
  for(const row of visionResults)if(row.pass)approved.add(row.item.id);
+ await retryRejectedStock(visionResults,footageScenes,videoPreference,downloaded,approved);
  const missing=footageScenes.filter(scene=>scene.mediaPreference==='ai_image'||!downloaded.some(item=>item.sceneId===scene.id&&approved.has(item.id)));
  if(missing.length){
   for(const scene of missing)log('[vision-qc] scene '+scene.id+' has no PASS stock asset -> FLUX replacement + mandatory recheck');
@@ -741,6 +772,7 @@ const prompt='You are a cinematic documentary storyboard and media-routing direc
  const approved=new Set();
  const visionResults=await stockVisionQcBatch(downloaded);
  for(const row of visionResults)if(row.pass)approved.add(row.item.id);
+ await retryRejectedStock(visionResults,plannedEntries,videoPreference,downloaded,approved);
  const visionPass=downloaded.filter(item=>approved.has(item.id)).length;
  const visionReject=downloaded.length-visionPass;
  log('[vision-qc] totals: PASS='+visionPass+' REJECT='+visionReject+' fail-open=false');

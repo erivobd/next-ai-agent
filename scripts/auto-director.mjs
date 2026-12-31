@@ -671,6 +671,19 @@ async function main(){
   transcript.source='SRT';
   transcript.sourceSrtPath='master.srt';
  }
+ const subtitlePublic=path.join(root,'public');
+ await fs.mkdir(path.join(subtitlePublic,'audio'),{recursive:true});
+ await fs.mkdir(path.join(root,'src'),{recursive:true});
+ if(srtFile&&transcript.source==='SRT'&&!fsSync.existsSync(path.join(root,'master.srt'))){
+  const rawSrt=await fs.readFile(srtFile,'utf8');
+  for(const target of [path.join(root,'master.srt'),path.join(root,'subtitles.srt'),path.join(subtitlePublic,'subtitles.srt')])await fs.writeFile(target,rawSrt,'utf8');
+  await fs.writeFile(path.join(root,'src','srt_cues.json'),JSON.stringify({durationSec:dur,cues:transcript.cues.map(c=>({startSec:c.start,endSec:c.end,text:c.lines.join(' ')}))},null,2)+'\\n','utf8');
+ }
+ const normalizedVoice=path.join(subtitlePublic,'audio','vo.wav');
+ if(!fsSync.existsSync(normalizedVoice)){
+  run('ffmpeg',['-hide_banner','-loglevel','error','-y','-i',audio,'-vn','-af','loudnorm=I=-15:TP=-1.5:LRA=11','-ar','24000','-ac','1','-c:a','pcm_s16le',normalizedVoice]);
+  log('Normalized voiceover to -15 LUFS / 24000 Hz mono PCM.');
+ }
  const metaFile=walk(root).find(file=>path.basename(file).toLowerCase()==='meta.json');
  const zipMeta=metaFile?JSON.parse(await fs.readFile(metaFile,'utf8')):{};
  const requestedMode=String(process.env.RENDER_MODE||process.env.STYLE_MODE||'').trim();

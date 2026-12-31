@@ -692,7 +692,7 @@ async function main(){
  const bgmInput=find(['bgm.mp3','bgm.wav','bgm.m4a']);
  if(bgmInput){
   const bgmTarget=path.join(subtitlePublic,'audio','bgm.mp3'),tempBgm=bgmTarget+'.tmp.mp3';
-  run('ffmpeg',['-hide_banner','-loglevel','error','-y','-i',bgmInput,'-t',(dur+1).toFixed(3),'-af','afade=t=in:d=1.2,afade=t=out:st='+Math.max(0,dur-2.5).toFixed(3)+':d=2.5','-ar','48000','-ac','2','-c:a','libmp3lame','-q:a','3',tempBgm]);
+  run('ffmpeg',['-hide_banner','-loglevel','error','-y','-i',bgmInput,'-t',(dur+1).toFixed(3),'-af','afade=t=in:d=1.2,afade=t=out:st='+Math.max(0,dur-1.5).toFixed(3)+':d=2.5','-ar','48000','-ac','2','-c:a','libmp3lame','-q:a','3',tempBgm]);
   await fs.rename(tempBgm,bgmTarget);
   log('Prepared public/audio/bgm.mp3 trimmed to voiceover + 1.0s with documentary fades.');
  }

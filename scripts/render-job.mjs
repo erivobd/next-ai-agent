@@ -252,6 +252,11 @@ function prepareProject() {
   if(audioFile) { convertToMp3(audioFile,path.join(preparedDir,'audio.mp3')); audioSrc='job-audio.mp3'; }
   let bgmSrc;
   if(bgmFile) { convertToMp3(bgmFile,path.join(preparedDir,'bgm.mp3')); bgmSrc='job-bgm.mp3'; }
+  const preparedPublicAudio=path.join(preparedDir,'public','audio');fs.mkdirSync(preparedPublicAudio,{recursive:true});
+  const voiceSidecar=path.join(projectRoot,'public','audio','vo.wav');
+  const bgmSidecar=path.join(projectRoot,'public','audio','bgm.mp3');
+  if(fs.existsSync(voiceSidecar))fs.copyFileSync(voiceSidecar,path.join(preparedPublicAudio,'vo.wav'));
+  if(fs.existsSync(bgmSidecar))fs.copyFileSync(bgmSidecar,path.join(preparedPublicAudio,'bgm.mp3'));
   const workerCount = durationSec <= 45 ? 2 : durationSec <= 120 ? 5 : 10;
   const totalChunks = Math.min(workerCount, totalFrames);
   const chunkRanges=Array.from({length:totalChunks},(_,index)=>({

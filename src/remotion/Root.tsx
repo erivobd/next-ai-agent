@@ -31,7 +31,7 @@ export const RemotionRoot: React.FC = () => {
         fps={DEFAULT_FPS}
         width={1080}
         height={1920}
-        defaultProps={{ rawLoom: DEFAULT_LOOM, styleId: 'bizgist-editorial', showCaptions: false, showSubtitles: false }}
+        defaultProps={{ rawLoom: DEFAULT_LOOM, styleId: 'ki-keno-kivabe', showCaptions: false, showSubtitles: false }}
         calculateMetadata={calcMeta}
       />
       <Composition

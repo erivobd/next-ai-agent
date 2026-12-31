@@ -7,6 +7,7 @@ import { getStyleById } from './styles/registry';
 import { ProCinemaScene, PRO_CINEMA_TEMPLATE_IDS } from './templates/ProCinemaModules';
 import { MotionExplainerScene, MOTION_EXPLAINER_TEMPLATE_IDS } from './MotionExplainerModules';
 import { CrimsonInvestigativeScene } from '../components/CrimsonInvestigativeScene';
+import { DocumentaryMapScene, DocumentaryXrayScene, DocumentaryArchiveScene } from './DocumentaryModules';
 
 const SCENE_TRANSITION_FRAMES = 7;
 const SceneTransition: React.FC<{ kind: number | 'glitch-bar' | 'whip-zoom' | 'crossfade'; children: React.ReactNode }> = ({ kind, children }) => {
@@ -187,8 +188,17 @@ export const MainVideo: React.FC<MainVideoProps> = ({
         const transitionKind: number | 'glitch-bar' | 'whip-zoom' | 'crossfade' = renderMode === 'documentary' ? 'whip-zoom' : String(sceneData.transition || '') === 'glitch-bar' ? 'glitch-bar' : String(sceneData.transition || '') === 'whip-zoom' ? 'whip-zoom' : (index - 1) % 3;
         const isEditorialMedia = renderMode === 'documentary' || isCrimsonFootage || isProCinema || ['bizgist-editorial','documentary-pro','editorial-vox','vox-editorial','lemmino-noir','magnates-cinema','kurz-motion','fern-investigative','second-look-classic'].includes(styleId);
         const disableCameraZoom = renderMode === 'documentary' || /(?:map|x-?ray|radar-map)/i.test(sceneTemplateId);
+        const isDocumentaryMap = sceneTemplateId.toLowerCase() === 'documentary-map-hook' || sceneTemplateId.toLowerCase() === 'documentary-map';
+        const isDocumentaryXray = sceneTemplateId.toLowerCase() === 'documentary-xray';
+        const isDocumentaryArchive = sceneTemplateId.toLowerCase() === 'documentary-archive-paper';
         const renderedScene = renderMode === 'documentary'
-          ? <DocumentaryFootageScene src={mediaSrc} type={mediaManifest[scene.id]?.type} startFrom={mediaManifest[scene.id]?.startFrom} headline={String(sceneData.headline || sceneData.title || '')} />
+          ? isDocumentaryMap
+            ? <DocumentaryMapScene src={mediaSrc} headline={String(sceneData.headline || sceneData.title || '')} kicker={String(sceneData.kicker || 'অবস্থান বিশ্লেষণ')} />
+            : isDocumentaryXray
+              ? <DocumentaryXrayScene src={mediaSrc} headline={String(sceneData.headline || sceneData.title || '')} kicker={String(sceneData.kicker || 'ভেতরের গঠন')} />
+              : isDocumentaryArchive
+                ? <DocumentaryArchiveScene src={mediaSrc} headline={String(sceneData.headline || sceneData.title || '')} excerpt={String(sceneData.subtitle || sceneData.excerpt || '')} kicker={String(sceneData.kicker || 'আর্কাইভ নথি')} />
+                : <DocumentaryFootageScene src={mediaSrc} type={mediaManifest[scene.id]?.type} startFrom={mediaManifest[scene.id]?.startFrom} headline={String(sceneData.headline || sceneData.title || '')} />
           : renderMode === 'crimson_investigative'
             ? <CrimsonInvestigativeScene templateId={sceneTemplateId} data={sceneData} mediaSrc={mediaSrc} mediaType={mediaManifest[scene.id]?.type} mediaStartFrom={mediaManifest[scene.id]?.startFrom} />
             : isMotionExplainer

@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { collectPublicDomainMedia, downloadCandidate } from './lib/public-domain-media.mjs';
 import { callGemini, callGeminiVisionOnce } from './lib/gemini-client.mjs';
+import { runMandatoryVisualQc } from './visual-qc.mjs';
 import { OPENROUTER_CHAT_URL, OPENROUTER_MODELS_URL, openRouterHeaders, sanitizeOpenRouterKey } from './lib/openrouter-auth.mjs';
 
 const UA='MotionStudio-AutoDirector/1.0 (https://github.com/erivobd/next-ai-agent)';
@@ -595,6 +596,7 @@ async function renderCrimsonMode({scenes,transcript,dur,aspectRatio,images}){
   else fsSync.copyFileSync(selected.file,target);
   output.push({...scene,media:'media/'+scene.id+ext,kind:selected.candidate.kind,startFrom:selected.candidate.kind==='video'&&duration(selected.file)>=(scene.end-scene.start)+1?15:0,credit:selected.candidate.credit||''});
  }
+ await runMandatoryVisualQc({root,scenes:output,log});
  const srt=['@SRT'];
  transcript.words.forEach(w=>{const t=String(w.text||'').replace(/\uFFFD/g,'').trim();if(t)srt.push(w.start.toFixed(3)+'|'+w.end.toFixed(3)+'|'+t);});
  srt.push('@ENDSRT');
@@ -767,6 +769,7 @@ const prompt='You are a cinematic documentary storyboard and media-routing direc
   const data={headline:s.headline,subtitle:s.subtitle,kicker:s.kicker,credit:selected.candidate.credit||''};
   output.push({...s,template:'documentary-footage',media,credit:selected.candidate.credit||'',kind:selected.candidate.kind,startFrom:selected.candidate.kind==='video'&&duration(selected.file)>=(s.end-s.start)+1?15:0,data});
  }
+ await runMandatoryVisualQc({root,scenes:output,log});
  const srt=['@SRT'];
  transcript.words.forEach(w=>{const t=String(w.text||'').replace(/\uFFFD/g,'').trim();if(t)srt.push(w.start.toFixed(3)+'|'+w.end.toFixed(3)+'|'+t);});
  srt.push('@ENDSRT');

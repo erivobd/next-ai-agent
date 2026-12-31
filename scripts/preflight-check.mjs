@@ -45,7 +45,7 @@ try{
   const timestamp=value=>{const m=value.match(/^(\d{2,}):(\d{2}):(\d{2})[,.](\d{3})$/);if(!m)throw Error('Invalid SRT timestamp '+value);return Number(m[1])*3600+Number(m[2])*60+Number(m[3])+Number(m[4])/1000;};
   for(const block of raw.split(/\n\s*\n+/)){const m=block.match(/(\d{2,}:\d{2}:\d{2}[,.]\d{3})\s*-->\s*(\d{2,}:\d{2}:\d{2}[,.]\d{3})/);if(!m)continue;const text=block.slice(block.indexOf(m[0])+m[0].length).replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim();if(text)srtCues.push({start:timestamp(m[1]),end:timestamp(m[2]),text});}
   if(!srtCues.length)throw Error('Source SRT has no valid cues');
-  if(path.basename(sourcePath).toLowerCase()==='master.srt'&&scriptPath){
+  if(meta.scriptAligned===true&&scriptPath){
    const normalizeText=value=>String(value||'').replace(/\s+/g,' ').trim();
    if(normalizeText(srtCues.map(c=>c.text).join(' '))!==normalizeText(scriptRaw))throw Error('Generated SRT text does not exactly preserve script.txt spelling and punctuation');
   }

@@ -154,7 +154,6 @@ export const MainVideo: React.FC<MainVideoProps> = ({
         @font-face{font-family:'Noto Sans Bengali';src:url(${staticFile('fonts/NotoSansBengali-Bold.ttf')}) format('truetype');font-weight:700;font-display:swap}
       `}</style>
       {resolvedAudio && <Audio src={resolvedAudio} volume={1.0} />}
-      {renderMode === 'documentary' && <div style={{position:'absolute',top:'3.5%',right:'5%',zIndex:20,fontFamily:'"Hind Siliguri","Noto Sans Bengali",sans-serif',fontSize:'clamp(15px,1.5vw,25px)',fontWeight:900,color:'rgba(255,255,255,.88)',textShadow:'0 2px 12px rgba(0,0,0,.95)',letterSpacing:'.02em'}}>তথ্য দিগন্ত</div>}
       {bgmSrc && <Audio src={staticFile(bgmSrc)} volume={(f) => {
         const fadeIn = Math.min(1, Math.max(0, f / (fps * 1.2)));
         const fadeOut = Math.min(1, Math.max(0, (totalSec * fps - f) / (fps * 2.5)));
@@ -242,6 +241,7 @@ export const MainVideo: React.FC<MainVideoProps> = ({
         );
       })}
 
+      {renderMode === 'documentary' && <div style={{position:'absolute',top:'3.5%',right:'5%',zIndex:20,fontFamily:'"Hind Siliguri","Noto Sans Bengali",sans-serif',fontSize:'clamp(15px,1.5vw,25px)',fontWeight:900,color:'rgba(255,255,255,.88)',textShadow:'0 2px 12px rgba(0,0,0,.95)',letterSpacing:'.02em'}}>তথ্য দিগন্ত</div>}
       {captionsEnabled && renderMode === 'standard' && <Captions words={project.words} />}
     </AbsoluteFill>
   );

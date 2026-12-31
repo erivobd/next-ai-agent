@@ -371,9 +371,10 @@ function mergeChunks(props) {
       const scene=ordered[i],template=String(scene.templateId||'').toLowerCase();
       if(i>0&&scene.start>0){
         if(props.renderMode==='crimson_investigative') events.push({time:scene.start,kind:scene.transition==='glitch-bar'?'glitch':'whoosh',level:-12});
-        else { const transition=(i-1)%3; events.push({time:scene.start,kind:'whoosh',level:-16}); if(props.renderMode==='documentary'&&transition===1)events.push({time:scene.start+.06,kind:'light-leak',level:-18}); }
+        else { const transition=(i-1)%3; events.push({time:props.renderMode==='documentary'?Math.max(0,scene.start-2/(props.fps||30)):scene.start,kind:'whoosh',level:-16}); if(props.renderMode==='documentary'&&transition===1)events.push({time:scene.start+.06,kind:'light-leak',level:-18}); }
       }
       if(props.renderMode==='crimson_investigative'&&['glitch','click','pop','slam','whoosh','highlight','stamp','slap','tick'].includes(scene.sfx)) events.push({time:scene.start+.12,kind:scene.sfx,level:-12});
+      if(props.renderMode==='documentary'&&['highlight','stamp','slap','tick'].includes(scene.sfx))events.push({time:Math.max(0,scene.start-2/(props.fps||30)),kind:scene.sfx,level:-14});
       if(props.renderMode==='motion-explainer'){
         events.push({time:scene.start+.08,kind:'pop',level:-15});
         const headline=String(scene.title||scene.headline||'');

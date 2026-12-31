@@ -684,6 +684,13 @@ async function main(){
   run('ffmpeg',['-hide_banner','-loglevel','error','-y','-i',audio,'-vn','-af','loudnorm=I=-15:TP=-1.5:LRA=11','-ar','24000','-ac','1','-c:a','pcm_s16le',normalizedVoice]);
   log('Normalized voiceover to -15 LUFS / 24000 Hz mono PCM.');
  }
+ const bgmInput=find(['bgm.mp3','bgm.wav','bgm.m4a']);
+ if(bgmInput){
+  const bgmTarget=path.join(subtitlePublic,'audio','bgm.mp3'),tempBgm=bgmTarget+'.tmp.mp3';
+  run('ffmpeg',['-hide_banner','-loglevel','error','-y','-i',bgmInput,'-t',(dur+1).toFixed(3),'-af','afade=t=in:d=1.2,afade=t=out:st='+Math.max(0,dur-2.5).toFixed(3)+':d=2.5','-ar','48000','-ac','2','-c:a','libmp3lame','-q:a','3',tempBgm]);
+  await fs.rename(tempBgm,bgmTarget);
+  log('Prepared public/audio/bgm.mp3 trimmed to voiceover + 1.0s with documentary fades.');
+ }
  const metaFile=walk(root).find(file=>path.basename(file).toLowerCase()==='meta.json');
  const zipMeta=metaFile?JSON.parse(await fs.readFile(metaFile,'utf8')):{};
  const requestedMode=String(process.env.RENDER_MODE||process.env.STYLE_MODE||'').trim();

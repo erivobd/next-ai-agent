@@ -310,4 +310,8 @@ jobs:
           fi
           JOB_ASSET="$JOB_ID.mp4"
           cp "out/$OUTPUT_NAME" "out/$JOB_ASSET"
-          gh release upload renders-latest "out/$OUTPUT_NAME" "out/$JOB_ASSET" prepared-project/master.srt prepared-project/subtitles.srt --clobber
+          RELEASE_ASSETS=("out/$OUTPUT_NAME" "out/$JOB_ASSET")
+          for sidecar in prepared-project/master.srt prepared-project/subtitles.srt; do
+            if [ -s "$sidecar" ]; then RELEASE_ASSETS+=("$sidecar"); fi
+          done
+          gh release upload renders-latest "${RELEASE_ASSETS[@]}" --clobber

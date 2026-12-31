@@ -62,7 +62,8 @@ if (metaPath && fs.existsSync(metaPath)) {
   try {
     const meta = JSON.parse(fs.readFileSync(metaPath, 'utf8'));
     metaConfig = meta && typeof meta === 'object' ? meta : {};
-    if (meta.styleId && !requestedStyleId) styleId = meta.styleId;
+    if (meta.autoDirector === true && meta.renderMode === 'documentary') styleId = 'ki-keno-kivabe';
+    else if (meta.styleId && !requestedStyleId) styleId = meta.styleId;
     if (!rawLoom && typeof (meta.loomText ?? meta.loom) === 'string') rawLoom = meta.loomText ?? meta.loom;
     if (typeof meta.showCaptions === 'boolean') showCaptions = meta.showCaptions;
     if (meta.autoDirector === true) showCaptions = false;

@@ -297,6 +297,7 @@ jobs:
             prepared-project/master.srt
             prepared-project/subtitles.srt
             prepared-project/srt_cues.json
+            prepared-project/src/srt_cues.json
           retention-days: 7
       - name: Publish MP4 to rolling GitHub Release (--clobber)
         env:

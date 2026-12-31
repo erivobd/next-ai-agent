@@ -156,7 +156,7 @@ export const MainVideo: React.FC<MainVideoProps> = ({
       {resolvedAudio && <Audio src={resolvedAudio} volume={1.0} />}
       {bgmSrc && <Audio src={staticFile(bgmSrc)} volume={(f) => {
         const fadeIn = Math.min(1, Math.max(0, f / (fps * 1.2)));
-        const fadeOut = Math.min(1, Math.max(0, (totalSec * fps - f) / (fps * 2.5)));
+        const fadeOut = Math.min(1, Math.max(0, ((totalSec + 1) * fps - f) / (fps * 2.5)));
         return 0.055 * fadeIn * fadeOut;
       }} />}
       {enableSfx && normalizedScenes.map((scene) => {

@@ -61,7 +61,7 @@ const DocumentaryFootageScene: React.FC<{src?:string;type?:'video'|'image';headl
   const {fps}=useVideoConfig();
   const zoom=1.0+0.07*interpolate(frame,[0,fps*5],[0,1],{extrapolateRight:'clamp',easing:Easing.out(Easing.cubic)});
   return <AbsoluteFill style={{background:'#17211c'}}>
-    {src && type==='video' ? <OffthreadVideo src={staticFile(src)} startFrom={startFrom} muted style={{width:'100%',height:'100%',objectFit:'cover'}} /> : src ? <Img src={staticFile(src)} style={{width:'100%',height:'100%',objectFit:'cover',transform:'scale('+zoom+')'}} /> : <AbsoluteFill style={{background:'linear-gradient(135deg,#263b31,#101b16)'}}/>}
+    {src && type==='video' ? <OffthreadVideo src={staticFile(src)} startFrom={startFrom} muted style={{width:'100%',height:'100%',objectFit:'cover',transform:'scale('+zoom+')'}} /> : src ? <Img src={staticFile(src)} style={{width:'100%',height:'100%',objectFit:'cover',transform:'scale('+zoom+')'}} /> : <AbsoluteFill style={{background:'linear-gradient(135deg,#263b31,#101b16)'}}/>}
     <AbsoluteFill style={{background:'linear-gradient(180deg,rgba(0,0,0,.04) 35%,rgba(0,0,0,.82) 100%)'}} />
     <div style={{position:'absolute',left:'6%',right:'6%',bottom:'8%',display:'flex',alignItems:'stretch',gap:18,maxWidth:'90%'}}>
       <div style={{width:5,flexShrink:0,background:'#D6A84B',boxShadow:'0 2px 14px rgba(0,0,0,.8)'}} />
@@ -186,7 +186,7 @@ export const MainVideo: React.FC<MainVideoProps> = ({
         const isCrimsonFootage = renderMode === 'crimson_investigative' && sceneTemplateId.toLowerCase() === 'crimson-footage-hook';
         const transitionKind: number | 'glitch-bar' | 'whip-zoom' | 'crossfade' = renderMode === 'documentary' ? 'whip-zoom' : String(sceneData.transition || '') === 'glitch-bar' ? 'glitch-bar' : String(sceneData.transition || '') === 'whip-zoom' ? 'whip-zoom' : (index - 1) % 3;
         const isEditorialMedia = renderMode === 'documentary' || isCrimsonFootage || isProCinema || ['bizgist-editorial','documentary-pro','editorial-vox','vox-editorial','lemmino-noir','magnates-cinema','kurz-motion','fern-investigative','second-look-classic'].includes(styleId);
-        const disableCameraZoom = /(?:map|x-?ray|radar-map)/i.test(sceneTemplateId);
+        const disableCameraZoom = renderMode === 'documentary' || /(?:map|x-?ray|radar-map)/i.test(sceneTemplateId);
         const renderedScene = renderMode === 'documentary'
           ? <DocumentaryFootageScene src={mediaSrc} type={mediaManifest[scene.id]?.type} startFrom={mediaManifest[scene.id]?.startFrom} headline={String(sceneData.headline || sceneData.title || '')} />
           : renderMode === 'crimson_investigative'

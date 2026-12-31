@@ -10,7 +10,7 @@ import { CrimsonInvestigativeScene } from '../components/CrimsonInvestigativeSce
 import { DocumentaryMapScene, DocumentaryXrayScene, DocumentaryArchiveScene, DocumentaryStatOverlay } from './DocumentaryModules';
 
 const SCENE_TRANSITION_FRAMES = 7;
-const SceneTransition: React.FC<{ kind: number | 'glitch-bar' | 'whip-zoom' | 'crossfade'; children: React.ReactNode }> = ({ kind, children }) => {
+const SceneTransition: React.FC<{ kind: number | 'glitch-bar' | 'whip-zoom' | 'crossfade'; children: React.ReactNode; direction?: number }> = ({ kind, children, direction = 1 }) => {
   const frame = useCurrentFrame();
   const glitch = kind === 'glitch-bar';
   const whipCut = kind === 'whip-zoom';
@@ -20,7 +20,7 @@ const SceneTransition: React.FC<{ kind: number | 'glitch-bar' | 'whip-zoom' | 'c
   });
   const scale = 1.03 - 0.03 * progress;
   const flash = kind === 1 ? Math.sin(Math.PI * progress) : 0;
-  const whip = whipCut ? (1-progress)*70 : 0;
+  const whip = whipCut ? (1-progress)*70*direction : 0;
   return (
     <AbsoluteFill style={{
       opacity: progress,
@@ -225,7 +225,7 @@ export const MainVideo: React.FC<MainVideoProps> = ({
                 </AbsoluteFill>
               )}
             </AbsoluteFill> : (
-              <SceneTransition kind={transitionKind}>
+              <SceneTransition kind={transitionKind} direction={index%2===0?1:-1}>
                 <AbsoluteFill>
               <SceneCamera>{renderedScene}</SceneCamera>
               {!isEditorialMedia && mediaManifest[scene.id] && (

@@ -687,7 +687,7 @@ async function main(){
   await fs.writeFile(path.join(root,'src','srt_cues.json'),JSON.stringify({durationSec:dur,cues:transcript.cues.map(c=>({startSec:c.start,endSec:c.end,text:c.lines.join(' ')}))},null,2)+'\n','utf8');
  }
  const normalizedVoice=path.join(subtitlePublic,'audio','vo.wav');
- if(!fsSync.existsSync(normalizedVoice)){
+ if(!fsSync.existsSync(normalizedVoice)||path.resolve(audio)===path.resolve(normalizedVoice)){
   const tempVoice=normalizedVoice+'.tmp.wav';
   run('ffmpeg',['-hide_banner','-loglevel','error','-y','-i',audio,'-vn','-af','loudnorm=I=-15:TP=-1.5:LRA=11','-ar','24000','-ac','1','-c:a','pcm_s16le',tempVoice]);
   await fs.rename(tempVoice,normalizedVoice);

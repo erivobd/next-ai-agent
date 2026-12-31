@@ -88,7 +88,7 @@ try{
  const mainPath=path.resolve('src/remotion/MainVideo.tsx');
  if(!fs.existsSync(mainPath))throw Error('Remotion MainVideo.tsx is missing');
  const mainSource=fs.readFileSync(mainPath,'utf8');
- if(/<Loop\\b|\\bendAt\\s*=/.test(mainSource))throw Error('Forbidden <Loop> or endAt= found in MainVideo.tsx');
+ if(/<Loop\b|\bendAt\s*=/.test(mainSource))throw Error('Forbidden <Loop> or endAt= found in MainVideo.tsx');
  const voicePath=path.join(jobDir,'public','audio','vo.wav');
  checkLarge(voicePath,'Normalized -15 LUFS voiceover public/audio/vo.wav');
  for(const name of ['whoosh','highlight','stamp','slap','tick'])checkLarge(path.join(preparedDir,'sfx',name+'.wav'),'Documentary SFX '+name);

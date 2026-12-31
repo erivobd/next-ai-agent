@@ -206,7 +206,8 @@ function normalizeScenes(durationSec) {
 function prepareProject() {
   const normalizedVoice=findNamedFile(projectRoot,name=>/^vo\.wav$/i.test(name));
   const audioFile=normalizedVoice||findNamedFile(projectRoot,name=>/^audio\./i.test(name));
-  const bgmFile=findNamedFile(projectRoot,name=>/^bgm\./i.test(name));
+  const normalizedBgm=path.join(projectRoot,'public','audio','bgm.mp3');
+  const bgmFile=fs.existsSync(normalizedBgm)?normalizedBgm:findNamedFile(projectRoot,name=>/^bgm\./i.test(name));
   let durationSec=audioFile?probeDuration(audioFile):0;
   if(!Number.isFinite(durationSec)||durationSec<=0) durationSec=maxSceneEndSec;
   if(!Number.isFinite(durationSec)||durationSec<=0) durationSec=5;
@@ -265,7 +266,7 @@ function prepareProject() {
   }
   if(nextExpectedFrame!==totalFrames) throw new Error('Worker matrix covers '+nextExpectedFrame+' frames, expected '+totalFrames);
   const props={
-    rawLoom,styleId,audioSrc,bgmSrc,mediaManifest,enableSfx,showCaptions,renderMode,srtCueLocked:Boolean(metaConfig.srtCueLocked),
+    rawLoom,styleId,audioSrc,bgmSrc,bgmNormalized:Boolean(fs.existsSync(normalizedBgm)),mediaManifest,enableSfx,showCaptions,renderMode,srtCueLocked:Boolean(metaConfig.srtCueLocked),
     totalDurationSec:durationSec,aspectRatio:aspect,compositionId:aspect==='16:9'?'Main-16x9':'Main-9x16',
     fps,totalFrames,durationSec,normalizedScenes,totalChunks,chunkRanges,outputName:safeOutputName+'.mp4',
   };
@@ -394,7 +395,7 @@ function mergeChunks(props) {
   const filters=[],mixInputs=[];
   if(voiceIndex>=0&&bgmIndex>=0) filters.push('['+voiceIndex+':a]aresample=48000,volume=1.0,asplit=2[voiceMix][voiceSide]');
   else if(voiceIndex>=0) filters.push('['+voiceIndex+':a]aresample=48000,volume=1.0[voice]');
-  if(bgmIndex>=0) filters.push('['+bgmIndex+':a]aresample=48000,atrim=0:'+((Number(props.durationSec)||5)+1).toFixed(3)+',afade=t=in:d=1.2,afade=t=out:st='+Math.max(0,(Number(props.durationSec)||5)-2.5).toFixed(3)+':d=2.5,volume=0.055[bgmbase]');
+  if(bgmIndex>=0) filters.push('['+bgmIndex+':a]aresample=48000,atrim=0:'+((Number(props.durationSec)||5)+1).toFixed(3)+(props.bgmNormalized?'':',afade=t=in:d=1.2,afade=t=out:st='+Math.max(0,(Number(props.durationSec)||5)-2.5).toFixed(3)+':d=2.5')+',volume=0.055[bgmbase]');
   if(voiceIndex>=0&&bgmIndex>=0) filters.push('[bgmbase][voiceSide]sidechaincompress=threshold=0.035:ratio=5:attack=25:release=350[ducked]');
   if(voiceIndex>=0) mixInputs.push(bgmIndex>=0?'[voiceMix]':'[voice]');
   if(bgmIndex>=0) mixInputs.push(voiceIndex>=0?'[ducked]':'[bgmbase]');

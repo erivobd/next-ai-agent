@@ -596,30 +596,28 @@ async function renderCrimsonMode({scenes,transcript,dur,aspectRatio,images}){
 async function main(){
  log('AI key presence: GEMINI_API_KEY='+Boolean(geminiKey),'OPENROUTER_API_KEY='+Boolean(key),'OpenRouter key length='+key.length,'OpenRouter key starts sk-or-='+key.startsWith('sk-or-'));
  await fs.mkdir(mediaDir,{recursive:true});
- const audio=find(['audio.mp3','audio.wav','audio.m4a','audio.aac','audio.ogg']);
+ const audio=find(['vo.wav','vo.mp3','vo.m4a','audio.mp3','audio.wav','audio.m4a','audio.aac','audio.ogg']);
  if(!audio)throw new Error('ZIP needs an audio file (mp3/wav/m4a/aac/ogg)');
  const dur=duration(audio);if(!(dur>0))throw new Error('Audio duration unavailable');
  log('Audio duration:',dur.toFixed(3),'seconds');
  const srtFile=walk(root).find(file=>/\.srt$/i.test(file))||null;
  const scriptFile=walk(root).find(file=>path.basename(file).toLowerCase()==='script.txt')||null;
- let transcript;
+ let transcript=null;
  if(srtFile){
-  log('Transcript source: SRT; Faster-Whisper and script.txt completely skipped:',path.relative(root,srtFile));
-  transcript=parseSrt(await fs.readFile(srtFile,'utf8'),dur);
- }else if(scriptFile){
-  log('Transcript source: script.txt; Faster-Whisper completely skipped:',path.relative(root,scriptFile));
-  const scriptText=(await fs.readFile(scriptFile,'utf8')).replace(/^\uFEFF/,'').replace(/\r\n?/g,'\n');
-  transcript=parseScript(scriptText,dur);
-  if(transcript.source==='SRT'){
-   const normalizedSrt=scriptText.trim().replace(/\n*$/,'')+'\n';
-   const generatedSrtPath=path.join(root,'subtitles.srt');
-   await fs.writeFile(generatedSrtPath,normalizedSrt,'utf8');
-   transcript.sourceSrtPath=path.relative(root,generatedSrtPath);
-   log('Normalized SRT source recorded:',transcript.sourceSrtPath,'(parsed from script.txt; no uploaded *.srt found)');
-  }
- }else{
-  log('Transcript source: Faster-Whisper fallback (no SRT or script.txt supplied)');
-  transcript=await transcribe(audio);
+  try{
+   transcript=parseSrt(await fs.readFile(srtFile,'utf8'),dur);
+   log('Transcript source: validated uploaded SRT:',path.relative(root,srtFile));
+  }catch(error){log('Uploaded SRT invalid; starting Whisper + Gemini alignment:',error.message);}
+ }
+ if(!transcript){
+  log('Transcript source: Whisper + Gemini forced alignment; script='+Boolean(scriptFile));
+  const child=spawnSync('node',[path.join(scriptDir,'transcribe-audio.mjs'),'--audio',audio,'--script',scriptFile||'','--root',root],{encoding:'utf8',maxBuffer:64*1024*1024,env:{...process.env}});
+  if(child.stdout)log(child.stdout.slice(-5000));
+  if(child.status!==0)throw new Error('Whisper + Gemini alignment failed: '+String(child.stderr||child.stdout||'unknown error').slice(-3000));
+  const generatedSrt=path.join(root,'master.srt');
+  transcript=parseSrt(await fs.readFile(generatedSrt,'utf8'),dur);
+  transcript.source='SRT';
+  transcript.sourceSrtPath='master.srt';
  }
  const metaFile=walk(root).find(file=>path.basename(file).toLowerCase()==='meta.json');
  const zipMeta=metaFile?JSON.parse(await fs.readFile(metaFile,'utf8')):{};

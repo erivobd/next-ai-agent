@@ -688,7 +688,9 @@ async function main(){
  }
  const normalizedVoice=path.join(subtitlePublic,'audio','vo.wav');
  if(!fsSync.existsSync(normalizedVoice)){
-  run('ffmpeg',['-hide_banner','-loglevel','error','-y','-i',audio,'-vn','-af','loudnorm=I=-15:TP=-1.5:LRA=11','-ar','24000','-ac','1','-c:a','pcm_s16le',normalizedVoice]);
+  const tempVoice=normalizedVoice+'.tmp.wav';
+  run('ffmpeg',['-hide_banner','-loglevel','error','-y','-i',audio,'-vn','-af','loudnorm=I=-15:TP=-1.5:LRA=11','-ar','24000','-ac','1','-c:a','pcm_s16le',tempVoice]);
+  await fs.rename(tempVoice,normalizedVoice);
   log('Normalized voiceover to -15 LUFS / 24000 Hz mono PCM.');
  }
  const bgmInput=find(['bgm.mp3','bgm.wav','bgm.m4a']);

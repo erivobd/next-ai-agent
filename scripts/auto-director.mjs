@@ -829,7 +829,7 @@ const prompt='You are a cinematic documentary storyboard and media-routing direc
  }
  loom.push('@END');
  await fs.writeFile(path.join(root,'loom.txt'),loom.join('\n')+'\n','utf8');
- const meta={styleId:'bizgist-editorial',renderMode:'documentary',fps:24,enableSfx:true,showCaptions:false,aspectRatio,language:'bn',autoDirector:true,narrationUnicodeCheck:true,srtCueLocked:transcript.source==='SRT',durationSec:transcript.source==='SRT'?dur:(scenes.at(-1)?.end||dur),scenes:output.map(s=>({id:s.id,start:s.start,end:s.end,srtCueIndex:s.srtCueIndex,template:s.template,tone:s.tone,title:s.headline,subtitle:s.subtitle,kicker:s.kicker,data:s.data,mediaPath:s.media,startFrom:s.startFrom||0,transition:s.transition,sfx:s.sfx,credit:s.credit||undefined}))};
+ const meta={styleId:'bizgist-editorial',renderMode:'documentary',fps:30,enableSfx:true,showCaptions:false,aspectRatio,language:'bn',autoDirector:true,narrationUnicodeCheck:true,srtCueLocked:transcript.source==='SRT',durationSec:transcript.source==='SRT'?dur:(scenes.at(-1)?.end||dur),scenes:output.map(s=>({id:s.id,start:s.start,end:s.end,srtCueIndex:s.srtCueIndex,template:s.template,tone:s.tone,title:s.headline,subtitle:s.subtitle,kicker:s.kicker,data:s.data,mediaPath:s.media,startFrom:s.startFrom||0,transition:s.transition,sfx:s.sfx,credit:s.credit||undefined}))};
  await fs.writeFile(path.join(root,'meta.json'),JSON.stringify(meta,null,2)+'\n','utf8');
  const archival=output.filter(s=>s.media&&s.credit).length,graphics=output.filter(s=>!s.media).length;
  const sv=output.filter(x=>x.kind==='video').length,sp=output.filter(x=>x.kind==='image'&&x.credit!=='AI-generated scene visual').length,ai=output.filter(x=>x.credit==='AI-generated scene visual').length;

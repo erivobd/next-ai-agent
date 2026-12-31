@@ -45,6 +45,10 @@ try{
   const timestamp=value=>{const m=value.match(/^(\d{2,}):(\d{2}):(\d{2})[,.](\d{3})$/);if(!m)throw Error('Invalid SRT timestamp '+value);return Number(m[1])*3600+Number(m[2])*60+Number(m[3])+Number(m[4])/1000;};
   for(const block of raw.split(/\n\s*\n+/)){const m=block.match(/(\d{2,}:\d{2}:\d{2}[,.]\d{3})\s*-->\s*(\d{2,}:\d{2}:\d{2}[,.]\d{3})/);if(!m)continue;const text=block.slice(block.indexOf(m[0])+m[0].length).replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').trim();if(text)srtCues.push({start:timestamp(m[1]),end:timestamp(m[2]),text});}
   if(!srtCues.length)throw Error('Source SRT has no valid cues');
+  if(path.basename(sourcePath).toLowerCase()==='master.srt'&&scriptPath){
+   const normalizeText=value=>String(value||'').replace(/\\s+/g,' ').trim();
+   if(normalizeText(srtCues.map(c=>c.text).join(' '))!==normalizeText(scriptRaw))throw Error('Generated SRT text does not exactly preserve script.txt spelling and punctuation');
+  }
   const groups=new Map();
   for(const scene of scenes){const cueIndex=Number(scene.srtCueIndex);if(!Number.isInteger(cueIndex)||cueIndex<1||cueIndex>srtCues.length)throw Error('Scene '+scene.id+' is missing a valid srtCueIndex');const group=groups.get(cueIndex)||[];group.push(scene);groups.set(cueIndex,group);}
   if(groups.size!==srtCues.length)throw Error('Scene/SRT cue count mismatch: '+groups.size+' mapped cues vs '+srtCues.length+' source cues');
@@ -92,7 +96,13 @@ try{
   if(qc.failOpen!==false||qc.total!==expectedMedia||qc.passed!==expectedMedia)throw Error('Visual QC is not 100% PASS: '+JSON.stringify({expectedMedia,report:qc}));
   const voicePath=path.join(jobDir,'public','audio','vo.wav');
   checkLarge(voicePath,'Normalized -15 LUFS voiceover public/audio/vo.wav');
+  const voiceProbe=JSON.parse(execFileSync('ffprobe',['-v','error','-select_streams','a:0','-show_entries','stream=sample_rate,channels,codec_name','-of','json',voicePath],{encoding:'utf8'}));
+  const voiceStream=voiceProbe.streams?.[0]||{};
+  if(Number(voiceStream.sample_rate)!==24000||Number(voiceStream.channels)!==1||voiceStream.codec_name!=='pcm_s16le')throw Error('Normalized voiceover must be 24000 Hz mono pcm_s16le');
+  const bgmPath=path.join(jobDir,'public','audio','bgm.mp3');
+  if(fs.existsSync(bgmPath)){const bgmDuration=Number(execFileSync('ffprobe',['-v','error','-show_entries','format=duration','-of','default=noprint_wrappers=1:nokey=1',bgmPath],{encoding:'utf8'}).trim());if(bgmDuration>duration+1.1)throw Error('BGM exceeds voiceover duration + 1 second');}
   for(const name of ['whoosh','highlight','stamp','slap','tick'])checkLarge(path.join(preparedDir,'sfx',name+'.wav'),'Documentary SFX '+name);
+  for(const rel of ['master.srt','subtitles.srt','public/subtitles.srt','src/srt_cues.json']){const sidecar=path.join(jobDir,rel);if(!fs.existsSync(sidecar)||!fs.statSync(sidecar).isFile()||fs.statSync(sidecar).size===0)throw Error('Required subtitle sidecar missing: '+rel);}
  }
  const fonts=fs.existsSync(path.join(preparedDir,'fonts'))?fs.readdirSync(path.join(preparedDir,'fonts')).filter(n=>n.toLowerCase().endsWith('.ttf')):[];
  if(!fonts.length)throw Error('No bundled Bengali TTF fonts found in prepared-project/fonts');

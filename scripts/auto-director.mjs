@@ -826,7 +826,7 @@ const prompt='You are a cinematic documentary storyboard and media-routing direc
   const media='media/'+s.id+ext;
   const data={headline:s.headline,subtitle:s.subtitle,kicker:s.kicker,credit:selected.candidate.credit||''};
   const documentaryTemplate=s.id==='S01'?'documentary-map-hook':/(?:x-?ray|cross[ -]?section|এক্স-রে|ভেতরের গঠন|অভ্যন্তরীণ গঠন)/i.test(s.transcript)?'documentary-xray':/(?:historical|ancient|archival|report|document|newspaper|letter|নথি|প্রতিবেদন|সংবাদপত্র|চিঠি|ঐতিহাসিক|পুরনো দলিল)/i.test(s.transcript)?'documentary-archive-paper':'documentary-footage';
-  const documentarySfx=documentaryTemplate==='documentary-map-hook'?'whoosh':documentaryTemplate==='documentary-archive-paper'?'stamp':documentaryTemplate==='documentary-xray'?'tick':/(?:explosion|crash|impact|বিস্ফোরণ|ধাক্কা|আঘাত)/i.test(s.transcript)?'slap':/(?:\\d|শতাংশ|মিলিয়ন|কোটি|কিলোমিটার|মিটার)/i.test(s.transcript)?'highlight':'whoosh';
+  const documentarySfx=documentaryTemplate==='documentary-map-hook'?'whoosh':documentaryTemplate==='documentary-archive-paper'?'stamp':documentaryTemplate==='documentary-xray'?'tick':/(?:explosion|crash|impact|বিস্ফোরণ|ধাক্কা|আঘাত)/i.test(s.transcript)?'slap':/(?:\d|শতাংশ|মিলিয়ন|কোটি|কিলোমিটার|মিটার)/i.test(s.transcript)?'highlight':'whoosh';
   data.sfx=documentarySfx;
   output.push({...s,template:documentaryTemplate,sfx:documentarySfx,media,credit:selected.candidate.credit||'',kind:selected.candidate.kind,startFrom:selected.candidate.kind==='video'&&duration(selected.file)>=(s.end-s.start)+1?15:0,data});
  }

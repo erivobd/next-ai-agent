@@ -7,7 +7,7 @@ import { getStyleById } from './styles/registry';
 import { ProCinemaScene, PRO_CINEMA_TEMPLATE_IDS } from './templates/ProCinemaModules';
 import { MotionExplainerScene, MOTION_EXPLAINER_TEMPLATE_IDS } from './MotionExplainerModules';
 import { CrimsonInvestigativeScene } from '../components/CrimsonInvestigativeScene';
-import { DocumentaryMapScene, DocumentaryXrayScene, DocumentaryArchiveScene } from './DocumentaryModules';
+import { DocumentaryMapScene, DocumentaryXrayScene, DocumentaryArchiveScene, DocumentaryStatOverlay } from './DocumentaryModules';
 
 const SCENE_TRANSITION_FRAMES = 7;
 const SceneTransition: React.FC<{ kind: number | 'glitch-bar' | 'whip-zoom' | 'crossfade'; children: React.ReactNode }> = ({ kind, children }) => {
@@ -57,13 +57,14 @@ const SceneCamera: React.FC<{ children: React.ReactNode; disableZoom?: boolean }
   return <AbsoluteFill style={{ transform: disableZoom ? 'none' : 'scale(' + (1 + 0.07 * progress) + ') translateX(' + ((progress - 0.5) * 0.25) + '%)', transformOrigin: 'center center' }}>{children}</AbsoluteFill>;
 };
 
-const DocumentaryFootageScene: React.FC<{src?:string;type?:'video'|'image';headline:string;startFrom?:number}> = ({src,type,headline,startFrom=0}) => {
+const DocumentaryFootageScene: React.FC<{src?:string;type?:'video'|'image';headline:string;startFrom?:number;statValue?:string;statLabel?:string}> = ({src,type,headline,startFrom=0,statValue='',statLabel=''}) => {
   const frame=useCurrentFrame();
   const {fps}=useVideoConfig();
   const zoom=1.0+0.07*interpolate(frame,[0,fps*5],[0,1],{extrapolateRight:'clamp',easing:Easing.out(Easing.cubic)});
   return <AbsoluteFill style={{background:'#17211c'}}>
     {src && type==='video' ? <OffthreadVideo src={staticFile(src)} startFrom={startFrom} muted style={{width:'100%',height:'100%',objectFit:'cover',transform:'scale('+zoom+')'}} /> : src ? <Img src={staticFile(src)} style={{width:'100%',height:'100%',objectFit:'cover',transform:'scale('+zoom+')'}} /> : <AbsoluteFill style={{background:'linear-gradient(135deg,#263b31,#101b16)'}}/>}
     <AbsoluteFill style={{background:'linear-gradient(180deg,rgba(0,0,0,.04) 35%,rgba(0,0,0,.82) 100%)'}} />
+    {statValue && statLabel && <DocumentaryStatOverlay value={statValue} label={statLabel} />}
     <div style={{position:'absolute',left:'6%',right:'6%',bottom:'8%',display:'flex',alignItems:'stretch',gap:18,maxWidth:'90%'}}>
       <div style={{width:5,flexShrink:0,background:'#D6A84B',boxShadow:'0 2px 14px rgba(0,0,0,.8)'}} />
       <div style={{color:'#fff',fontFamily:'"Hind Siliguri","Noto Sans Bengali",sans-serif',fontSize:'clamp(28px,5.2vw,78px)',lineHeight:1.18,fontWeight:900,textShadow:'0 3px 18px rgba(0,0,0,.95)',filter:'drop-shadow(0 4px 10px rgba(0,0,0,.85))'}}>{headline}</div>
@@ -150,6 +151,7 @@ export const MainVideo: React.FC<MainVideoProps> = ({
         @font-face{font-family:'Noto Sans Bengali';src:url(${staticFile('fonts/NotoSansBengali-Bold.ttf')}) format('truetype');font-weight:700;font-display:swap}
       `}</style>
       {resolvedAudio && <Audio src={resolvedAudio} volume={1.0} />}
+      {renderMode === 'documentary' && <div style={{position:'absolute',top:'3.5%',right:'5%',zIndex:20,fontFamily:'"Hind Siliguri","Noto Sans Bengali",sans-serif',fontSize:'clamp(15px,1.5vw,25px)',fontWeight:900,color:'rgba(255,255,255,.88)',textShadow:'0 2px 12px rgba(0,0,0,.95)',letterSpacing:'.02em'}}>তথ্য দিগন্ত</div>}
       {bgmSrc && <Audio src={staticFile(bgmSrc)} volume={(f) => {
         const fadeIn = Math.min(1, Math.max(0, f / (fps * 1.2)));
         const fadeOut = Math.min(1, Math.max(0, (totalSec * fps - f) / (fps * 2.5)));
@@ -198,7 +200,7 @@ export const MainVideo: React.FC<MainVideoProps> = ({
               ? <DocumentaryXrayScene src={mediaSrc} headline={String(sceneData.headline || sceneData.title || '')} kicker={String(sceneData.kicker || 'ভেতরের গঠন')} />
               : isDocumentaryArchive
                 ? <DocumentaryArchiveScene src={mediaSrc} headline={String(sceneData.headline || sceneData.title || '')} excerpt={String(sceneData.subtitle || sceneData.excerpt || '')} kicker={String(sceneData.kicker || 'আর্কাইভ নথি')} />
-                : <DocumentaryFootageScene src={mediaSrc} type={mediaManifest[scene.id]?.type} startFrom={mediaManifest[scene.id]?.startFrom} headline={String(sceneData.headline || sceneData.title || '')} />
+                : <DocumentaryFootageScene src={mediaSrc} type={mediaManifest[scene.id]?.type} startFrom={mediaManifest[scene.id]?.startFrom} headline={String(sceneData.headline || sceneData.title || '')} statValue={String(sceneData.value ?? sceneData.total ?? '')} statLabel={String(sceneData.label ?? '')} />
           : renderMode === 'crimson_investigative'
             ? <CrimsonInvestigativeScene templateId={sceneTemplateId} data={sceneData} mediaSrc={mediaSrc} mediaType={mediaManifest[scene.id]?.type} mediaStartFrom={mediaManifest[scene.id]?.startFrom} />
             : isMotionExplainer

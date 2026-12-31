@@ -219,7 +219,7 @@ function prepareProject() {
   generateCrimsonSfx();
   const subtitleDir=path.join(preparedDir,'subtitles');fs.mkdirSync(subtitleDir,{recursive:true});
   const masterSubtitle=findNamedFile(projectRoot,name=>/^master\.srt$/i.test(name))||findNamedFile(projectRoot,name=>/\.srt$/i.test(name));
-  if(masterSubtitle){fs.copyFileSync(masterSubtitle,path.join(preparedDir,'master.srt'));fs.copyFileSync(masterSubtitle,path.join(preparedDir,'subtitles.srt'));fs.copyFileSync(masterSubtitle,path.join(subtitleDir,'master.srt'));}
+  if(masterSubtitle){fs.copyFileSync(masterSubtitle,path.join(preparedDir,'master.srt'));fs.copyFileSync(masterSubtitle,path.join(preparedDir,'subtitles.srt'));fs.copyFileSync(masterSubtitle,path.join(subtitleDir,'master.srt'));const publicSubtitleDir=path.join(preparedDir,'public');fs.mkdirSync(publicSubtitleDir,{recursive:true});fs.copyFileSync(masterSubtitle,path.join(publicSubtitleDir,'subtitles.srt'));}
   const cueJson=findNamedFile(projectRoot,name=>/^srt_cues\.json$/i.test(name));
   if(cueJson)fs.copyFileSync(cueJson,path.join(preparedDir,'srt_cues.json'));
   const mediaDir=path.join(projectRoot,'media');

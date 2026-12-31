@@ -190,7 +190,7 @@ export const MainVideo: React.FC<MainVideoProps> = ({
         const mediaSrc = mappedMedia;
         const isCrimsonFootage = renderMode === 'crimson_investigative' && sceneTemplateId.toLowerCase() === 'crimson-footage-hook';
         const transitionKind: number | 'glitch-bar' | 'whip-zoom' | 'crossfade' = renderMode === 'documentary' ? 'whip-zoom' : String(sceneData.transition || '') === 'glitch-bar' ? 'glitch-bar' : String(sceneData.transition || '') === 'whip-zoom' ? 'whip-zoom' : (index - 1) % 3;
-        const isEditorialMedia = renderMode === 'documentary' || isCrimsonFootage || isProCinema || ['bizgist-editorial','documentary-pro','editorial-vox','vox-editorial','lemmino-noir','magnates-cinema','kurz-motion','fern-investigative','second-look-classic'].includes(styleId);
+        const isEditorialMedia = renderMode === 'documentary' || isCrimsonFootage || isProCinema || ['bizgist-editorial','ki-keno-kivabe','documentary-pro','editorial-vox','vox-editorial','lemmino-noir','magnates-cinema','kurz-motion','fern-investigative','second-look-classic'].includes(styleId);
         const disableCameraZoom = renderMode === 'documentary' || /(?:map|x-?ray|radar-map)/i.test(sceneTemplateId);
         const isDocumentaryMap = sceneTemplateId.toLowerCase() === 'documentary-map-hook' || sceneTemplateId.toLowerCase() === 'documentary-map';
         const isDocumentaryXray = sceneTemplateId.toLowerCase() === 'documentary-xray';

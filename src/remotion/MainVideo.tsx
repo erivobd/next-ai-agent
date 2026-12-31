@@ -51,6 +51,7 @@ const SceneTransition: React.FC<{ kind: number | 'glitch-bar' | 'whip-zoom' | 'c
 const SceneCamera: React.FC<{ children: React.ReactNode; disableZoom?: boolean }> = ({ children, disableZoom = false }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
+  const captionsEnabled = showCaptions || showSubtitles;
   const progress = interpolate(frame, [0, fps * 3], [0, 1], {
     extrapolateLeft: 'clamp', extrapolateRight: 'clamp', easing: Easing.bezier(0.22, 1, 0.36, 1),
   });
@@ -81,6 +82,7 @@ export interface MainVideoProps {
   bgmSrc?: string;
   mediaManifest?: Record<string, { type: 'video' | 'image'; file: string; startFrom?: number }>;
   showCaptions?: boolean;
+  showSubtitles?: boolean;
   renderMode?: 'documentary' | 'motion-explainer' | 'crimson_investigative' | 'standard';
   totalDurationSec?: number;
   srtCueLocked?: boolean;
@@ -96,6 +98,7 @@ export const MainVideo: React.FC<MainVideoProps> = ({
   bgmSrc,
   mediaManifest = {},
   showCaptions = false,
+  showSubtitles = false,
   renderMode = 'standard',
   totalDurationSec,
   srtCueLocked = false,
@@ -239,7 +242,7 @@ export const MainVideo: React.FC<MainVideoProps> = ({
         );
       })}
 
-      {showCaptions && renderMode === 'standard' && <Captions words={project.words} />}
+      {captionsEnabled && renderMode === 'standard' && <Captions words={project.words} />}
     </AbsoluteFill>
   );
 };

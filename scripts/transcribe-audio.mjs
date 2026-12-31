@@ -54,5 +54,7 @@ const srt=cues.map((c,i)=>(i+1)+'\n'+ts(c.startSec)+' --> '+ts(c.endSec)+'\n'+c.
 const pub=path.join(root,'public');await fs.mkdir(path.join(pub,'audio'),{recursive:true});await fs.mkdir(path.join(root,'src'),{recursive:true});
 for(const f of ['master.srt','subtitles.srt',path.join('public','subtitles.srt')]){const p=path.join(root,f);await fs.mkdir(path.dirname(p),{recursive:true});await fs.writeFile(p,srt,'utf8')}
 await fs.writeFile(path.join(root,'src','srt_cues.json'),JSON.stringify({durationSec:duration,cues},null,2)+'\n');
-run('ffmpeg',['-hide_banner','-loglevel','error','-y','-i',audio,'-vn','-af','loudnorm=I=-15:TP=-1.5:LRA=11','-ar','24000','-ac','1','-c:a','pcm_s16le',path.join(pub,'audio','vo.wav')]);
+const normalizedTemp=path.join(pub,'audio','vo.tmp.wav');
+run('ffmpeg',['-hide_banner','-loglevel','error','-y','-i',audio,'-vn','-af','loudnorm=I=-15:TP=-1.5:LRA=11','-ar','24000','-ac','1','-c:a','pcm_s16le',normalizedTemp]);
+await fs.rename(normalizedTemp,path.join(pub,'audio','vo.wav'));
 log('Saved '+cues.length+' cues; VO normalized to -15 LUFS, 24 kHz mono PCM.');

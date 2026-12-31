@@ -221,7 +221,7 @@ function prepareProject() {
   const masterSubtitle=findNamedFile(projectRoot,name=>/^master\.srt$/i.test(name))||findNamedFile(projectRoot,name=>/\.srt$/i.test(name));
   if(masterSubtitle){fs.copyFileSync(masterSubtitle,path.join(preparedDir,'master.srt'));fs.copyFileSync(masterSubtitle,path.join(preparedDir,'subtitles.srt'));fs.copyFileSync(masterSubtitle,path.join(subtitleDir,'master.srt'));const publicSubtitleDir=path.join(preparedDir,'public');fs.mkdirSync(publicSubtitleDir,{recursive:true});fs.copyFileSync(masterSubtitle,path.join(publicSubtitleDir,'subtitles.srt'));}
   const cueJson=findNamedFile(projectRoot,name=>/^srt_cues\.json$/i.test(name));
-  if(cueJson)fs.copyFileSync(cueJson,path.join(preparedDir,'srt_cues.json'));
+  if(cueJson){fs.copyFileSync(cueJson,path.join(preparedDir,'srt_cues.json'));const preparedSourceDir=path.join(preparedDir,'src');fs.mkdirSync(preparedSourceDir,{recursive:true});fs.copyFileSync(cueJson,path.join(preparedSourceDir,'srt_cues.json'));}
   const mediaDir=path.join(projectRoot,'media');
   const mediaFiles=walkFiles(mediaDir);
   const mediaManifest={};

@@ -64,7 +64,7 @@ export const DocumentaryArchiveScene:React.FC<Props>=({src,headline='',excerpt='
  </AbsoluteFill>;
 };
 
-export const DocumentaryStatOverlay:React.FC<Props>=({value='',label=''})=><div style={{position:'absolute',left:'7%',bottom:'9%',fontFamily:font,color:'#fff',textShadow:'0 4px 18px rgba(0,0,0,.95)',filter:'drop-shadow(0 3px 10px #000)'}}>
+export const DocumentaryStatOverlay:React.FC<Props>=({value='',label=''})=><div style={{position:'absolute',right:'7%',bottom:'9%',textAlign:'right',fontFamily:font,color:'#fff',textShadow:'0 4px 18px rgba(0,0,0,.95)',filter:'drop-shadow(0 3px 10px #000)'}}>
  <div style={{fontSize:'clamp(54px,9vw,130px)',fontWeight:900,lineHeight:1}}>{value}</div>
  <div style={{fontSize:'clamp(20px,3vw,42px)',fontWeight:700}}>{label}</div>
 </div>;

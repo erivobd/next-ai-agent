@@ -800,7 +800,8 @@ const prompt='You are a cinematic documentary storyboard and media-routing direc
   }else fsSync.copyFileSync(selected.file,target);
   const media='media/'+s.id+ext;
   const data={headline:s.headline,subtitle:s.subtitle,kicker:s.kicker,credit:selected.candidate.credit||''};
-  output.push({...s,template:'documentary-footage',media,credit:selected.candidate.credit||'',kind:selected.candidate.kind,startFrom:selected.candidate.kind==='video'&&duration(selected.file)>=(s.end-s.start)+1?15:0,data});
+  const documentaryTemplate=s.id==='S01'?'documentary-map-hook':/(?:x-?ray|cross[ -]?section|এক্স-রে|ভেতরের গঠন|অভ্যন্তরীণ গঠন)/i.test(s.transcript)?'documentary-xray':/(?:historical|ancient|archival|report|document|newspaper|letter|নথি|প্রতিবেদন|সংবাদপত্র|চিঠি|ঐতিহাসিক|পুরনো দলিল)/i.test(s.transcript)?'documentary-archive-paper':'documentary-footage';
+  output.push({...s,template:documentaryTemplate,media,credit:selected.candidate.credit||'',kind:selected.candidate.kind,startFrom:selected.candidate.kind==='video'&&duration(selected.file)>=(s.end-s.start)+1?15:0,data});
  }
  await runMandatoryVisualQc({root,scenes:output,log});
  const srt=['@SRT'];

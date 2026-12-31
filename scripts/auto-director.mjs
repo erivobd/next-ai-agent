@@ -638,7 +638,7 @@ async function renderCrimsonMode({scenes,transcript,dur,aspectRatio,images}){
  }
  loom.push('@END');
  await fs.writeFile(path.join(root,'loom.txt'),loom.join('\n')+'\n','utf8');
- const meta={styleId:'bizgist-editorial',renderMode:'crimson_investigative',fps:30,enableSfx:true,showCaptions:false,aspectRatio,language:'bn',autoDirector:true,narrationUnicodeCheck:true,srtCueLocked:transcript.source==='SRT',scriptAligned:transcript.scriptAligned===true,durationSec:transcript.source==='SRT'?dur:(scenes.at(-1)?.end||dur),scenes:output.map(scene=>({id:scene.id,start:scene.start,end:scene.end,srtCueIndex:scene.srtCueIndex,template:scene.template,tone:'crimson',title:scene.headline,subtitle:scene.transcript,kicker:scene.headline,data:scene.data,mediaPath:scene.media,startFrom:scene.startFrom||0,transition:scene.transition,sfx:scene.sfx,credit:scene.credit||undefined}))};
+ const meta={styleId:'bizgist-editorial',renderMode:'crimson_investigative',fps:30,enableSfx:true,showCaptions:false,aspectRatio,language:'bn',autoDirector:true,narrationUnicodeCheck:true,srtCueLocked:transcript.source==='SRT',scriptAligned:transcript.scriptAligned===true,generatedAlignment:transcript.generatedAlignment===true,durationSec:transcript.source==='SRT'?dur:(scenes.at(-1)?.end||dur),scenes:output.map(scene=>({id:scene.id,start:scene.start,end:scene.end,srtCueIndex:scene.srtCueIndex,template:scene.template,tone:'crimson',title:scene.headline,subtitle:scene.transcript,kicker:scene.headline,data:scene.data,mediaPath:scene.media,startFrom:scene.startFrom||0,transition:scene.transition,sfx:scene.sfx,credit:scene.credit||undefined}))};
  await fs.writeFile(path.join(root,'meta.json'),JSON.stringify(meta,null,2)+'\n','utf8');
  const sv=output.filter(x=>x.kind==='video').length,sp=output.filter(x=>x.kind==='image'&&x.credit!=='AI-generated scene visual').length,ai=output.filter(x=>x.credit==='AI-generated scene visual').length;
  log('[media-summary] total_scenes='+output.length+' stock_videos='+sv+' stock_photos='+sp+' cf_ai_images='+ai+' ui_cards='+(output.length-footageScenes.length));
@@ -675,6 +675,7 @@ async function main(){
   transcript.sourceSrtPath='master.srt';
  }
  transcript.scriptAligned=!srtFile&&Boolean(scriptFile);
+ transcript.generatedAlignment=!srtFile;
  const subtitlePublic=path.join(root,'public');
  await fs.mkdir(path.join(subtitlePublic,'audio'),{recursive:true});
  await fs.mkdir(path.join(root,'src'),{recursive:true});

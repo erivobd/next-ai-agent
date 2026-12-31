@@ -190,6 +190,10 @@ function generateCrimsonSfx() {
   generate('pop',['sine=frequency=620:sample_rate=48000:duration=0.09','sine=frequency=1180:sample_rate=48000:duration=0.09'],'[0:a]volume=0.7,afade=t=in:d=0.004,afade=t=out:st=0.025:d=0.065[a];[1:a]volume=0.24,afade=t=in:d=0.006,afade=t=out:st=0.018:d=0.072[b];[a][b]amix=inputs=2:normalize=0,alimiter=limit=0.9[out]');
   generate('slam',['sine=frequency=54:sample_rate=48000:duration=0.26','anoisesrc=color=pink:sample_rate=48000:amplitude=0.45:duration=0.26:seed=73'],'[0:a]lowpass=f=125,volume=0.9,afade=t=in:d=0.006,afade=t=out:st=0.10:d=0.16[a];[1:a]lowpass=f=1400,volume=0.55,afade=t=in:d=0.002,afade=t=out:st=0.045:d=0.215[b];[a][b]amix=inputs=2:normalize=0,alimiter=limit=0.92[out]');
   generate('whoosh',['anoisesrc=color=white:sample_rate=48000:amplitude=0.5:duration=0.22:seed=97'],'[0:a]highpass=f=350,lowpass=f=7200,volume=0.8,afade=t=in:d=0.045,afade=t=out:st=0.13:d=0.09,alimiter=limit=0.9[out]');
+  generate('highlight',['anoisesrc=color=pink:sample_rate=48000:amplitude=0.28:duration=0.42:seed=111'],'[0:a]bandpass=f=2200:width_type=h:w=2600,volume=0.5,afade=t=in:d=0.02,afade=t=out:st=0.24:d=0.18,alimiter=limit=0.88[out]');
+  generate('stamp',['sine=frequency=58:sample_rate=48000:duration=0.3','anoisesrc=color=pink:sample_rate=48000:amplitude=0.35:duration=0.3:seed=113'],'[0:a]lowpass=f=110,volume=0.9,afade=t=out:st=0.12:d=0.18[a];[1:a]lowpass=f=950,volume=0.55,afade=t=out:st=0.04:d=0.26[b];[a][b]amix=inputs=2:normalize=0,alimiter=limit=0.9[out]');
+  generate('slap',['anoisesrc=color=white:sample_rate=48000:amplitude=0.5:duration=0.18:seed=127'],'[0:a]highpass=f=180,lowpass=f=4800,volume=0.75,afade=t=in:d=0.002,afade=t=out:st=0.045:d=0.135,alimiter=limit=0.9[out]');
+  generate('tick',['sine=frequency=1450:sample_rate=48000:duration=0.09'],'[0:a]volume=0.35,afade=t=in:d=0.002,afade=t=out:st=0.02:d=0.07,alimiter=limit=0.9[out]');
   const publicSfxDir=path.join(publicDir,'sfx'); fs.rmSync(publicSfxDir,{recursive:true,force:true}); fs.cpSync(sfxDir,publicSfxDir,{recursive:true});
   console.log('Generated deterministic zero-dependency Crimson WAV SFX in public/sfx:', fs.readdirSync(sfxDir).join(', '));
 }
@@ -200,7 +204,8 @@ function normalizeScenes(durationSec) {
   return scenes.map((scene,index)=>{const meta=metaById.get(String(scene.id))||{};const sourceData=meta.data&&typeof meta.data==='object'?meta.data:{};const transition=String(meta.transition||sourceData.transition||((index-1)%3));const sfx=String(meta.sfx||sourceData.sfx||'');const data={...sourceData,transition,sfx};const lockedEnd=Number(meta.end??scene.end);return {...scene,templateId:String(meta.template||meta.templateId||scene.templateId||''),title:String(meta.title||data.headline||data.title||''),data,transition,sfx,startFrom:Math.max(0,Math.min(120,Number(meta.startFrom)||0)),end:metaConfig.srtCueLocked&&Number.isFinite(lockedEnd)?lockedEnd:(index<scenes.length-1?scenes[index+1].start:durationSec)};});
 }
 function prepareProject() {
-  const audioFile=findNamedFile(projectRoot,name=>/^audio\./i.test(name));
+  const normalizedVoice=findNamedFile(projectRoot,name=>/^vo\.wav$/i.test(name));
+  const audioFile=normalizedVoice||findNamedFile(projectRoot,name=>/^audio\./i.test(name));
   const bgmFile=findNamedFile(projectRoot,name=>/^bgm\./i.test(name));
   let durationSec=audioFile?probeDuration(audioFile):0;
   if(!Number.isFinite(durationSec)||durationSec<=0) durationSec=maxSceneEndSec;
@@ -384,7 +389,7 @@ function mergeChunks(props) {
   const filters=[],mixInputs=[];
   if(voiceIndex>=0&&bgmIndex>=0) filters.push('['+voiceIndex+':a]aresample=48000,volume=1.0,asplit=2[voiceMix][voiceSide]');
   else if(voiceIndex>=0) filters.push('['+voiceIndex+':a]aresample=48000,volume=1.0[voice]');
-  if(bgmIndex>=0) filters.push('['+bgmIndex+':a]aresample=48000,volume=0.28[bgmbase]');
+  if(bgmIndex>=0) filters.push('['+bgmIndex+':a]aresample=48000,atrim=0:'+((Number(props.durationSec)||5)+1).toFixed(3)+',afade=t=in:d=1.2,afade=t=out:st='+Math.max(0,(Number(props.durationSec)||5)-2.5).toFixed(3)+':d=2.5,volume=0.055[bgmbase]');
   if(voiceIndex>=0&&bgmIndex>=0) filters.push('[bgmbase][voiceSide]sidechaincompress=threshold=0.035:ratio=5:attack=25:release=350[ducked]');
   if(voiceIndex>=0) mixInputs.push(bgmIndex>=0?'[voiceMix]':'[voice]');
   if(bgmIndex>=0) mixInputs.push(voiceIndex>=0?'[ducked]':'[bgmbase]');
@@ -396,7 +401,7 @@ function mergeChunks(props) {
     const delay=Math.max(0,Math.round(Number(ev.time)*1000));
     if(!Number.isFinite(level)||!Number.isFinite(amplitude)||amplitude<=0||!Number.isFinite(delay)) throw new Error('Invalid SFX event parameters at index '+i+': '+JSON.stringify(ev));
     let source;
-    if(['glitch','click','pop','slam','whoosh'].includes(ev.kind)&&fs.existsSync(path.join(preparedDir,'sfx',ev.kind+'.wav'))){
+    if(['glitch','click','pop','slam','whoosh','highlight','stamp','slap','tick'].includes(ev.kind)&&fs.existsSync(path.join(preparedDir,'sfx',ev.kind+'.wav'))){
       const sfxPath=path.join(preparedDir,'sfx',ev.kind+'.wav');
       const sfxInput=nextInput++;
       if(!Number.isInteger(sfxInput)||sfxInput<1||!fs.existsSync(sfxPath)) throw new Error('Invalid SFX input for event '+i+': '+sfxPath);

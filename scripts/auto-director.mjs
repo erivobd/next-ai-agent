@@ -412,31 +412,44 @@ async function preview(c,file,id){
 
 async function stockMidpointPreview(item){
  const dir=path.join(root,'.qc');await fs.mkdir(dir,{recursive:true});
- const output=path.join(dir,item.id+'-midpoint.jpg');
- const d=item.candidate.kind==='video'?duration(item.file):0;
- run('ffmpeg',['-hide_banner','-loglevel','error','-y',...(item.candidate.kind==='video'?['-ss',String(Math.max(0.1,d/2))]:[]),'-i',item.file,'-frames:v','1','-vf','scale=640:360:force_original_aspect_ratio=decrease,pad=640:360:(ow-iw)/2:(oh-ih)/2',output]);
- return output;
+ const paths=[];
+ if(item.candidate.kind==='video'){
+  const d=duration(item.file);
+  for(const [i,p] of [0.25,0.65].entries()){
+   const f=path.join(dir,item.id+'-qc-'+i+'.jpg');
+   run('ffmpeg',['-hide_banner','-loglevel','error','-y','-ss',String(Math.max(.05,d*p)),'-i',item.file,'-frames:v','1','-vf','scale=480:-2:flags=lanczos',f]);
+   paths.push(f);
+  }
+ }else{
+  const f=path.join(dir,item.id+'-qc-image.jpg');
+  run('ffmpeg',['-hide_banner','-loglevel','error','-y','-i',item.file,'-frames:v','1','-vf','scale=480:-2:flags=lanczos',f]);
+  paths.push(f);
+ }
+ return paths;
 }
 async function stockVisionQcBatch(items){
- const seenScenes=new Set();
- const stockItems=items.filter(item=>{if(item.candidate.source==='user'||seenScenes.has(item.sceneId))return false;seenScenes.add(item.sceneId);return true;});
- if(!stockItems.length)return [];
- if(!geminiKey){log('[vision-qc] GEMINI_API_KEY unavailable; fail-open for negative-tag-filtered stock assets');return null;}
- const parts=[{type:'text',text:'You are a strict documentary stock-media visual quality inspector. Inspect each attached thumbnail independently. FAIL if the visible subject or setting does not match the expected visual description and narration. Examples of FAIL: music studio/instruments for a nuclear control room, biology/microscope lab for a cyber weapon, smiling office portrait for espionage, abstract wallpaper/particles, watermarks, logos, distracting unrelated text, or unrelated stock imagery. PASS only when clearly relevant and free of watermarks/logos/distracting text. Return ONLY strict JSON array: [{ "index": number, "verdict": "PASS" | "FAIL", "reason": string }]. No markdown or extra keys.'}];
- for(let i=0;i<stockItems.length;i++){
-  const item=stockItems[i],previewPath=await stockMidpointPreview(item),bytes=await fs.readFile(previewPath);
-  parts.push({type:'text',text:JSON.stringify({index:i,sceneId:item.sceneId,bengaliNarration:String(item.candidate.sceneTranscript||''),stockQuery:String(item.candidate.stockQuery||''),expectedVisualDescription:String(item.expectedVisualDescription||'').slice(0,900),candidateTitle:String(item.candidate.title||''),source:String(item.candidate.source||'')})});
-  parts.push({type:'image_url',image_url:{url:'data:image/jpeg;base64,'+bytes.toString('base64'),detail:'high'}});
- }
- try{
+ if(!items.length)return [];
+ if(!geminiKey)throw new Error('[vision-qc] GEMINI_API_KEY missing; mandatory visual gate cannot fail open');
+ const results=[];
+ for(let offset=0;offset<items.length;offset+=6){
+  const batch=items.slice(offset,offset+6);
+  const parts=[{type:'text',text:'MANDATORY DOCUMENTARY VISUAL QC. Inspect every attached scene independently and compare its actual image frames with the exact Bengali narration and intended subject. PASS only if the visual clearly and literally matches. REJECT for any watermark, stock logo, TV chyron, garbled/corrupted text, unrelated subject, generic filler/nature, blank/black/corrupt frame, or duplicate/reused scene. Examples: reject medical ECG for control room, wind turbine for nuclear centrifuges, music studio for cyber center, microscope for computer code. For videos inspect BOTH supplied frames. Compare all scenes in this batch for duplicates. Return strict JSON array with one row per index: {"index":0,"verdict":"PASS"|"REJECT","reason":"...","correctedQuery":"specific literal English stock search query"}. Missing, malformed or uncertain verdict MUST be REJECT.'}];
+  for(let i=0;i<batch.length;i++){
+   const item=batch[i],frames=await stockMidpointPreview(item);
+   parts.push({type:'text',text:JSON.stringify({index:i,sceneId:item.sceneId,narration:String(item.candidate.sceneTranscript||item.sceneTranscript||item.transcript||''),intendedSubject:String(item.expectedVisualDescription||item.imagePrompt||''),candidateTitle:String(item.candidate.title||''),source:String(item.candidate.source||''),kind:item.candidate.kind,frameCount:frames.length})});
+   for(const f of frames){const bytes=await fs.readFile(f);parts.push({type:'image_url',image_url:{url:'data:image/jpeg;base64,'+bytes.toString('base64'),detail:'high'}});}
+  }
   const response=await callGeminiVisionOnce({apiKey:geminiKey,messages:[{role:'user',content:parts}],log});
   const parsed=parseJson(response.text),rows=Array.isArray(parsed)?parsed:[];
-  return stockItems.map((item,index)=>{
-   const row=rows.find(x=>Number(x.index)===index),pass=row?.verdict==='PASS';
-   log('[vision-qc] scene '+item.sceneId+' '+(pass?'PASS':'FAIL')+' ('+String(row?.reason||'missing/invalid Gemini verdict').slice(0,120)+')');
-   return {item,pass,reason:String(row?.reason||'missing/invalid Gemini verdict')};
-  });
- }catch(error){log('[vision-qc] Gemini single-call batch failed; fail-open for negative-tag-filtered stock assets:',error.message);return null;}
+  for(let i=0;i<batch.length;i++){
+   const item=batch[i],row=rows.find(x=>Number(x.index)===i);
+   const pass=row?.verdict==='PASS'&&typeof row.reason==='string';
+   const reason=String(row?.reason||'missing/invalid Gemini verdict');
+   log('[vision-qc] '+item.sceneId+' '+(pass?'PASS':'REJECT')+' ('+reason.slice(0,160)+')');
+   results.push({item,pass,reason,correctedQuery:String(row?.correctedQuery||'').trim()});
+  }
+ }
+ return results;
 }
 
 function officialArchiveAsset(candidate){

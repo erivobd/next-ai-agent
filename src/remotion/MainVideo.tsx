@@ -51,7 +51,6 @@ const SceneTransition: React.FC<{ kind: number | 'glitch-bar' | 'whip-zoom' | 'c
 const SceneCamera: React.FC<{ children: React.ReactNode; disableZoom?: boolean }> = ({ children, disableZoom = false }) => {
   const frame = useCurrentFrame();
   const { fps } = useVideoConfig();
-  const captionsEnabled = showCaptions || showSubtitles;
   const progress = interpolate(frame, [0, fps * 3], [0, 1], {
     extrapolateLeft: 'clamp', extrapolateRight: 'clamp', easing: Easing.bezier(0.22, 1, 0.36, 1),
   });
@@ -104,6 +103,7 @@ export const MainVideo: React.FC<MainVideoProps> = ({
   srtCueLocked = false,
 }) => {
   const { fps } = useVideoConfig();
+  const captionsEnabled = showCaptions || showSubtitles;
 
   const project = useMemo(() => {
     if (directProject) return directProject;

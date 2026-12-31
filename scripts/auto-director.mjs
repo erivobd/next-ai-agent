@@ -652,14 +652,17 @@ async function main(){
  if(!audio)throw new Error('ZIP needs an audio file (mp3/wav/m4a/aac/ogg)');
  const dur=duration(audio);if(!(dur>0))throw new Error('Audio duration unavailable');
  log('Audio duration:',dur.toFixed(3),'seconds');
- const srtFile=walk(root).find(file=>/\.srt$/i.test(file))||null;
+ const srtFiles=walk(root).filter(file=>/\.srt$/i.test(file));
  const scriptFile=walk(root).find(file=>path.basename(file).toLowerCase()==='script.txt')||null;
- let transcript=null;
- if(srtFile){
+ let srtFile=null,transcript=null;
+ for(const candidate of srtFiles){
   try{
-   transcript=parseSrt(await fs.readFile(srtFile,'utf8'),dur);
+   const parsed=parseSrt(await fs.readFile(candidate,'utf8'),dur);
+   if(!parsed.cues?.length)continue;
+   srtFile=candidate;transcript=parsed;
    log('Transcript source: validated uploaded SRT:',path.relative(root,srtFile));
-  }catch(error){log('Uploaded SRT invalid; starting Whisper + Gemini alignment:',error.message);}
+   break;
+  }catch(error){log('Ignoring invalid SRT '+path.relative(root,candidate)+': '+error.message);}
  }
  if(!transcript){
   log('Transcript source: Whisper + Gemini forced alignment; script='+Boolean(scriptFile));

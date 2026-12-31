@@ -107,5 +107,6 @@ try{
  const fonts=fs.existsSync(path.join(preparedDir,'fonts'))?fs.readdirSync(path.join(preparedDir,'fonts')).filter(n=>n.toLowerCase().endsWith('.ttf')):[];
  if(!fonts.length)throw Error('No bundled Bengali TTF fonts found in prepared-project/fonts');
  for(const name of fonts)checkLarge(path.join(preparedDir,'fonts',name),'Bengali font '+name);
+ for(const required of ['NotoSansBengali-Regular.ttf','NotoSansBengali-Bold.ttf'])checkLarge(path.join(preparedDir,'fonts',required),'Required Bengali font '+required);
  console.log('[preflight] PASS: '+scenes.length+' '+(srtLocked?'SRT cue-locked':'contiguous')+' scenes, '+seen.size+' unique media assets, '+fonts.length+' fonts, duration '+duration.toFixed(3)+'s');
 }catch(error){fail(error.message);}

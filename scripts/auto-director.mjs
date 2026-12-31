@@ -463,6 +463,8 @@ async function retryRejectedStock(rows,scenes,videoPreference,downloaded,approve
   const scene=scenes.find(x=>x.id===sceneId);if(!scene)continue;
   const literal=String(query).replace(/[^A-Za-z0-9 -]/g,' ').trim().split(/\s+/).slice(0,6).join(' ');
   if(literal.length<4)continue;
+  scene.correctedVisualQuery=literal;
+  scene.imagePrompt=String(scene.imagePrompt||'')+' Corrected literal visual subject: '+literal+'.';
   log('[vision-qc] '+sceneId+' retry 1/2 with corrected literal stock query: '+literal);
   const candidates=await stockMedia(literal,Boolean(videoPreference.get(sceneId)),scene.transcript);
   let n=0;

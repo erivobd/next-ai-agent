@@ -710,6 +710,7 @@ const prompt='You are a cinematic documentary storyboard and media-routing direc
   });
  }catch(e){log('Text director offline fallback:',e.message);plan=offlinePlan(scenes,images).map((s,i)=>({...s,template:'documentary-footage',mediaPreference:resolveMediaPreference('',s),stockQuery:stockQuery('',s),stockVideoQuery:stockQuery('',s),imagePrompt:fallbackImagePrompt(s,videoContext),userImage:images[i%Math.max(1,images.length)]||null,data:{headline:s.headline}}));}
 
+ if(plan.length){const hook=plan[0],mapPrompt='Text-free dark navy-blue editorial documentary map, realistic geographic coastlines and terrain, subtle cyan topographic lines, cinematic satellite-map perspective, dramatic location zoom composition. The exact location and subject must be inferred only from this opening narration: '+String(hook.transcript||'')+'. No labels, no place names, no letters, no numbers, no logos, no watermark.';plan[0]={...hook,mediaPreference:'ai_image',imagePrompt:mapPrompt,aiImagePrompt:mapPrompt};}
  const plannedEntries=normalizePlannedEntries(plan,'Documentary scene planner');
  const targetMediaScenes=plannedEntries.length,candidates=[],seen=new Set(),videoPreference=new Map();
   for(const s of plannedEntries){
@@ -721,7 +722,7 @@ const prompt='You are a cinematic documentary storyboard and media-routing direc
    const unique=[...new Map(all.map(x=>[x.url,x])).values()].map(c=>({...c,sceneTranscript:s.transcript,stockQuery:query})).filter(metadataQc);
    let n=0;for(const c of unique){if(!c.url||seen.has(c.url))continue;seen.add(c.url);const ext=c.kind==='video'?'.mp4':'.jpg';candidates.push({id:s.id+'-C'+(++n),sceneId:s.id,expectedVisualDescription:s.imagePrompt,candidate:c,file:path.join(root,'.qc',s.id+'-'+n+ext)});if(n>=4)break;}
 
-   if(s.userImage){const local=path.resolve(root,s.userImage);if(local.startsWith(root+path.sep)&&fsSync.existsSync(local)&&!seen.has(local)){seen.add(local);const probe=JSON.parse(run('ffprobe',['-v','error','-select_streams','v:0','-show_entries','stream=width,height','-of','json',local])),v=probe.streams?.[0]||{},candidate={source:'user',kind:'image',title:'User uploaded photo',url:'https://user-upload.invalid/'+path.basename(local),width:Number(v.width||0),height:Number(v.height||0),localPath:local,credit:'User supplied image'};if(metadataQc(candidate))candidates.push({id:s.id+'-USER',sceneId:s.id,candidate,file:path.join(root,'.qc',s.id+'-USER'+(path.extname(local)||'.jpg'))});}}}
+   if(s.userImage){const local=path.resolve(root,s.userImage);if(local.startsWith(root+path.sep)&&fsSync.existsSync(local)&&!seen.has(local)){seen.add(local);const probe=JSON.parse(run('ffprobe',['-v','error','-select_streams','v:0','-show_entries','stream=width,height','-of','json',local])),v=probe.streams?.[0]||{},candidate={source:'user',kind:'image',title:'User uploaded photo',url:'https://user-upload.invalid/'+path.basename(local),width:Number(v.width||0),height:Number(v.height||0),localPath:local,credit:'User supplied image',sceneTranscript:s.transcript,stockQuery:s.stockQuery||''};if(metadataQc(candidate))candidates.push({id:s.id+'-USER',sceneId:s.id,candidate,file:path.join(root,'.qc',s.id+'-USER'+(path.extname(local)||'.jpg'))});}}}
   const downloaded=[];
  for(const c of candidates){
   try{

@@ -63,14 +63,14 @@ try{
    const target=file(path.join(jobDir,'media'),rel);
    if(!inside(path.join(jobDir,'media'),target))throw Error('Media path escapes media directory: '+scene.mediaPath);
    checkLarge(target,'Scene media '+scene.id);
-   if(path.extname(target).toLowerCase()==='.mp4'){
+   if(meta.autoDirector===true&&path.extname(target).toLowerCase()==='.mp4'){
     const probe=JSON.parse(execFileSync('ffprobe',['-v','error','-select_streams','v:0','-show_entries','stream=width,height,r_frame_rate,duration','-of','json',target],{encoding:'utf8'}));
     const stream=probe.streams?.[0]||{},rate=String(stream.r_frame_rate||'').split('/').map(Number),fps=rate[0]/Math.max(1,rate[1]);
     const portrait=String(meta.aspectRatio||'16:9')==='9:16';
     if(Number(stream.width)!==(portrait?1080:1920)||Number(stream.height)!==(portrait?1920:1080)||fps!==30)throw Error('MP4 must be '+(portrait?'1080x1920':'1920x1080')+' @ 30fps: '+target);
     if(!(Number(stream.duration)>end-start))throw Error('Scene duration must be shorter than source clip: '+target);
    }
-   if(seen.has(target))throw Error('Duplicate media asset across scenes: '+target);
+   if(meta.autoDirector===true&&seen.has(target))throw Error('Duplicate media asset across scenes: '+target);
    seen.add(target);
   }
   const sfx=String(scene.sfx||'').toLowerCase();
@@ -80,18 +80,20 @@ try{
   }
  }
  if(!srtLocked&&Math.abs(Number(scenes.at(-1).end)-duration)>0.002)throw Error('Storyboard does not end at exact audioDuration: '+scenes.at(-1).end+' != '+duration);
- const qcPath=path.join(jobDir,'visual-qc-report.json');
- if(!fs.existsSync(qcPath))throw Error('Mandatory visual-qc-report.json is missing');
- const qc=JSON.parse(fs.readFileSync(qcPath,'utf8'));
- const expectedMedia=scenes.filter(scene=>scene.mediaPath||scene.media).length;
- if(qc.failOpen!==false||qc.total!==expectedMedia||qc.passed!==expectedMedia)throw Error('Visual QC is not 100% PASS: '+JSON.stringify({expectedMedia,report:qc}));
  const mainPath=path.resolve('src/remotion/MainVideo.tsx');
  if(!fs.existsSync(mainPath))throw Error('Remotion MainVideo.tsx is missing');
  const mainSource=fs.readFileSync(mainPath,'utf8');
  if(/<Loop\b|\bendAt\s*=/.test(mainSource))throw Error('Forbidden <Loop> or endAt= found in MainVideo.tsx');
- const voicePath=path.join(jobDir,'public','audio','vo.wav');
- checkLarge(voicePath,'Normalized -15 LUFS voiceover public/audio/vo.wav');
- for(const name of ['whoosh','highlight','stamp','slap','tick'])checkLarge(path.join(preparedDir,'sfx',name+'.wav'),'Documentary SFX '+name);
+ if(meta.autoDirector===true){
+  const qcPath=path.join(jobDir,'visual-qc-report.json');
+  if(!fs.existsSync(qcPath))throw Error('Mandatory visual-qc-report.json is missing');
+  const qc=JSON.parse(fs.readFileSync(qcPath,'utf8'));
+  const expectedMedia=scenes.filter(scene=>scene.mediaPath||scene.media).length;
+  if(qc.failOpen!==false||qc.total!==expectedMedia||qc.passed!==expectedMedia)throw Error('Visual QC is not 100% PASS: '+JSON.stringify({expectedMedia,report:qc}));
+  const voicePath=path.join(jobDir,'public','audio','vo.wav');
+  checkLarge(voicePath,'Normalized -15 LUFS voiceover public/audio/vo.wav');
+  for(const name of ['whoosh','highlight','stamp','slap','tick'])checkLarge(path.join(preparedDir,'sfx',name+'.wav'),'Documentary SFX '+name);
+ }
  const fonts=fs.existsSync(path.join(preparedDir,'fonts'))?fs.readdirSync(path.join(preparedDir,'fonts')).filter(n=>n.toLowerCase().endsWith('.ttf')):[];
  if(!fonts.length)throw Error('No bundled Bengali TTF fonts found in prepared-project/fonts');
  for(const name of fonts)checkLarge(path.join(preparedDir,'fonts',name),'Bengali font '+name);

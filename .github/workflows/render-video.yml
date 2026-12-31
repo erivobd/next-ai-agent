@@ -99,11 +99,6 @@ jobs:
           set -euo pipefail
           mkdir -p "jobs/$JOB_ID"
           curl -fL -H "Authorization: Bearer $GH_TOKEN" "$ZIP_URL" -o "jobs/$JOB_ID/project.zip"
-      - name: Cache faster-whisper model
-        uses: actions/cache@v4
-        with:
-          path: ~/.cache/huggingface/hub
-          key: motionstudio-faster-whisper-medium-v2
       - name: Auto-Director for audio-only ZIPs
         env:
           JOB_ID: ${{ inputs.job_id }}
@@ -123,21 +118,15 @@ jobs:
           set -euo pipefail
           JOB_DIR="jobs/$JOB_ID"
           if [ -f "$JOB_DIR/project.zip" ]; then unzip -oq "$JOB_DIR/project.zip" -d "$JOB_DIR"; rm -f "$JOB_DIR/project.zip"; fi
-          if [ "$AUTO_DIRECT" = "true" ] || { find "$JOB_DIR" -type f \( -iname 'audio.mp3' -o -iname 'audio.wav' -o -iname 'audio.m4a' -o -iname 'audio.aac' -o -iname 'audio.ogg' \) -print -quit | grep -q . && ! find "$JOB_DIR" -type f -iname 'loom.txt' -print -quit | grep -q .; }; then
-            if ! find "$JOB_DIR" -type f \( -iname 'audio.mp3' -o -iname 'audio.wav' -o -iname 'audio.m4a' -o -iname 'audio.aac' -o -iname 'audio.ogg' \) -print -quit | grep -q .; then echo 'Auto-Director requires an audio file (mp3/wav/m4a/aac/ogg).'; exit 1; fi
-            SRT_FILE="$(find "$JOB_DIR" -type f -iname '*.srt' -print -quit || true)"
-            SCRIPT_FILE="$(find "$JOB_DIR" -type f -iname 'script.txt' -print -quit || true)"
-            if [ -n "$SRT_FILE" ] || [ -n "$SCRIPT_FILE" ]; then
-              echo 'SRT or script.txt found; skipping Faster-Whisper completely.'
-            else
-              echo 'No SRT/script.txt found; installing Faster-Whisper fallback.'
-              python3 -m venv .venv-autodirect
-              . .venv-autodirect/bin/activate
-              python -m pip install --disable-pip-version-check --no-warn-script-location faster-whisper
-            fi
+          AUDIO_FILE="$(find "$JOB_DIR" -type f \( -iname 'vo.wav' -o -iname 'vo.mp3' -o -iname 'vo.m4a' -o -iname 'audio.mp3' -o -iname 'audio.wav' -o -iname 'audio.m4a' -o -iname 'audio.aac' -o -iname 'audio.ogg' \) -print -quit || true)"
+          if [ "$AUTO_DIRECT" = "true" ] || { [ -n "$AUDIO_FILE" ] && ! find "$JOB_DIR" -type f -iname 'loom.txt' -print -quit | grep -q .; }; then
+            if [ -z "$AUDIO_FILE" ]; then echo 'Auto-Director requires voiceover audio (vo.wav/vo.mp3/vo.m4a/audio.*).'; exit 1; fi
+            echo 'Auto-Director uses Cloudflare Whisper for audio timestamps and Gemini for exact script alignment when script.txt is present.'
             node scripts/auto-director.mjs "$JOB_DIR"
             test -s "$JOB_DIR/loom.txt"
             test -s "$JOB_DIR/meta.json"
+            test -s "$JOB_DIR/master.srt"
+            test -s "$JOB_DIR/public/audio/vo.wav"
           else
             echo 'Full project detected; preserving existing loom/meta render path.'
           fi

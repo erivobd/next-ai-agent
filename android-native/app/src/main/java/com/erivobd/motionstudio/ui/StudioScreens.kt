@@ -131,6 +131,7 @@ fun HomeScreen(
       SegmentedButton(selected=inputMode=="srt",onClick={inputMode="srt";onSubtitleDraftChange("")},shape=SegmentedButtonDefaults.itemShape(0,2)){Text(".SRT ফাইল",fontSize=11.sp)}
       SegmentedButton(selected=inputMode=="text",onClick={inputMode="text";onClearSrt()},shape=SegmentedButtonDefaults.itemShape(1,2)){Text("টেক্সট",fontSize=11.sp)}
      }}
+     Text("সাধারণ বাংলা স্ক্রিপ্ট + অডিও দিলেই Whisper + Gemini নিখুঁত SRT তৈরি করবে।",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.primary)
      if(inputMode=="srt") Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh).clickable(enabled=!isRendering){onPickSrt()}.padding(10.dp),verticalAlignment=Alignment.CenterVertically){
       Icon(Icons.Rounded.Subtitles,null,tint=MaterialTheme.colorScheme.primary);Spacer(Modifier.width(8.dp));Text(selectedSrtName.ifBlank{"SRT ফাইল নির্বাচন করো"},Modifier.weight(1f),maxLines=1,overflow=TextOverflow.Ellipsis,style=MaterialTheme.typography.bodySmall);AssistChip(onClick={if(selectedSrtName.isBlank())onPickSrt() else onClearSrt()},label={Text(if(selectedSrtName.isBlank())"ঐচ্ছিক" else "যুক্ত")})
      } else OutlinedTextField(value=subtitleDraft,onValueChange=onSubtitleDraftChange,modifier=Modifier.fillMaxWidth(),enabled=!isRendering,minLines=3,maxLines=4,placeholder={Text("বাংলা স্ক্রিপ্ট পেস্ট বা লিখো…",fontSize=12.sp)},textStyle=MaterialTheme.typography.bodySmall,shape=RoundedCornerShape(16.dp))

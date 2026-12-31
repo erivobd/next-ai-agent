@@ -350,7 +350,7 @@ function mergeChunks(props) {
   const args=['-y','-i',silentVideo];
   let nextInput=1,voiceIndex=-1,bgmIndex=-1;
   if(fs.existsSync(voice)){voiceIndex=nextInput++;args.push('-i',voice);}
-  if(fs.existsSync(bgm)){bgmIndex=nextInput++;args.push('-stream_loop','-1','-i',bgm);}
+  if(fs.existsSync(bgm)){bgmIndex=nextInput++;args.push('-i',bgm);}
 
   const events=[];
   if(props.enableSfx!==false){

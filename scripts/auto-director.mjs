@@ -677,7 +677,7 @@ async function main(){
  const subtitlePublic=path.join(root,'public');
  await fs.mkdir(path.join(subtitlePublic,'audio'),{recursive:true});
  await fs.mkdir(path.join(root,'src'),{recursive:true});
- if(srtFile&&transcript.source==='SRT'&&!fsSync.existsSync(path.join(root,'master.srt'))){
+ if(srtFile&&transcript.source==='SRT'&&path.resolve(srtFile)!==path.resolve(root,'master.srt')){
   const rawSrt=await fs.readFile(srtFile,'utf8');
   for(const target of [path.join(root,'master.srt'),path.join(root,'subtitles.srt'),path.join(subtitlePublic,'subtitles.srt')])await fs.writeFile(target,rawSrt,'utf8');
   await fs.writeFile(path.join(root,'src','srt_cues.json'),JSON.stringify({durationSec:dur,cues:transcript.cues.map(c=>({startSec:c.start,endSec:c.end,text:c.lines.join(' ')}))},null,2)+'\n','utf8');

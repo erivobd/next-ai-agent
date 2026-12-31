@@ -91,7 +91,7 @@ export interface MainVideoProps {
 export const MainVideo: React.FC<MainVideoProps> = ({
   project: directProject,
   rawLoom,
-  styleId = 'bizgist-editorial',
+  styleId = 'ki-keno-kivabe',
   audioSrc,
   enableSfx = false,
   bgmSrc,

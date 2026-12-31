@@ -375,6 +375,7 @@ function mergeChunks(props) {
       }
       if(props.renderMode==='crimson_investigative'&&['glitch','click','pop','slam','whoosh','highlight','stamp','slap','tick'].includes(scene.sfx)) events.push({time:scene.start+.12,kind:scene.sfx,level:-12});
       if(props.renderMode==='documentary'&&['highlight','stamp','slap','tick'].includes(scene.sfx))events.push({time:Math.max(0,scene.start-2/(props.fps||30)),kind:scene.sfx,level:-14});
+      if(props.renderMode==='documentary'&&i===0&&scene.sfx==='whoosh')events.push({time:0,kind:'whoosh',level:-14});
       if(props.renderMode==='motion-explainer'){
         events.push({time:scene.start+.08,kind:'pop',level:-15});
         const headline=String(scene.title||scene.headline||'');

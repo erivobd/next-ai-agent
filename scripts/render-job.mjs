@@ -401,7 +401,7 @@ function mergeChunks(props) {
   const filters=[],mixInputs=[];
   if(voiceIndex>=0&&bgmIndex>=0) filters.push('['+voiceIndex+':a]aresample=48000,volume=1.0,asplit=2[voiceMix][voiceSide]');
   else if(voiceIndex>=0) filters.push('['+voiceIndex+':a]aresample=48000,volume=1.0[voice]');
-  if(bgmIndex>=0) filters.push('['+bgmIndex+':a]aresample=48000,atrim=0:'+((Number(props.durationSec)||5)+1).toFixed(3)+(props.bgmNormalized?'':',afade=t=in:d=1.2,afade=t=out:st='+Math.max(0,(Number(props.durationSec)||5)-2.5).toFixed(3)+':d=2.5')+',volume=0.055[bgmbase]');
+  if(bgmIndex>=0) filters.push('['+bgmIndex+':a]aresample=48000,atrim=0:'+((Number(props.durationSec)||5)+1).toFixed(3)+(props.bgmNormalized?'':',afade=t=in:d=1.2,afade=t=out:st='+Math.max(0,(Number(props.durationSec)||5)-1.5).toFixed(3)+':d=2.5')+',volume=0.055[bgmbase]');
   if(voiceIndex>=0&&bgmIndex>=0) filters.push('[bgmbase][voiceSide]sidechaincompress=threshold=0.035:ratio=5:attack=25:release=350[ducked]');
   if(voiceIndex>=0) mixInputs.push(bgmIndex>=0?'[voiceMix]':'[voice]');
   if(bgmIndex>=0) mixInputs.push(voiceIndex>=0?'[ducked]':'[bgmbase]');

@@ -292,7 +292,11 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: rendered-video-${{ inputs.job_id }}
-          path: out/${{ needs.prepare.outputs.output_name }}
+          path: |
+            out/${{ needs.prepare.outputs.output_name }}
+            prepared-project/master.srt
+            prepared-project/subtitles.srt
+            prepared-project/srt_cues.json
           retention-days: 7
       - name: Publish MP4 to rolling GitHub Release (--clobber)
         env:
@@ -306,4 +310,4 @@ jobs:
           fi
           JOB_ASSET="$JOB_ID.mp4"
           cp "out/$OUTPUT_NAME" "out/$JOB_ASSET"
-          gh release upload renders-latest "out/$OUTPUT_NAME" "out/$JOB_ASSET" --clobber
+          gh release upload renders-latest "out/$OUTPUT_NAME" "out/$JOB_ASSET" prepared-project/master.srt prepared-project/subtitles.srt --clobber

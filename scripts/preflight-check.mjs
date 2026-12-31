@@ -105,7 +105,7 @@ try{
   const voiceStream=voiceProbe.streams?.[0]||{};
   if(Number(voiceStream.sample_rate)!==24000||Number(voiceStream.channels)!==1||voiceStream.codec_name!=='pcm_s16le')throw Error('Normalized voiceover must be 24000 Hz mono pcm_s16le');
   const bgmPath=path.join(jobDir,'public','audio','bgm.mp3');
-  if(fs.existsSync(bgmPath)){const bgmDuration=Number(execFileSync('ffprobe',['-v','error','-show_entries','format=duration','-of','default=noprint_wrappers=1:nokey=1',bgmPath],{encoding:'utf8'}).trim());if(bgmDuration>duration+1.1)throw Error('BGM exceeds voiceover duration + 1 second');}
+  if(fs.existsSync(bgmPath)){const bgmDuration=Number(execFileSync('ffprobe',['-v','error','-show_entries','format=duration','-of','default=noprint_wrappers=1:nokey=1',bgmPath],{encoding:'utf8'}).trim());if(bgmDuration<duration+.9||bgmDuration>duration+1.1)throw Error('BGM must be trimmed to voiceover duration + 1 second');}
   for(const name of ['whoosh','highlight','stamp','slap','tick'])checkLarge(path.join(preparedDir,'sfx',name+'.wav'),'Documentary SFX '+name);
   for(const rel of ['master.srt','subtitles.srt','public/subtitles.srt','src/srt_cues.json']){const sidecar=path.join(jobDir,rel);if(!fs.existsSync(sidecar)||!fs.statSync(sidecar).isFile()||fs.statSync(sidecar).size===0)throw Error('Required subtitle sidecar missing: '+rel);}
  }

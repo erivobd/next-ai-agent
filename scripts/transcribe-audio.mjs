@@ -57,4 +57,5 @@ await fs.writeFile(path.join(root,'src','srt_cues.json'),JSON.stringify({duratio
 const normalizedTemp=path.join(pub,'audio','vo.tmp.wav');
 run('ffmpeg',['-hide_banner','-loglevel','error','-y','-i',audio,'-vn','-af','loudnorm=I=-15:TP=-1.5:LRA=11','-ar','24000','-ac','1','-c:a','pcm_s16le',normalizedTemp]);
 await fs.rename(normalizedTemp,path.join(pub,'audio','vo.wav'));
-log('Whisper + Gemini SRT summary: whisper_timed_segments='+whisper.length+', final_cues='+cues.length+', audio_duration_sec='+duration.toFixed(3)+', script_alignment='+(script?'EXACT_SCRIPT':'WHISPER_TRANSCRIPT')+', timeline=0.000-'+duration.toFixed(3)+'s, gaps=0, overlaps=0.');\nlog('Saved master.srt, subtitles.srt, public/subtitles.srt and src/srt_cues.json; VO normalized to -15 LUFS, 24 kHz mono PCM.');
+log('Whisper + Gemini SRT summary: whisper_timed_segments='+whisper.length+', final_cues='+cues.length+', audio_duration_sec='+duration.toFixed(3)+', script_alignment='+(script?'EXACT_SCRIPT':'WHISPER_TRANSCRIPT')+', timeline=0.000-'+duration.toFixed(3)+'s, gaps=0, overlaps=0.');
+log('Saved master.srt, subtitles.srt, public/subtitles.srt and src/srt_cues.json; VO normalized to -15 LUFS, 24 kHz mono PCM.');

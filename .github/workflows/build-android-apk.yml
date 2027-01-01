@@ -18,6 +18,10 @@ on:
         type: string
         default: '15'
   push:
+    branches: [main]
+    paths:
+      - 'android-native/**'
+      - '.github/workflows/build-android-apk.yml'
     tags:
       - 'v*'
 
@@ -87,7 +91,7 @@ jobs:
           path: out-apk/*.apk
           retention-days: 14
       - name: Publish GitHub Release
-        if: ${{ github.event_name == 'push' || inputs.publish_release == true }}
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish_release == true }}
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ steps.ver.outputs.version }}

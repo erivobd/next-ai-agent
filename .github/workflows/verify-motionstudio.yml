@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   node-remotion:
-    name: Node, TypeScript, and Vite
+    name: Node, TypeScript, and Remotion
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -20,19 +20,55 @@ jobs:
           node-version: 20
       - name: Install existing project dependencies
         run: npm install --no-audit --no-fund
-      - name: Validate Auto-Director JavaScript
+      - name: Syntax-check every scripts JavaScript module
+        shell: bash
         run: |
-          node --check scripts/auto-director.mjs
-          node --check scripts/lib/public-domain-media.mjs
-          node --check scripts/render-job.mjs
-          node --check scripts/preflight-check.mjs
-      - name: Build TypeScript and Vite
+          set -euo pipefail
+          mapfile -t files < <(find scripts -type f -name '*.mjs' -print | sort)
+          test "${#files[@]}" -gt 0
+          for file in "${files[@]}"; do
+            node --check "$file"
+            echo "SYNTAX PASS $file"
+          done
+      - name: Validate shared module imports and pipeline contracts
+        shell: bash
+        run: |
+          set -euo pipefail
+          while IFS= read -r file; do
+            node --input-type=module -e 'await import(process.argv[1])' "./$file"
+            echo "IMPORT PASS $file"
+          done < <(find scripts/lib -type f -name '*.mjs' -print | sort)
+          ! grep -R -n 'gemini-2\.0-flash' scripts
+          grep -q '@cf/openai/whisper-large-v3-turbo' scripts/transcribe-audio.mjs
+          grep -q 'discoverGeminiModels' scripts/lib/gemini-client.mjs
+          grep -q 'runMandatoryVisualQc' scripts/auto-director.mjs
+          grep -q 'failOpen:false' scripts/visual-qc.mjs
+          node scripts/preflight-check.mjs --self-test
+      - name: Validate Remotion timeline source
+        shell: bash
+        run: |
+          set -euo pipefail
+          if grep -nE '<Loop\\b|endAt[[:space:]]*=' src/remotion/MainVideo.tsx; then
+            echo "::error::Forbidden Loop or endAt prop found in Remotion MainVideo"
+            exit 1
+          fi
+          echo "PASS: no <Loop> and no endAt= in MainVideo.tsx"
+      - name: Run complete TypeScript and JSX type-check
+        run: npx tsc --noEmit
+      - name: Build Remotion/Vite application
         run: npm run build
-      - name: Validate render workflow YAML
-        run: ruby -e 'require "yaml"; YAML.load_file(".github/workflows/render-video.yml"); puts "render-video.yml parsed successfully"'
+      - name: Validate render workflow YAML and secret wiring
+        shell: bash
+        run: |
+          set -euo pipefail
+          ruby -e 'require "yaml"; YAML.load_file(".github/workflows/render-video.yml"); YAML.load_file(".github/workflows/verify-motionstudio.yml"); YAML.load_file(".github/workflows/build-android-apk.yml"); puts "MotionStudio workflow YAML parsed successfully"'
+          for secret in CLOUDFLARE_ACCOUNT_ID CLOUDFLARE_API_TOKEN GEMINI_API_KEY PIXABAY_API_KEY UNSPLASH_ACCESS_KEY; do
+            grep -q "secrets.$secret" .github/workflows/render-video.yml || { echo "::error::Missing $secret wiring"; exit 1; }
+            echo "SECRET WIRING PRESENT $secret"
+          done
 
   android-release:
-    name: Android release Kotlin compile
+    name: Android release APK compile
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -40,24 +76,26 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - name: Install Gradle 8.7
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+      - name: Verify Android source guardrails
+        shell: bash
         run: |
-          curl -fL https://services.gradle.org/distributions/gradle-8.7-bin.zip -o "$RUNNER_TEMP/gradle.zip"
-          unzip -q "$RUNNER_TEMP/gradle.zip" -d "$RUNNER_TEMP"
-          echo "$RUNNER_TEMP/gradle-8.7/bin" >> "$GITHUB_PATH"
-      - name: Accept Android SDK licenses
-        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
-      - name: Compile Android release APK
+          set -euo pipefail
+          test "$(head -n 1 android-native/app/build.gradle.kts)" = 'import java.util.Base64'
+          grep -q 'isMinifyEnabled = false' android-native/app/build.gradle.kts
+          grep -q '"${count}টি"' android-native/app/src/main/java/com/erivobd/motionstudio/MainActivity.kt
+          grep -q 'ZipEntry("script.txt")' android-native/app/src/main/java/com/erivobd/motionstudio/MainActivity.kt
+      - name: Compile complete Android release APK
         working-directory: android-native
         env:
-          MOTIONSTUDIO_RENDER_TOKEN: ''
+          MOTIONSTUDIO_RENDER_TOKEN: ${{ secrets.MOTIONSTUDIO_RENDER_TOKEN }}
         run: gradle --no-daemon :app:assembleRelease
-
-  workflow-yaml:
-    name: Workflow YAML validation
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: Parse workflow YAML files
-        run: |
-          ruby -e "require 'yaml'; %w[render-video.yml verify-motionstudio.yml build-android-apk.yml android-kotlin-check.yml].each { |name| YAML.load_file('.github/workflows/' + name) }; puts 'All MotionStudio workflow YAML files parsed successfully.'"
+      - name: Upload Android APK build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: motionstudio-android-release-apk
+          path: android-native/app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+          retention-days: 7

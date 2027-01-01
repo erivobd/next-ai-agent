@@ -85,7 +85,7 @@ jobs:
           set -euo pipefail
           test "$(head -n 1 android-native/app/build.gradle.kts)" = 'import java.util.Base64'
           grep -q 'isMinifyEnabled = false' android-native/app/build.gradle.kts
-          grep -Eq '\\$\\{[^}]+\\}টি' android-native/app/src/main/java/com/erivobd/motionstudio/MainActivity.kt
+          grep -Eq '\$\{[^}]+\}টি' android-native/app/src/main/java/com/erivobd/motionstudio/MainActivity.kt
           grep -q 'ZipEntry("script.txt")' android-native/app/src/main/java/com/erivobd/motionstudio/MainActivity.kt
       - name: Compile complete Android release APK
         working-directory: android-native

@@ -148,7 +148,7 @@ jobs:
             print(f"FINAL: {report.get('passed', 0)}/{report.get('total', 0)} PASS; failOpen={report.get('failOpen')}")
             if report.get("failOpen") is not False or report.get("passed") != report.get("total"):
                 raise SystemExit("Visual QC report is not a complete fail-closed PASS")
-            PY
+          PY
           else
             echo 'Full project detected; preserving existing loom/meta render path.'
           fi

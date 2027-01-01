@@ -164,7 +164,7 @@ function scenesFromSrt(cues,dur){
  if(source.length!==input.length)throw Error('SRT contains invalid/out-of-audio cues; refusing to drop cues and desynchronize the storyboard');
  const words=distributeSrtWords(source);
  if(!words.length)throw Error('SRT contains no usable words for scene planning');
- const targetCount=Math.min(Math.max(1,Math.ceil(dur/7.5)),words.length);
+ const targetCount=Math.max(1,Math.ceil(dur/7.5));
  const maxCut=Math.max(8,dur/targetCount);
  const scenes=sceneGroups(words,dur,Math.min(5,dur/targetCount),maxCut,false);
  for(let i=0;i<scenes.length;i++){

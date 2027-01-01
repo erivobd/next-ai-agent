@@ -52,6 +52,7 @@ async function coverrVideos(q){const k=String(process.env.COVERR_API_KEY||'').tr
 async function stockPhotos(q){const out=[],k=String(process.env.PIXABAY_API_KEY||'').trim(),u=String(process.env.UNSPLASH_ACCESS_KEY||'').trim();if(k)try{const j=await stockJson('https://pixabay.com/api/?key='+encodeURIComponent(k)+'&q='+encodeURIComponent(q)+'&image_type=photo&safesearch=true&per_page=8','Pixabay Photos');out.push(...(j.hits||[]).map(h=>({source:'pixabay-photo',kind:'image',title:h.tags||q,url:h.largeImageURL||h.webformatURL,width:Number(h.imageWidth||h.webformatWidth),height:Number(h.imageHeight||h.webformatHeight),credit:'Pixabay'})));}catch(e){log('Pixabay photo lookup:',e.message);}if(u)try{const j=await stockJson('https://api.unsplash.com/search/photos?client_id='+encodeURIComponent(u)+'&query='+encodeURIComponent(q)+'&per_page=8&orientation=landscape','Unsplash');out.push(...(j.results||[]).map(h=>({source:'unsplash-photo',kind:'image',title:h.alt_description||q,url:h.urls?.regular,width:Number(h.width),height:Number(h.height),credit:'Unsplash'})));}catch(e){log('Unsplash lookup:',e.message);}return out;}
 async function stockMedia(q,video,sceneTranscript=''){const rs=await Promise.allSettled(video?[pixabayVideos(q),coverrVideos(q)]:[stockPhotos(q)]);return rs.flatMap(r=>r.status==='fulfilled'?r.value:[]).map(c=>({...c,sceneTranscript,stockQuery:q})).filter(metadataQc);}
 function transcodeSceneVideo(input,target,sec,aspect){const w=aspect==='9:16'?1080:1920,h=aspect==='9:16'?1920:1080;const clip=duration(input);if(!(clip>sec))throw new Error('Refusing to loop/shorten media: scene duration '+sec.toFixed(3)+'s must be shorter than source clip '+clip.toFixed(3)+'s ('+input+')');run('ffmpeg',['-hide_banner','-loglevel','error','-y','-i',input,'-t',(Math.min(clip,Math.max(1,sec)+1)).toFixed(3),'-an','-vf','scale='+w+':'+h+':force_original_aspect_ratio=increase,crop='+w+':'+h+',setsar=1','-r','30','-c:v','libx264','-preset','veryfast','-crf','20','-pix_fmt','yuv420p','-movflags','+faststart',target]);}
+function extractSceneVideoFrame(input,target,aspect){const w=aspect==='9:16'?1080:1920,h=aspect==='9:16'?1920:1080,clip=duration(input),seek=Math.max(0,Math.min(Math.max(0,clip-0.05),clip*0.5));run('ffmpeg',['-hide_banner','-loglevel','error','-y','-ss',seek.toFixed(3),'-i',input,'-frames:v','1','-vf','scale='+w+':'+h+':force_original_aspect_ratio=increase,crop='+w+':'+h+',setsar=1','-q:v','2',target]);const probe=JSON.parse(run('ffprobe',['-v','error','-select_streams','v:0','-show_entries','stream=width,height','-of','json',target]));const stream=probe.streams?.[0]||{};if(Number(stream.width||0)<640||Number(stream.height||0)<360)throw new Error('Short video frame extraction failed minimum resolution validation: '+target);}
 function cuePhrase(value,transcript,min=2,max=4){const candidate=sanitizeBengaliHeadline(value),tokens=normalizedTokens(candidate),evidence=normalizedTokens(transcript);if(tokens.length<min||tokens.length>max)return '';for(let i=0;i<=evidence.length-tokens.length;i++)if(tokens.every((token,j)=>evidence[i+j]===token))return candidate;return '';}
 function cueGroundedHeadline(v,t){const headline=cuePhrase(v,t,2,4);return validBengaliHeadline(headline,2,4)?headline:makeHeadline(t);}
 
@@ -623,11 +624,20 @@ async function renderCrimsonMode({scenes,transcript,dur,aspectRatio,images}){
   const selected=sceneCandidates.find(item=>item.candidate.kind===(videoPreference.get(scene.id)?'video':'image'))||sceneCandidates[0];
   if(!selected){throw new Error('Mandatory visual QC produced no PASS replacement for '+scene.id+'; refusing an unverified chapter card');}
   used.add(selected.candidate.url||selected.candidate.localPath);
-  const ext=selected.candidate.kind==='video'?'.mp4':(path.extname(selected.file)||'.jpg');
-  const target=path.join(mediaDir,scene.id+ext);
-  if(selected.candidate.kind==='video')transcodeSceneVideo(selected.file,target,scene.end-scene.start,aspectRatio);
-  else fsSync.copyFileSync(selected.file,target);
-  output.push({...scene,media:'media/'+scene.id+ext,kind:selected.candidate.kind,startFrom:selected.candidate.kind==='video'&&duration(selected.file)>=(scene.end-scene.start)+1?15:0,credit:selected.candidate.credit||''});
+  const sceneDuration=scene.end-scene.start;
+  let finalKind=selected.candidate.kind;
+  let ext=finalKind==='video'?'.mp4':(path.extname(selected.file)||'.jpg');
+  let target=path.join(mediaDir,scene.id+ext);
+  if(finalKind==='video'){
+   const sourceDuration=duration(selected.file);
+   if(sourceDuration>=sceneDuration+0.25)transcodeSceneVideo(selected.file,target,sceneDuration,aspectRatio);
+   else{
+    finalKind='image';ext='.jpg';target=path.join(mediaDir,scene.id+ext);
+    extractSceneVideoFrame(selected.file,target,aspectRatio);
+    log('[media-duration] '+scene.id+' short approved video '+sourceDuration.toFixed(3)+'s < scene '+sceneDuration.toFixed(3)+'s; extracted QC-approved still frame instead of failing or looping.');
+   }
+  }else fsSync.copyFileSync(selected.file,target);
+  output.push({...scene,media:'media/'+scene.id+ext,kind:finalKind,startFrom:finalKind==='video'&&duration(selected.file)>=(sceneDuration+1)?15:0,credit:selected.candidate.credit||''});
  }
  await runMandatoryVisualQc({root,scenes:output,log});
  const srt=['@SRT'];
@@ -822,17 +832,25 @@ const prompt='You are a cinematic documentary storyboard and media-routing direc
   if(!selected){
    throw new Error('No verified archive, user, or generated visual for '+s.id+' ('+s.transcript.slice(0,140)+'). Refusing to publish a blank/placeholder scene. Check the scene-specific archive query and available media providers.');
   }
-  const ext=selected.candidate.kind==='video'?'.mp4':(selected.candidate.localPath?(path.extname(selected.candidate.localPath)||'.jpg'):(path.extname(selected.file)||'.jpg'));
-  const target=path.join(mediaDir,s.id+ext);
-  if(selected.candidate.kind==='video'){
-   transcodeSceneVideo(selected.file,target,s.end-s.start,aspectRatio);
+  const sceneDuration=s.end-s.start;
+  let finalKind=selected.candidate.kind;
+  let ext=finalKind==='video'?'.mp4':(selected.candidate.localPath?(path.extname(selected.candidate.localPath)||'.jpg'):(path.extname(selected.file)||'.jpg'));
+  let target=path.join(mediaDir,s.id+ext);
+  if(finalKind==='video'){
+   const sourceDuration=duration(selected.file);
+   if(sourceDuration>=sceneDuration+0.25)transcodeSceneVideo(selected.file,target,sceneDuration,aspectRatio);
+   else{
+    finalKind='image';ext='.jpg';target=path.join(mediaDir,s.id+ext);
+    extractSceneVideoFrame(selected.file,target,aspectRatio);
+    log('[media-duration] '+s.id+' short approved video '+sourceDuration.toFixed(3)+'s < scene '+sceneDuration.toFixed(3)+'s; extracted QC-approved still frame instead of failing or looping.');
+   }
   }else fsSync.copyFileSync(selected.file,target);
   const media='media/'+s.id+ext;
   const data={headline:s.headline,subtitle:s.subtitle,kicker:s.kicker,credit:selected.candidate.credit||''};
   const documentaryTemplate=s.id==='S01'?'documentary-map-hook':/(?:x-?ray|cross[ -]?section|এক্স-রে|ভেতরের গঠন|অভ্যন্তরীণ গঠন)/i.test(s.transcript)?'documentary-xray':/(?:historical|ancient|archival|report|document|newspaper|letter|নথি|প্রতিবেদন|সংবাদপত্র|চিঠি|ঐতিহাসিক|পুরনো দলিল)/i.test(s.transcript)?'documentary-archive-paper':'documentary-footage';
   const documentarySfx=documentaryTemplate==='documentary-map-hook'?'whoosh':documentaryTemplate==='documentary-archive-paper'?'stamp':documentaryTemplate==='documentary-xray'?'tick':/(?:explosion|crash|impact|বিস্ফোরণ|ধাক্কা|আঘাত)/i.test(s.transcript)?'slap':/(?:\d|শতাংশ|মিলিয়ন|কোটি|কিলোমিটার|মিটার)/i.test(s.transcript)?'highlight':'whoosh';
   data.sfx=documentarySfx;
-  output.push({...s,template:documentaryTemplate,sfx:documentarySfx,media,credit:selected.candidate.credit||'',kind:selected.candidate.kind,startFrom:selected.candidate.kind==='video'&&duration(selected.file)>=(s.end-s.start)+1?15:0,data});
+  output.push({...s,template:documentaryTemplate,sfx:documentarySfx,media,credit:selected.candidate.credit||'',kind:finalKind,startFrom:finalKind==='video'&&duration(selected.file)>=(sceneDuration+1)?15:0,data});
  }
  await runMandatoryVisualQc({root,scenes:output,log});
  const srt=['@SRT'];

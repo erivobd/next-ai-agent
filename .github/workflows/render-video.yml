@@ -127,6 +127,28 @@ jobs:
             test -s "$JOB_DIR/meta.json"
             test -s "$JOB_DIR/master.srt"
             test -s "$JOB_DIR/public/audio/vo.wav"
+            python3 - "$JOB_DIR" <<'PY'
+            import json, sys
+            from pathlib import Path
+            root = Path(sys.argv[1])
+            cues_path = root / "src" / "srt_cues.json"
+            report_path = root / "visual-qc-report.json"
+            cues = json.loads(cues_path.read_text(encoding="utf-8"))
+            print("=== WHISPER + GEMINI SRT SUMMARY ===")
+            print(f"Audio duration: {float(cues.get('durationSec', 0)):.3f}s")
+            print(f"Aligned Bengali cues: {len(cues.get('cues', []))}")
+            print("SRT outputs: master.srt | subtitles.srt | public/subtitles.srt")
+            print("SRT sidecar: src/srt_cues.json")
+            report = json.loads(report_path.read_text(encoding="utf-8"))
+            print("=== GEMINI VISION VISUAL QC TABLE ===")
+            print(f"{'SCENE':<18} {'RESULT':<24} REASON")
+            for item in report.get("scenes", []):
+                result = "REJECT -> REPLACED -> PASS" if item.get("replaced") else "PASS"
+                print(f"{str(item.get('sceneId','')):<18} {result:<24} {item.get('reason','')}")
+            print(f"FINAL: {report.get('passed', 0)}/{report.get('total', 0)} PASS; failOpen={report.get('failOpen')}")
+            if report.get("failOpen") is not False or report.get("passed") != report.get("total"):
+                raise SystemExit("Visual QC report is not a complete fail-closed PASS")
+            PY
           else
             echo 'Full project detected; preserving existing loom/meta render path.'
           fi
@@ -177,6 +199,11 @@ jobs:
       - name: Auto-Director pre-flight gate
         env:
           JOB_ID: ${{ inputs.job_id }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          PIXABAY_API_KEY: ${{ secrets.PIXABAY_API_KEY }}
+          UNSPLASH_ACCESS_KEY: ${{ secrets.UNSPLASH_ACCESS_KEY }}
         run: node scripts/preflight-check.mjs "jobs/$JOB_ID" prepared-project
       - name: Upload prepared project
         uses: actions/upload-artifact@v4
